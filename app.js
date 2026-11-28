@@ -1319,6 +1319,7 @@ function drawHomeBarChart(canvasId, labels, plannedArr, actualArr) {
   ctx.clearRect(0, 0, width, height);
   ctx.strokeStyle = '#f1f5f9';
   ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
   ctx.font = '10px Inter, system-ui, sans-serif';
   ctx.fillStyle = '#94a3b8';
   ctx.textAlign = 'right';
@@ -1334,20 +1335,36 @@ function drawHomeBarChart(canvasId, labels, plannedArr, actualArr) {
     const lbl = val >= 1000 ? `${Math.round(val / 1000)}k` : String(Math.round(val));
     ctx.fillText(lbl, padL - 6, y);
   }
+  ctx.setLineDash([]);
 
   const n = labels.length;
   const slotW = plotW / n;
-  const barW = Math.max(4, Math.min(14, slotW * 0.28));
+  const barW = Math.max(5, Math.min(13, slotW * 0.28));
+  const pillR = Math.min(5, barW / 2);
 
   for (let i = 0; i < n; i++) {
     const cx = padL + i * slotW + slotW / 2;
     const pH = (plannedArr[i] / maxVal) * plotH;
     const aH = (actualArr[i] / maxVal) * plotH;
 
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(cx - barW - 1, padT + plotH - pH, barW, pH);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(cx + 1, padT + plotH - aH, barW, aH);
+    // Subtle capsule track behind each pair
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(cx - barW - 2, padT, barW * 2 + 4, plotH, 6);
+    ctx.fill();
+
+    if (pH > 0) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.roundRect(cx - barW - 1, padT + plotH - pH, barW, pH, [pillR, pillR, pillR, pillR]);
+      ctx.fill();
+    }
+    if (aH > 0) {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(cx + 1, padT + plotH - aH, barW, aH, [pillR, pillR, pillR, pillR]);
+      ctx.fill();
+    }
 
     ctx.fillStyle = '#64748b';
     ctx.textAlign = 'center';
@@ -2494,40 +2511,40 @@ function drawChannelDonut(canvasId, segments, centerTop, centerSub, unitFormatte
 
     const cx = size / 2;
     const cy = size / 2;
-    const baseR = 72;
-    const innerR = 46;
+    const ringR = 59;
+    const strokeW = 20;
 
-    if (total <= 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fill();
-    } else {
+    // Soft background ring track
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+
+    if (total > 0) {
+      const gapAngle = slices.length > 1 ? 0.06 : 0;
       slices.forEach((seg, idx) => {
         const isHovered = idx === hoverIdx;
-        const r = isHovered ? baseR + 4 : baseR;
+        const span = seg.endAngle - seg.startAngle;
+        const pad = span > gapAngle * 2 ? gapAngle : 0;
+        ctx.save();
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, r, seg.startAngle, seg.endAngle);
-        ctx.closePath();
-        ctx.fillStyle = seg.color;
-        ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.55 : 1;
-        ctx.fill();
-        ctx.globalAlpha = 1;
+        ctx.arc(cx, cy, isHovered ? ringR + 2 : ringR, seg.startAngle + pad, seg.endAngle - pad);
+        ctx.strokeStyle = seg.color;
+        ctx.lineWidth = isHovered ? strokeW + 3 : strokeW;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.45 : 1;
+        ctx.stroke();
+        ctx.restore();
       });
     }
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
 
     const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
     ctx.fillStyle = active || total > 0 ? '#0f172a' : '#94a3b8';
-    ctx.font = `700 13px ${uiFont}`;
+    ctx.font = `700 14px ${uiFont}`;
     ctx.fillText(active ? `${active.pct.toFixed(1)}%` : centerTop, cx, cy - 7);
     ctx.fillStyle = '#64748b';
     ctx.font = `500 10px ${uiFont}`;
@@ -9260,9 +9277,9 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
     canvas._barMeta.width = width;
     canvas._barMeta.plotW = plotW;
 
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = '#f1f5f9';
     ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
+    ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
     ctx.font = `10px ${uiFont}`;
     [0, 0.5, 1].forEach(frac => {
@@ -9292,12 +9309,10 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
       const centerX = colX + groupW / 2;
       const isHovered = idx === hoverIdx;
 
-      if (isHovered) {
-        ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
-        ctx.beginPath();
-        ctx.roundRect(colX + 2, padT, Math.max(4, groupW - 4), plotH + 4, 6);
-        ctx.fill();
-      }
+      ctx.fillStyle = isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)';
+      ctx.beginPath();
+      ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
+      ctx.fill();
 
       ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.55 : 1;
       if (isDual) {
