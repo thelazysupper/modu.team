@@ -11790,13 +11790,15 @@ function initModuModals() {
 
     const backdrop = document.createElement('div');
     backdrop.id = `${id}__modal`;
-    backdrop.className = 'fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/35 backdrop-blur-[2px] p-4 overflow-y-auto';
+    backdrop.className = 'fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4 sm:p-6 overflow-y-auto';
 
-    panel.parentNode.insertBefore(backdrop, panel);
+    // Append to document.body so CSS transforms on views (animate-fade) never trap position:fixed
+    document.body.appendChild(backdrop);
     backdrop.appendChild(panel);
 
+    const maxW = id === 'home-widget-picker' ? 'max-w-4xl' : 'max-w-2xl';
     panel.classList.remove('bg-[#fbfcfd]');
-    panel.classList.add('bg-white', 'w-full', 'max-w-2xl', 'max-h-[90vh]', 'overflow-y-auto', 'shadow-2xl', 'p-6');
+    panel.classList.add('bg-white', 'w-full', maxW, 'max-h-[88vh]', 'overflow-y-auto', 'my-auto', 'shadow-2xl', 'p-6');
 
     const sync = () => {
       const isHidden = panel.classList.contains('hidden');
@@ -11813,6 +11815,14 @@ function initModuModals() {
         panel.classList.add('hidden');
       }
     });
+  });
+
+  // Also ensure existing full-screen modals live directly under document.body
+  ['traffic-install-panel', 'export-pdf-modal'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.parentElement !== document.body) {
+      document.body.appendChild(el);
+    }
   });
 
   if (!window._moduModalEscBound) {
