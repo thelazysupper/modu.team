@@ -3720,30 +3720,46 @@ function drawBudgetChannelPie(segments) {
 
   const renderPie = (hoverIdx = -1) => {
     ctx.clearRect(0, 0, size, size);
-    if (total <= 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fill();
-      return;
+    const ringR = 54;
+    const strokeW = 18;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+
+    if (total > 0) {
+      const gapAngle = slices.length > 1 ? 0.06 : 0;
+      slices.forEach(s => {
+        const isHovered = s.idx === hoverIdx;
+        const span = s.end - s.start;
+        const pad = span > gapAngle * 2 ? gapAngle : 0;
+        ctx.save();
+        ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.45 : 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, isHovered ? ringR + 2 : ringR, s.start + pad, s.end - pad);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = isHovered ? strokeW + 3 : strokeW;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      });
     }
 
-    slices.forEach(s => {
-      const isHovered = s.idx === hoverIdx;
-      const radius = isHovered ? r + 4 : r;
-      ctx.save();
-      ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.55 : 1;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, radius, s.start, s.end);
-      ctx.closePath();
-      ctx.fillStyle = s.color;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.restore();
-    });
+    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = active || total > 0 ? '#0f172a' : '#94a3b8';
+    ctx.font = `700 13px ${uiFont}`;
+    const mainTxt = active
+      ? `${((active.value / total) * 100).toFixed(0)}%`
+      : (total >= 1000 ? `${Math.round(total / 1000)}k` : String(Math.round(total)));
+    ctx.fillText(mainTxt, cx, cy - 6);
+    ctx.fillStyle = '#64748b';
+    ctx.font = `500 9.5px ${uiFont}`;
+    ctx.fillText(active ? active.label.slice(0, 12) : 'Total', cx, cy + 9);
   };
 
   canvas._pieMeta = { slices, total, hoverIdx: -1, render: renderPie };
@@ -4239,9 +4255,9 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
     canvas._barMeta.width = width;
     canvas._barMeta.plotW = plotW;
 
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = '#f1f5f9';
     ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
+    ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
     ctx.font = `10px ${uiFont}`;
     [0, 0.5, 1].forEach(frac => {
@@ -4264,12 +4280,10 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
       const centerX = colX + groupW / 2;
       const isHovered = idx === hoverIdx;
 
-      if (isHovered) {
-        ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
-        ctx.beginPath();
-        ctx.roundRect(colX + 2, padT, groupW - 4, plotH + 4, 6);
-        ctx.fill();
-      }
+      ctx.fillStyle = isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)';
+      ctx.beginPath();
+      ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
+      ctx.fill();
 
       const pH = (monthlyPlanned[idx] / maxVal) * plotH;
       const aH = (monthlyActual[idx] / maxVal) * plotH;
@@ -11749,7 +11763,74 @@ document.addEventListener('keydown', e => {
   }
 });
 
+const MODU_MODAL_PANEL_IDS = [
+  'home-widget-picker',
+  'app-group-form',
+  'channel-form-panel',
+  'ch-account-form-panel',
+  'budget-form-panel',
+  'contact-group-form',
+  'partner-form-panel',
+  'contact-person-form',
+  'lead-stage-form',
+  'lead-form-panel',
+  'competitor-form-panel',
+  'aeo-seo-form-panel',
+  'traffic-domain-form-panel',
+  'integration-form-panel',
+  'wishlist-form-panel'
+];
+
+function initModuModals() {
+  if (typeof document === 'undefined') return;
+  MODU_MODAL_PANEL_IDS.forEach(id => {
+    const panel = document.getElementById(id);
+    if (!panel || panel.dataset.modalized === '1') return;
+    panel.dataset.modalized = '1';
+
+    const backdrop = document.createElement('div');
+    backdrop.id = `${id}__modal`;
+    backdrop.className = 'fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/35 backdrop-blur-[2px] p-4 overflow-y-auto';
+
+    panel.parentNode.insertBefore(backdrop, panel);
+    backdrop.appendChild(panel);
+
+    panel.classList.remove('bg-[#fbfcfd]');
+    panel.classList.add('bg-white', 'w-full', 'max-w-2xl', 'max-h-[90vh]', 'overflow-y-auto', 'shadow-2xl', 'p-6');
+
+    const sync = () => {
+      const isHidden = panel.classList.contains('hidden');
+      backdrop.classList.toggle('hidden', isHidden);
+    };
+    sync();
+
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(sync).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    backdrop.addEventListener('click', ev => {
+      if (ev.target === backdrop) {
+        panel.classList.add('hidden');
+      }
+    });
+  });
+
+  if (!window._moduModalEscBound) {
+    window._moduModalEscBound = true;
+    document.addEventListener('keydown', ev => {
+      if (ev.key !== 'Escape') return;
+      MODU_MODAL_PANEL_IDS.forEach(id => {
+        const panel = document.getElementById(id);
+        if (panel && !panel.classList.contains('hidden')) {
+          panel.classList.add('hidden');
+        }
+      });
+    });
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+  initModuModals();
   const savedYear = readSavedWorkspaceYear();
   if (savedYear) syncAllYearSelects(savedYear);
   else syncAllYearSelects(budgetYear);
