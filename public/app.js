@@ -8387,6 +8387,11 @@ async function fetchTrafficForActiveDomain(opts = {}) {
   const cacheKey = `${domain}|${range}`;
   if (!opts.force && !opts.manual && trafficFetchInFlight === cacheKey) return;
   trafficFetchInFlight = cacheKey;
+  const showSkeleton = !trafficLiveCache[cacheKey] || opts.manual;
+  if (showSkeleton) {
+    document.getElementById('traffic-loading-skeleton')?.classList.remove('hidden');
+    document.getElementById('traffic-content-wrap')?.classList.add('hidden');
+  }
   try {
     let resolvedData = null;
     try {
@@ -8436,6 +8441,8 @@ async function fetchTrafficForActiveDomain(opts = {}) {
       showToast('Failed to refresh traffic', 'error');
     }
   } finally {
+    document.getElementById('traffic-loading-skeleton')?.classList.add('hidden');
+    document.getElementById('traffic-content-wrap')?.classList.remove('hidden');
     if (trafficFetchInFlight === cacheKey) trafficFetchInFlight = null;
   }
 }
