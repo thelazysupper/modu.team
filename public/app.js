@@ -2539,7 +2539,7 @@ function drawChannelDonut(canvasId, segments, centerTop, centerSub, unitFormatte
       });
     }
 
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
@@ -3747,7 +3747,7 @@ function drawBudgetChannelPie(segments) {
       });
     }
 
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -4248,7 +4248,7 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
     const padL = 48, padR = 14, padT = 14, padB = 30;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
 
     canvas._barMeta.padL = padL;
     canvas._barMeta.padR = padR;
@@ -5972,7 +5972,7 @@ function drawLeadsStageChart() {
     const padL = 40, padR = 16, padT = 14, padB = 30;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
 
     canvas._leadsMeta.padL = padL;
     canvas._leadsMeta.padR = padR;
@@ -6458,7 +6458,7 @@ function drawCompetitorsChart(rows) {
     const padL = 40, padR = 16, padT = 14, padB = 30;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
 
     canvas._compMeta.padL = padL;
     canvas._compMeta.padR = padR;
@@ -6788,7 +6788,7 @@ function drawAeoSeoChart(rows) {
     const padL = 40, padR = 16, padT = 14, padB = 30;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
 
     canvas._asMeta.padL = padL;
     canvas._asMeta.padR = padR;
@@ -7150,7 +7150,7 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
     const padL = 36, padR = 24, padT = 16, padB = 28;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     canvas._lineMeta.padL = padL;
     canvas._lineMeta.plotW = plotW;
 
@@ -8578,7 +8578,7 @@ function drawTrafficChannelTrendChart(canvasId, labels, seriesList, prevTotals =
     const padL = 42, padR = 24, padT = 14, padB = 22;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     canvas._trafficMeta.padL = padL;
     canvas._trafficMeta.plotW = plotW;
 
@@ -9284,7 +9284,7 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
     const padL = 52, padR = 14, padT = 14, padB = 30;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
 
     canvas._barMeta.padL = padL;
     canvas._barMeta.padR = padR;

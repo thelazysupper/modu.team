@@ -26,6 +26,9 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Modu — Marketing Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script is:inline set:html={supabaseConfigScript}></script>
   <script defer src="/t.js"></script>
@@ -946,10 +949,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div id="budget-summary-graphs" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="text-sm font-semibold text-slate-900">Budget vs. Actual by Month (<span id="budget-chart-year">2026</span>)</h3>
-                  <p class="text-[11px] text-slate-500">Monthly planned budget vs. actual spend in NOK</p>
-                </div>
+                <h3 class="text-sm font-semibold text-slate-900">Budget vs. Actual (<span id="budget-chart-year">2026</span>)</h3>
                 <div class="flex items-center gap-3 text-[11px] text-slate-600">
                   <span class="flex items-center gap-1.5">
                     <span class="w-2.5 h-2.5 rounded-full bg-[#10b981] inline-block"></span>
@@ -967,10 +967,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
 
             <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-              <div>
-                <h3 class="text-sm font-semibold text-slate-900">Budget by Channel</h3>
-                <p class="text-[11px] text-slate-500">Annual share across active channels</p>
-              </div>
+              <h3 class="text-sm font-semibold text-slate-900">Budget by Channel</h3>
               <div class="flex items-center justify-center">
                 <canvas id="budgetChannelPieChart" width="160" height="160"></canvas>
               </div>
@@ -2033,26 +2030,46 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <div id="audit-results-container" class="hidden space-y-6">
           <!-- SEO TAB 1: OVERVIEW -->
           <div id="seo-tab-panel-overview" class="space-y-5">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-                <div class="text-[11px] text-slate-500">Readiness Score</div>
-                <div id="seo-kpi-score" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">—</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">Primary domain</div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-slate-500">Readiness Score</div>
+                  <div id="seo-kpi-score" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">—</div>
+                  <div class="text-[11px] text-slate-400 mt-2">Primary domain</div>
+                </div>
+                <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+                  <path d="M2 28 C14 24, 22 18, 34 14 C44 10, 52 8, 62 6" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+                </svg>
               </div>
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-                <div class="text-[11px] text-slate-500">SSR Content</div>
-                <div id="seo-kpi-ssr" class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">—</div>
-                <div id="seo-kpi-ssr-sub" class="text-[11px] text-slate-400 mt-0.5">Rendered HTML</div>
+              <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-slate-500">SSR Content</div>
+                  <div id="seo-kpi-ssr" class="text-2xl font-bold text-emerald-600 tabular-nums tracking-tight mt-1.5">—</div>
+                  <div id="seo-kpi-ssr-sub" class="text-[11px] text-slate-400 mt-2">Rendered HTML</div>
+                </div>
+                <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+                  <path d="M2 26 C14 22, 24 16, 34 18 C44 20, 52 10, 62 8" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                </svg>
               </div>
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-                <div class="text-[11px] text-slate-500">AI Bots Allowed</div>
-                <div id="seo-kpi-bots" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">—</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">robots.txt</div>
+              <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-slate-500">AI Bots Allowed</div>
+                  <div id="seo-kpi-bots" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">—</div>
+                  <div class="text-[11px] text-slate-400 mt-2">robots.txt</div>
+                </div>
+                <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+                  <path d="M2 22 C16 20, 26 14, 38 14 C48 14, 54 10, 62 10" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+                </svg>
               </div>
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-                <div class="text-[11px] text-slate-500">Indexed URLs</div>
-                <div id="seo-kpi-sitemap" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">—</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">sitemap.xml</div>
+              <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-slate-500">Indexed URLs</div>
+                  <div id="seo-kpi-sitemap" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">—</div>
+                  <div class="text-[11px] text-slate-400 mt-2">sitemap.xml</div>
+                </div>
+                <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+                  <path d="M2 26 C14 26, 24 20, 34 18 C44 16, 52 12, 62 9" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/>
+                </svg>
               </div>
             </div>
 
@@ -2243,26 +2260,41 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <!-- AEO TAB 1: DASHBOARD (Wavespace + HubSpot AEO style) -->
         <div id="aeo-tab-panel-dashboard" class="space-y-5">
           <!-- 5-CARD KPI STRIP -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-              <div class="text-[11px] text-slate-500">Visibility</div>
-              <div id="aeo-kpi-visibility" class="text-2xl font-bold text-[#7c3aed] tabular-nums mt-1">0%</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500">Visibility</div>
+                <div id="aeo-kpi-visibility" class="text-2xl font-bold text-[#7c3aed] tabular-nums tracking-tight mt-1.5">0%</div>
+              </div>
+              <svg class="w-12 h-7 shrink-0" viewBox="0 0 48 28" fill="none"><path d="M2 22 C12 18, 18 12, 26 14 C34 16, 40 8, 46 5" stroke="#7c3aed" stroke-width="2" stroke-linecap="round"/></svg>
             </div>
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-              <div class="text-[11px] text-slate-500">Answers Mentioning</div>
-              <div id="aeo-kpi-mentions" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</div>
+            <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500">Answers</div>
+                <div id="aeo-kpi-mentions" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">0</div>
+              </div>
+              <svg class="w-12 h-7 shrink-0" viewBox="0 0 48 28" fill="none"><path d="M2 20 C12 16, 20 18, 28 12 C36 8, 40 10, 46 7" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/></svg>
             </div>
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-              <div class="text-[11px] text-slate-500">Total Pages Cited</div>
-              <div id="aeo-kpi-total-cited" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</div>
+            <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500">Total Cited</div>
+                <div id="aeo-kpi-total-cited" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">0</div>
+              </div>
+              <svg class="w-12 h-7 shrink-0" viewBox="0 0 48 28" fill="none"><path d="M2 22 C12 20, 20 14, 28 15 C36 16, 40 9, 46 6" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/></svg>
             </div>
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-              <div class="text-[11px] text-slate-500">My Pages Cited</div>
-              <div id="aeo-kpi-my-cited" class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">0</div>
+            <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500">My Citations</div>
+                <div id="aeo-kpi-my-cited" class="text-2xl font-bold text-emerald-600 tabular-nums tracking-tight mt-1.5">0</div>
+              </div>
+              <svg class="w-12 h-7 shrink-0" viewBox="0 0 48 28" fill="none"><path d="M2 23 C12 21, 18 15, 28 13 C36 11, 40 7, 46 5" stroke="#10b981" stroke-width="2" stroke-linecap="round"/></svg>
             </div>
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-              <div class="text-[11px] text-slate-500">Avg. Position</div>
-              <div id="aeo-kpi-pos" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">—</div>
+            <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-500">Avg. Position</div>
+                <div id="aeo-kpi-pos" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">—</div>
+              </div>
+              <svg class="w-12 h-7 shrink-0" viewBox="0 0 48 28" fill="none"><path d="M2 12 C12 14, 20 10, 28 16 C36 20, 40 14, 46 17" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>
             </div>
           </div>
 
