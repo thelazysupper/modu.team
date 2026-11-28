@@ -7117,16 +7117,16 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
-    const padL = 36, padR = 16, padT = 16, padB = 28;
+    const padL = 36, padR = 24, padT = 16, padB = 28;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
     const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     canvas._lineMeta.padL = padL;
     canvas._lineMeta.plotW = plotW;
 
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = '#f1f5f9';
     ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
+    ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
     ctx.font = `10px ${uiFont}`;
     [0, 0.5, 1].forEach(frac => {
@@ -7147,41 +7147,67 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
       const hx = getX(hoverIdx);
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(hx, padT);
       ctx.lineTo(hx, padT + plotH);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
+
+    const traceSmoothPath = pts => {
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else {
+          const prev = pts[i - 1];
+          const cx = (prev.x + p.x) / 2;
+          ctx.bezierCurveTo(cx, prev.y, cx, p.y, p.x, p.y);
+        }
+      });
+    };
 
     seriesList.forEach((s, sIdx) => {
       const pts = (s.values || []).map((v, i) => ({ x: getX(i), y: getY(v), v }));
       if (pts.length === 0) return;
 
       if (sIdx === 0 && pts.length > 1) {
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, padT + plotH);
-        pts.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.save();
+        traceSmoothPath(pts);
         ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
+        ctx.lineTo(pts[0].x, padT + plotH);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.06)';
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+        grad.addColorStop(0, s.color);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = 0.14;
+        ctx.fillStyle = grad;
         ctx.fill();
+        ctx.restore();
       }
 
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = sIdx === 0 ? 2.5 : 1.8;
-      ctx.beginPath();
-      pts.forEach((p, i) => {
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
+      ctx.lineWidth = sIdx === 0 ? 2.8 : 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      traceSmoothPath(pts);
       ctx.stroke();
 
       pts.forEach((p, i) => {
+        if (i === hoverIdx) {
+          ctx.save();
+          ctx.globalAlpha = 0.18;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.fillStyle = i === hoverIdx ? '#ffffff' : s.color;
         ctx.strokeStyle = s.color;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, i === hoverIdx ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, i === hoverIdx ? 4.5 : 2.8, 0, Math.PI * 2);
         ctx.fill();
         if (i === hoverIdx) ctx.stroke();
       });
@@ -8512,7 +8538,7 @@ function drawTrafficChannelTrendChart(canvasId, labels, seriesList, prevTotals =
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
-    const padL = 42, padR = 12, padT = 14, padB = 22;
+    const padL = 42, padR = 24, padT = 14, padB = 22;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
     const uiFont = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
@@ -8521,6 +8547,7 @@ function drawTrafficChannelTrendChart(canvasId, labels, seriesList, prevTotals =
 
     ctx.strokeStyle = '#f1f5f9';
     ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
     ctx.font = `10px ${uiFont}`;
     [0, 0.25, 0.5, 0.75, 1].forEach(frac => {
@@ -8532,6 +8559,7 @@ function drawTrafficChannelTrendChart(canvasId, labels, seriesList, prevTotals =
       const lbl = frac === 0 ? '0' : formatTrafficCompact(niceMax * frac);
       ctx.fillText(lbl, 4, y + 3);
     });
+    ctx.setLineDash([]);
 
     const n = Math.max(1, labels.length);
     const getX = i => (n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW);
@@ -8568,14 +8596,7 @@ function drawTrafficChannelTrendChart(canvasId, labels, seriesList, prevTotals =
       ctx.restore();
     }
 
-    visibleSeries.forEach(s => {
-      const pts = (s.values || []).map((v, i) => ({ x: getX(i), y: getY(v), v }));
-      if (pts.length === 0) return;
-
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+    const traceCurve = pts => {
       ctx.beginPath();
       pts.forEach((p, i) => {
         if (i === 0) ctx.moveTo(p.x, p.y);
@@ -8585,10 +8606,44 @@ function drawTrafficChannelTrendChart(canvasId, labels, seriesList, prevTotals =
           ctx.bezierCurveTo(cx, prev.y, cx, p.y, p.x, p.y);
         }
       });
+    };
+
+    visibleSeries.forEach(s => {
+      const pts = (s.values || []).map((v, i) => ({ x: getX(i), y: getY(v), v }));
+      if (pts.length === 0) return;
+
+      if (pts.length > 1) {
+        ctx.save();
+        traceCurve(pts);
+        ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
+        ctx.lineTo(pts[0].x, padT + plotH);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+        grad.addColorStop(0, s.color);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = 0.11;
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      traceCurve(pts);
       ctx.stroke();
 
       if (hoverIdx >= 0 && hoverIdx < pts.length) {
         const hp = pts[hoverIdx];
+        ctx.save();
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = s.color;
         ctx.lineWidth = 2.5;
@@ -8905,7 +8960,7 @@ function renderTrafficView(opts = {}) {
   setTxt('traffic-kpi-ai-share', `${aiShare}% AI traffic`);
   setTxt('traffic-trend-domain-badge', activeTrafficDomain);
   setTxt('traffic-hero-total', formatTrafficCompact(grandTotal));
-  setTxt('traffic-hero-sub', `Visits (${activeTrafficRange}) · ${activeTrafficDomain}`);
+  setTxt('traffic-hero-sub', `${activeTrafficRange} total visits`);
 
   const legendEl = document.getElementById('traffic-channel-legend');
   if (legendEl) {

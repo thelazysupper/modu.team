@@ -428,7 +428,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <button type="button" id="ch-hub-tab-reports" onclick="switchChannelsHubTab('reports')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Reports &amp; KPIs</button>
           <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget Planner</button>
         </div>
-        <span class="text-[11px] text-slate-400">Unified Channels, Budget &amp; Performance</span>
+        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
+          <span>Quick jump</span>
+          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
+        </button>
       </div>
 
       <!-- UNIFIED SEARCH & GROWTH HUB BAR -->
@@ -439,7 +442,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <button type="button" id="sh-hub-tab-aeo-seo" onclick="switchSearchHubTab('aeo-seo')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">AEO</button>
           <button type="button" id="sh-hub-tab-competitors" onclick="switchSearchHubTab('competitors')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Competitors</button>
         </div>
-        <span class="text-[11px] text-slate-400">Unified Traffic, SEO, AEO &amp; Competitors</span>
+        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
+          <span>Quick jump</span>
+          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
+        </button>
       </div>
 
       <!-- VIEW 2: CHANNELS APP -->
@@ -2167,7 +2173,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <button type="button" id="aeo-tab-btn-citations" onclick="switchAeoTab('citations')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Citations</button>
             <button type="button" id="aeo-tab-btn-recommendations" onclick="switchAeoTab('recommendations')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Recommendations</button>
           </div>
-          <span id="aeo-daily-badge" class="text-[11px] text-slate-400">Synced with Competitors</span>
+          <span id="aeo-daily-badge" class="hidden text-[11px] text-slate-400"></span>
         </div>
 
         <!-- LIVE GEMINI AEO SCAN PANEL -->
@@ -2476,7 +2482,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                   <span>Checking...</span>
                 </button>
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">Website traffic, channel trends, and page performance across your domains.</p>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -2617,10 +2622,7 @@ notify pgrst, 'reload schema';</pre>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
             <div class="px-5 py-4 border-b border-slate-200/70 flex items-center justify-between">
-              <div>
-                <h3 class="text-sm font-semibold text-slate-900">Top Pages</h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Most visited URLs on the selected domain</p>
-              </div>
+              <h3 class="text-sm font-semibold text-slate-900">Top Pages</h3>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
