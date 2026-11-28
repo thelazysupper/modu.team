@@ -208,56 +208,68 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       <!-- VIEW 0: CUSTOMIZABLE HOME DASHBOARD -->
       <section id="view-home" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div>
-            <h1 class="text-xl font-bold tracking-tight text-slate-900">Home</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Customize your workspace dashboard with any charts, tables, and KPIs.</p>
-          </div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Home</h1>
 
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs">
-              <span class="text-slate-400">Year:</span>
-              <select id="home-year-select" onchange="requestYearChange(this.value, this)" class="bg-transparent text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
-                <option value="2025">2025</option>
-                <option value="2026" selected>2026</option>
-                <option value="2027">2027</option>
-              </select>
-            </div>
+            <select id="home-year-select" onchange="requestYearChange(this.value, this)" title="Year" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
 
-            <div class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs">
+            <button
+              id="home-edit-toggle-btn"
+              type="button"
+              onclick="toggleHomeEditMode()"
+              title="Edit Layout"
+              aria-label="Edit Layout"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onclick="toggleHomeWidgetPicker()"
+              title="Add Widget"
+              aria-label="Add Widget"
+              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="home-edit-bar" class="hidden flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#fbfcfd] px-4 py-2.5 animate-fade">
+          <div class="flex items-center gap-3 text-xs">
+            <span class="font-medium text-slate-700">Layout</span>
+            <div class="flex items-center gap-1.5 h-7 px-2 rounded-lg border border-slate-200 bg-white text-xs">
               <span class="text-slate-400">Grid:</span>
               <select id="home-grid-cols" onchange="setHomeGridCols(this.value)" class="bg-transparent text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
                 <option value="2">2 Columns</option>
                 <option value="3" selected>3 Columns</option>
               </select>
             </div>
-
+          </div>
+          <div class="flex items-center gap-2">
             <button
               id="home-reset-btn"
               type="button"
               onclick="resetHomeDashboard()"
-              class="hidden h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-colors"
+              class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-colors"
             >
               Reset Default
             </button>
-
-            <button
-              id="home-edit-toggle-btn"
-              type="button"
-              onclick="toggleHomeEditMode()"
-              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
-            >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-              </svg>
-              <span id="home-edit-toggle-label">Edit Layout</span>
-            </button>
-
             <button
               type="button"
-              onclick="toggleHomeWidgetPicker()"
-              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              onclick="toggleHomeEditMode(false)"
+              class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors"
             >
-              <span>+ Add Widget</span>
+              Done
             </button>
           </div>
         </div>
@@ -486,20 +498,19 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <button
               id="ch-add-btn"
               onclick="toggleChannelForm(true)"
-              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Add Channel"
+              aria-label="Add Channel"
+              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
             >
-              <span>+ Add Channel</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
             </button>
           </div>
         </div>
 
         <div id="channels-overview" class="space-y-6">
-          <div class="space-y-1">
-            <h2 class="text-xl font-bold tracking-tight text-slate-900">Channels</h2>
-            <p class="text-xs text-slate-500">
-              Central channel directory powering Budget and Leads. Click any channel to open its page and connect social accounts.
-            </p>
-          </div>
+          <h2 class="text-xl font-bold tracking-tight text-slate-900">Channels</h2>
 
           <!-- TWO CHARTS ON TOP: CHANNEL SHARE & CHANNEL LEAD SHARE -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -798,33 +809,32 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 bg-[#fbfcfd] border border-slate-200 rounded-lg px-2.5 h-8 text-xs">
-              <span class="text-slate-400">Year:</span>
-              <select id="budget-year-select" onchange="handleBudgetYearChange()" class="bg-transparent text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
-                <option value="2025">2025</option>
-                <option value="2026" selected>2026</option>
-                <option value="2027">2027</option>
-              </select>
-            </div>
+            <select id="budget-year-select" onchange="handleBudgetYearChange()" title="Year" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
 
             <button
               onclick="triggerCsvImport('budget')"
-              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Import CSV"
+              aria-label="Import CSV"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
               </svg>
-              <span>Import CSV</span>
             </button>
 
             <button
               onclick="toggleBudgetForm(true)"
-              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Add Budget"
+              aria-label="Add Budget"
+              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
               </svg>
-              <span>Add Budget</span>
             </button>
           </div>
         </div>
@@ -1237,25 +1247,30 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </button>
             <button
               onclick="triggerCsvImport('contacts')"
-              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Import CSV"
+              aria-label="Import CSV"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
               </svg>
-              <span>Import CSV</span>
             </button>
             <button
               onclick="toggleContactGroupForm(true)"
-              class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
-              <span>+ Add Group</span>
+              <span>+ Group</span>
             </button>
             <button
               id="contacts-add-partner-btn"
               onclick="togglePartnerForm(true)"
-              class="hidden h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Add Partner / Entry"
+              aria-label="Add Partner / Entry"
+              class="hidden h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
             >
-              <span>+ Add Partner / Entry</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
             </button>
           </div>
         </div>
@@ -1517,34 +1532,34 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div class="flex flex-wrap items-center gap-2">
             <button
               onclick="triggerCsvImport('leads')"
-              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Import CSV"
+              aria-label="Import CSV"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
               </svg>
-              <span>Import CSV</span>
             </button>
             <button
               onclick="toggleLeadStageForm(true)"
-              class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
-              <span>+ Add Stage</span>
+              <span>+ Stage</span>
             </button>
             <button
               onclick="toggleLeadForm(true)"
-              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Add Lead"
+              aria-label="Add Lead"
+              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
             >
-              <span>+ Add Lead</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
             </button>
           </div>
         </div>
 
-        <div class="space-y-1">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Leads</h2>
-          <p class="text-xs text-slate-500">
-            Track inbound leads across custom Kanban stages with company name, ERP system, integrations, channel, and NOK value.
-          </p>
-        </div>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Leads</h2>
 
         <div id="lead-stage-form" class="hidden rounded-2xl border border-slate-200 bg-[#fbfcfd] p-5 space-y-3 animate-fade">
           <div class="flex items-center justify-between pb-2 border-b border-slate-200/80">
@@ -1757,28 +1772,28 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div class="flex flex-wrap items-center gap-2">
             <button
               onclick="triggerCsvImport('competitors')"
-              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Import CSV"
+              aria-label="Import CSV"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
               </svg>
-              <span>Import CSV</span>
             </button>
             <button
               onclick="toggleCompetitorForm(true)"
-              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Add Competitor"
+              aria-label="Add Competitor"
+              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
             >
-              <span>+ Add Competitor</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
             </button>
           </div>
         </div>
 
-        <div class="space-y-1">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Competitor Analysis</h2>
-          <p class="text-xs text-slate-500">
-            Track competitors, positioning, pricing, strengths, weaknesses, and channel overlap synced with Channels.
-          </p>
-        </div>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Competitor Analysis</h2>
 
         <!-- CHART ON TOP -->
         <div id="competitors-chart-card" class="hidden rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
@@ -1960,8 +1975,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <button type="button" onclick="runTechnicalSeoAudit({ force: false })" id="audit-run-btn" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors">
               <span>Run Audit</span>
             </button>
-            <button type="button" onclick="runTechnicalSeoAudit({ force: true })" title="Bypass daily cache and fetch live now" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors">
-              Force Refresh
+            <button type="button" onclick="runTechnicalSeoAudit({ force: true })" title="Force Refresh" aria-label="Force Refresh" class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
             </button>
           </div>
         </div>
@@ -2158,9 +2173,13 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </button>
             <button
               onclick="switchAeoTab('prompts'); toggleAeoSeoForm(true)"
-              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Add Prompt"
+              aria-label="Add Prompt"
+              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
             >
-              <span>+ Add Prompt</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
             </button>
           </div>
         </div>
@@ -2498,7 +2517,11 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <button type="button" onclick="setTrafficRange('12m')" data-range="12m" class="traffic-range-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors">12m</button>
             </div>
             <button id="traffic-compare-btn" type="button" onclick="toggleTrafficCompare()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 transition-colors">Compare</button>
-            <button type="button" onclick="toggleTrafficDomainForm()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">+ Domain</button>
+            <button type="button" onclick="toggleTrafficDomainForm()" title="Add Domain" aria-label="Add Domain" class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
+            </button>
             <button type="button" onclick="fetchTrafficForActiveDomain({ manual: true })" title="Refresh traffic data" class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
             </button>
@@ -2709,26 +2732,28 @@ notify pgrst, 'reload schema';</pre>
           <div class="flex flex-wrap items-center gap-2">
             <button
               onclick="triggerCsvImport('integrations')"
-              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Import CSV"
+              aria-label="Import CSV"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
               </svg>
-              <span>Import CSV</span>
             </button>
             <button
               onclick="toggleIntegrationForm(true)"
-              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              title="Add Integration"
+              aria-label="Add Integration"
+              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
             >
-              <span>+ Add Integration</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
             </button>
           </div>
         </div>
 
-        <div class="space-y-1">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Integrations</h2>
-          <p class="text-xs text-slate-500">Manage ERP, TA, and other integrations and view their distribution across your workspace.</p>
-        </div>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Integrations</h2>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
@@ -3009,16 +3034,17 @@ notify pgrst, 'reload schema';</pre>
 
           <button
             onclick="toggleWishlistForm(true)"
-            class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+            title="Add Wish"
+            aria-label="Add Wish"
+            class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
           >
-            <span>+ Add Wish</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
           </button>
         </div>
 
-        <div class="space-y-1">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Wishlist</h2>
-          <p class="text-xs text-slate-500">Propose, upvote, and track requests for new marketing apps and workspace features.</p>
-        </div>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Wishlist</h2>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
           <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">

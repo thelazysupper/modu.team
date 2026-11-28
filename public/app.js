@@ -990,18 +990,17 @@ function openHome() {
 function toggleHomeEditMode(force) {
   homeEditMode = typeof force === 'boolean' ? force : !homeEditMode;
   const btn = document.getElementById('home-edit-toggle-btn');
-  const lbl = document.getElementById('home-edit-toggle-label');
+  const editBar = document.getElementById('home-edit-bar');
   const resetBtn = document.getElementById('home-reset-btn');
-  if (lbl) lbl.textContent = homeEditMode ? 'Done Editing' : 'Edit Layout';
   if (btn) {
+    btn.title = homeEditMode ? 'Done Editing' : 'Edit Layout';
+    btn.setAttribute('aria-label', btn.title);
     btn.className = homeEditMode
-      ? 'h-8 px-3 rounded-lg bg-slate-900 text-white text-xs font-medium flex items-center gap-1.5 transition-colors'
-      : 'h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors';
+      ? 'h-8 w-8 rounded-lg bg-slate-900 text-white inline-flex items-center justify-center transition-colors'
+      : 'h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors';
   }
-  if (resetBtn) {
-    if (homeEditMode) resetBtn.classList.remove('hidden');
-    else resetBtn.classList.add('hidden');
-  }
+  if (editBar) editBar.classList.toggle('hidden', !homeEditMode);
+  if (resetBtn) resetBtn.classList.toggle('hidden', !homeEditMode);
   renderHomeView();
 }
 
