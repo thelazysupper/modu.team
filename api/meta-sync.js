@@ -51,11 +51,16 @@ export default async function handler(req, res) {
       : (adAccounts.find(a => a.account_status === 1) || adAccounts[0] || null);
 
     const monthlySpend = Array(12).fill(0);
+    const monthlyImpressions = Array(12).fill(0);
+    const monthlyClicks = Array(12).fill(0);
+    const monthlyCtr = Array(12).fill(0);
     const monthlyLeads = Array(12).fill(0);
+    const monthlyConversions = Array(12).fill(0);
     let totalSpend = 0;
     let totalImpressions = 0;
     let totalClicks = 0;
     let totalLeads = 0;
+    let totalConversions = 0;
     let campaigns = [];
 
     if (targetAcc && targetAcc.id) {
@@ -65,7 +70,7 @@ export default async function handler(req, res) {
       const timeRange = encodeURIComponent(JSON.stringify({ since, until }));
 
       try {
-        const ins = await graphGet(`/${actId}/insights?time_range=${timeRange}&time_increment=monthly&fields=spend,impressions,clicks,actions&limit=24`);
+        const ins = await graphGet(`/${actId}/insights?time_range=${timeRange}&time_increment=monthly&fields=spend,impressions,clicks,ctr,actions&limit=24`);
         const rows = Array.isArray(ins.data) ? ins.data : [];
         rows.forEach(row => {
           const dt = row.date_start ? new Date(row.date_start) : null;
@@ -73,20 +78,39 @@ export default async function handler(req, res) {
           const sp = Number(row.spend) || 0;
           const imp = Number(row.impressions) || 0;
           const clk = Number(row.clicks) || 0;
-          const leadAct = (Array.isArray(row.actions) ? row.actions : []).find(a =>
-            a.action_type === 'lead' || a.action_type === 'onsite_conversion.lead_grouped'
+          const actions = Array.isArray(row.actions) ? row.actions : [];
+          const leadAct = actions.find(a =>
+            a.action_type === 'lead' ||
+            a.action_type === 'onsite_conversion.lead_grouped' ||
+            a.action_type === 'offsite_conversion.fb_pixel_lead'
+          );
+          const convAct = actions.find(a =>
+            a.action_type === 'offsite_conversion.fb_pixel_purchase' ||
+            a.action_type === 'purchase' ||
+            a.action_type === 'complete_registration' ||
+            a.action_type === 'offsite_conversion.fb_pixel_complete_registration'
           );
           const lds = leadAct ? (Number(leadAct.value) || 0) : 0;
+          const conv = convAct ? (Number(convAct.value) || 0) : lds;
 
           totalSpend += sp;
           totalImpressions += imp;
           totalClicks += clk;
           totalLeads += lds;
+          totalConversions += conv;
           if (m >= 0 && m < 12) {
             monthlySpend[m] += Math.round(sp);
+            monthlyImpressions[m] += Math.round(imp);
+            monthlyClicks[m] += Math.round(clk);
             monthlyLeads[m] += Math.round(lds);
+            monthlyConversions[m] += Math.round(conv);
           }
         });
+        for (let m = 0; m < 12; m++) {
+          if (monthlyImpressions[m] > 0) {
+            monthlyCtr[m] = Number(((monthlyClicks[m] / monthlyImpressions[m]) * 100).toFixed(2));
+          }
+        }
       } catch {}
 
       try {
@@ -110,8 +134,13 @@ export default async function handler(req, res) {
       totalImpressions,
       totalClicks,
       totalLeads: Math.round(totalLeads),
+      totalConversions: Math.round(totalConversions),
       monthlySpend,
+      monthlyImpressions,
+      monthlyClicks,
+      monthlyCtr,
       monthlyLeads,
+      monthlyConversions,
       campaigns
     });
   } catch (err) {

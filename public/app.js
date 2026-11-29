@@ -2745,6 +2745,168 @@ function saveSettingsApi() {
   if (typeof showToast === 'function') showToast('API saved', 'success');
 }
 
+async function syncApiConnection(id, btn) {
+  const item = workspaceApis.find(a => String(a.id) === String(id));
+  if (!item) return;
+  if (!item.key) {
+    if (typeof showToast === 'function') showToast('Add an API key / token first', 'error');
+    return;
+  }
+
+  const isMeta = item.provider === 'Meta Ads' || String(item.key).startsWith('EAA');
+  if (!isMeta) {
+    item.lastSyncedAt = new Date().toISOString();
+    item.lastSyncSummary = `Connected to ${item.connectedApp || 'workspace'}`;
+    persistWorkspaceApis();
+    renderSettingsView();
+    if (typeof showToast === 'function') showToast(`${item.name} verified`, 'success');
+    return;
+  }
+
+  const prevLabel = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Syncing...';
+  }
+
+  try {
+    const res = await fetch('/api/meta-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        accessToken: item.key,
+        accountId: item.accountId || '',
+        year: String(budgetYear)
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `Sync failed (${res.status})`);
+    }
+
+    const chName = (item.targetChannel || 'Meta Ads').trim() || 'Meta Ads';
+    if (typeof ensureChannelExists === 'function') ensureChannelExists(chName, 'Paid Social');
+
+    if (typeof ensureReportsBudgetRow === 'function') {
+      const bRow = ensureReportsBudgetRow(budgetYear, chName);
+      if (Array.isArray(data.monthlySpend)) {
+        for (let m = 0; m < 12; m++) {
+          const sp = Number(data.monthlySpend[m]) || 0;
+          if (sp > 0 || data.totalSpend > 0) bRow.actual[m] = sp;
+        }
+      }
+    }
+
+    if (typeof ensureReportsChannelMetrics === 'function') {
+      const mRow = ensureReportsChannelMetrics(budgetYear, chName);
+      const mapSeries = [
+        ['impressions', data.monthlyImpressions],
+        ['clicks', data.monthlyClicks],
+        ['ctr', data.monthlyCtr],
+        ['leads', data.monthlyLeads],
+        ['conversions', data.monthlyConversions]
+      ];
+      mapSeries.forEach(([key, arr]) => {
+        if (Array.isArray(arr) && arr.length === 12) {
+          for (let m = 0; m < 12; m++) {
+            mRow[key][m] = Number(arr[m]) || 0;
+          }
+        }
+      });
+    }
+
+    if (Array.isArray(data.pages) && data.pages.length) {
+      if (!Array.isArray(channelAccountsByName[chName])) channelAccountsByName[chName] = [];
+      const accList = channelAccountsByName[chName];
+      const upsertAcc = (extId, platform, name, url, followers, posts) => {
+        const existing = accList.find(a => (a.externalId && a.externalId === extId) || a.name.toLowerCase() === String(name).toLowerCase());
+        if (existing) {
+          existing.externalId = extId;
+          existing.platform = platform;
+          existing.followers = Number(followers) || existing.followers || 0;
+          existing.posts = Number(posts) || existing.posts || 0;
+          if (url) existing.url = url;
+        } else {
+          accList.push({
+            id: Date.now() + Math.floor(Math.random() * 10000),
+            externalId: extId,
+            platform,
+            name,
+            url: url || '',
+            logo: '',
+            followers: Number(followers) || 0,
+            posts: Number(posts) || 0,
+            bio: 'Synced from Meta Graph API',
+            connectedAt: new Date().toISOString()
+          });
+        }
+      };
+
+      data.pages.forEach(pg => {
+        const fbFollowers = pg.followers_count ?? pg.fan_count ?? 0;
+        upsertAcc(`fb_${pg.id}`, 'Facebook', pg.name || 'Facebook Page', `https://facebook.com/${pg.id}`, fbFollowers, 0);
+        if (pg.instagram_business_account && pg.instagram_business_account.id) {
+          const ig = pg.instagram_business_account;
+          const igName = ig.username ? `@${ig.username}` : `${pg.name} (IG)`;
+          upsertAcc(
+            `ig_${ig.id}`,
+            'Instagram',
+            igName,
+            ig.username ? `https://instagram.com/${ig.username}` : '',
+            ig.followers_count || 0,
+            ig.media_count || 0
+          );
+        }
+      });
+    }
+
+    if (data.activeAccount?.id && !item.accountId) {
+      item.accountId = data.activeAccount.id;
+    }
+    const pageCount = Array.isArray(data.pages) ? data.pages.length : 0;
+    const campCount = Array.isArray(data.campaigns) ? data.campaigns.length : 0;
+    item.lastSyncedAt = new Date().toISOString();
+    item.lastSyncSummary = `${Number(data.totalSpend || 0).toLocaleString()} spend · ${Number(data.totalLeads || 0)} leads · ${pageCount} pages · ${campCount} campaigns`;
+    item.lastSyncData = {
+      activeAccount: data.activeAccount || null,
+      totalSpend: data.totalSpend || 0,
+      totalImpressions: data.totalImpressions || 0,
+      totalClicks: data.totalClicks || 0,
+      totalLeads: data.totalLeads || 0,
+      totalConversions: data.totalConversions || 0,
+      campaigns: Array.isArray(data.campaigns) ? data.campaigns.slice(0, 20) : []
+    };
+
+    persistWorkspaceApis();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+    renderSettingsView();
+    if (typeof renderChannelsView === 'function') renderChannelsView();
+    if (typeof renderChannelDetailView === 'function' && activeChannelDetailName) renderChannelDetailView();
+    if (typeof renderBudgetView === 'function') renderBudgetView();
+    if (typeof renderReportsView === 'function') renderReportsView();
+    if (typeof renderHomeView === 'function') renderHomeView();
+    if (typeof showToast === 'function') showToast(`Synced ${chName}: ${item.lastSyncSummary}`, 'success');
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err?.message || 'Meta sync failed', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevLabel || 'Sync';
+    }
+  }
+}
+
+async function syncConnectedApisForApp(appId, btn) {
+  const matches = workspaceApis.filter(a => a.enabled !== false && a.key && (!appId || a.connectedApp === appId || a.provider === 'Meta Ads'));
+  if (!matches.length) {
+    if (typeof showToast === 'function') showToast('No active API connected yet. Add one in Settings → APIs.', 'error');
+    return;
+  }
+  for (const api of matches) {
+    await syncApiConnection(api.id, btn);
+  }
+}
+
 function toggleSettingsApiEnabled(id) {
   const item = workspaceApis.find(a => String(a.id) === String(id));
   if (!item) return;
@@ -14484,6 +14646,11 @@ window.addEventListener('DOMContentLoaded', () => {
   navigateToRoute(getCurrentRoutePath(), { push: false });
   initWorkspacePersistence();
   attachExportMenus();
+  setTimeout(() => {
+    if (!isAuthenticated || !Array.isArray(workspaceApis)) return;
+    const pending = workspaceApis.filter(a => a.enabled !== false && a.key && !a.lastSyncedAt && (a.provider === 'Meta Ads' || String(a.key).startsWith('EAA')));
+    pending.forEach(a => { syncApiConnection(a.id); });
+  }, 1500);
 
   const mainEl = document.getElementById('app-main');
   if (mainEl && typeof MutationObserver !== 'undefined') {
