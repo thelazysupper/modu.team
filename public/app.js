@@ -2619,6 +2619,13 @@ function getSettingsCategories() {
       icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'
     },
     {
+      id: 'channels',
+      title: 'Channels',
+      desc: 'Edit channel names, types, colors, or delete channels',
+      summary: `${channelsList.length} channel${channelsList.length === 1 ? '' : 's'}`,
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h10M4 18h14"/>'
+    },
+    {
       id: 'tracking',
       title: 'Tracking & Clarity',
       desc: 'Add tracked domains, copy install script, and heatmap capture',
@@ -2943,6 +2950,105 @@ async function syncConnectedApisForApp(appId, btn) {
   }
 }
 
+let settingsChannelFormOpen = false;
+let settingsChannelEditId = null;
+
+function toggleSettingsChannelForm(show, editId = null) {
+  settingsChannelFormOpen = typeof show === 'boolean' ? show : !settingsChannelFormOpen;
+  settingsChannelEditId = settingsChannelFormOpen ? editId : null;
+  renderSettingsView();
+}
+
+function saveSettingsChannel() {
+  const name = (document.getElementById('set-ch-name')?.value || '').trim();
+  const type = (document.getElementById('set-ch-type')?.value || 'Other').trim();
+  const color = (document.getElementById('set-ch-color')?.value || '#0f172a').trim();
+  if (!name) {
+    if (typeof showToast === 'function') showToast('Channel name is required', 'error');
+    return;
+  }
+
+  if (settingsChannelEditId !== null && settingsChannelEditId !== '') {
+    const ch = channelsList.find(c => String(c.id) === String(settingsChannelEditId));
+    if (ch) {
+      const oldName = ch.name;
+      ch.name = name;
+      ch.type = type;
+      ch.color = color;
+      if (oldName && oldName !== name) {
+        Object.keys(budgetData || {}).forEach(yr => {
+          if (budgetData[yr]?.[oldName]) {
+            budgetData[yr][name] = budgetData[yr][oldName];
+            delete budgetData[yr][oldName];
+          }
+        });
+        if (typeof reportsMetricsByYear === 'object') {
+          Object.keys(reportsMetricsByYear).forEach(yr => {
+            if (reportsMetricsByYear[yr]?.[oldName]) {
+              reportsMetricsByYear[yr][name] = reportsMetricsByYear[yr][oldName];
+              delete reportsMetricsByYear[yr][oldName];
+            }
+          });
+        }
+        if (channelAccountsByName?.[oldName]) {
+          channelAccountsByName[name] = channelAccountsByName[oldName];
+          delete channelAccountsByName[oldName];
+        }
+        if (channelGoalsByName?.[oldName]) {
+          channelGoalsByName[name] = channelGoalsByName[oldName];
+          delete channelGoalsByName[oldName];
+        }
+        (leadEntries || []).forEach(l => {
+          if (l.channel === oldName) l.channel = name;
+        });
+      }
+    }
+  } else {
+    if (channelsList.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+      if (typeof showToast === 'function') showToast('Channel already exists', 'error');
+      return;
+    }
+    channelsList.push({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      name,
+      type,
+      color
+    });
+  }
+
+  settingsChannelFormOpen = false;
+  settingsChannelEditId = null;
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderSettingsView();
+  if (typeof renderChannelsView === 'function') renderChannelsView();
+  if (typeof renderBudgetView === 'function') renderBudgetView();
+  if (typeof renderHomeView === 'function') renderHomeView();
+  if (typeof showToast === 'function') showToast('Channel saved', 'success');
+}
+
+function deleteSettingsChannel(id) {
+  const ch = channelsList.find(c => String(c.id) === String(id));
+  if (!ch) return;
+  const chName = ch.name;
+  channelsList = channelsList.filter(c => String(c.id) !== String(id));
+  Object.keys(budgetData || {}).forEach(yr => {
+    if (budgetData[yr]?.[chName]) delete budgetData[yr][chName];
+  });
+  if (typeof reportsMetricsByYear === 'object') {
+    Object.keys(reportsMetricsByYear).forEach(yr => {
+      if (reportsMetricsByYear[yr]?.[chName]) delete reportsMetricsByYear[yr][chName];
+    });
+  }
+  if (channelAccountsByName?.[chName]) delete channelAccountsByName[chName];
+  if (channelGoalsByName?.[chName]) delete channelGoalsByName[chName];
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderSettingsView();
+  if (typeof renderChannelsView === 'function') renderChannelsView();
+  if (typeof renderBudgetView === 'function') renderBudgetView();
+  if (typeof renderHomeView === 'function') renderHomeView();
+  if (typeof showToast === 'function') showToast(`Deleted ${chName}`, 'success');
+}
+
 function toggleSettingsApiEnabled(id) {
   const item = workspaceApis.find(a => String(a.id) === String(id));
   if (!item) return;
@@ -3201,6 +3307,75 @@ function renderSettingsView() {
               </div>
             </div>
           `).join('') : `<div class="p-8 text-center text-xs text-slate-400">No APIs added yet. Click "+ Add API" to connect Meta Graph API, Gemini, or webhooks to an app.</div>`}
+        </div>
+      </div>
+    `;
+  } else if (cat.id === 'channels') {
+    const editingCh = settingsChannelEditId !== null && settingsChannelEditId !== ''
+      ? channelsList.find(c => String(c.id) === String(settingsChannelEditId))
+      : null;
+    const chTypes = ['Paid Social', 'Paid Search', 'Organic', 'Outbound', 'Partner', 'Referral', 'Other'];
+    const yearObj = budgetData[budgetYear] || {};
+    subBody.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-500">${channelsList.length} configured channel${channelsList.length === 1 ? '' : 's'}</span>
+          <button type="button" onclick="toggleSettingsChannelForm(true)" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Channel</button>
+        </div>
+        ${settingsChannelFormOpen ? `
+          <div class="rounded-2xl border border-slate-200 bg-[#fbfcfd] p-4 space-y-3 animate-fade">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold text-slate-900">${editingCh ? `Edit ${editingCh.name}` : 'Add Channel'}</h3>
+              <button type="button" onclick="toggleSettingsChannelForm(false)" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Channel Name</label>
+                <input id="set-ch-name" type="text" value="${editingCh?.name || ''}" placeholder="e.g. Meta Ads" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Type</label>
+                <select id="set-ch-type" class="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">
+                  ${chTypes.map(t => `<option value="${t}" ${(editingCh?.type || 'Other') === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Color</label>
+                <input id="set-ch-color" type="color" value="${editingCh?.color || '#0ea5e9'}" class="w-full h-8 px-1 rounded-lg border border-slate-200 bg-white cursor-pointer" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" onclick="toggleSettingsChannelForm(false)" class="h-7 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+              <button type="button" onclick="saveSettingsChannel()" class="h-7 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Save Channel</button>
+            </div>
+          </div>
+        ` : ''}
+        <div class="rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-100 card-shadow overflow-hidden">
+          ${channelsList.length ? channelsList.map(ch => {
+            const bRow = yearObj[ch.name];
+            const planned = bRow ? Math.round(bRow.planned.reduce((a, b) => a + (Number(b) || 0), 0)) : 0;
+            const actual = bRow ? Math.round(bRow.actual.reduce((a, b) => a + (Number(b) || 0), 0)) : 0;
+            return `
+              <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  ${renderChannelIconHtml(ch.name, 'w-7 h-7', ch.color)}
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-semibold text-slate-900 truncate">${ch.name}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-medium text-slate-600">${ch.type || 'Other'}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                      ${budgetYear}: ${planned.toLocaleString()} ${currency} planned · ${actual.toLocaleString()} ${currency} actual
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="toggleSettingsChannelForm(true, '${ch.id}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Edit</button>
+                  <button type="button" onclick="deleteSettingsChannel('${ch.id}')" class="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50">✕</button>
+                </div>
+              </div>
+            `;
+          }).join('') : `<div class="p-8 text-center text-xs text-slate-400">No channels yet. Click "+ Add Channel" to create one.</div>`}
         </div>
       </div>
     `;
