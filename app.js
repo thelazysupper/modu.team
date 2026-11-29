@@ -13119,7 +13119,7 @@ function renderMarketingReportsView() {
     }).join('');
 
     return `
-      <div onclick="openReportChannelDetail('${escName}')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between gap-4 hover:border-slate-300 hover:shadow-md transition-all">
+      <div onclick="if(window.getSelection&&window.getSelection().toString())return;openReportChannelDetail('${escName}')" class="cursor-pointer select-text rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between gap-4 hover:border-slate-300 hover:shadow-md transition-all">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
             ${renderChannelIconHtml(name, 'w-7 h-7', color)}
