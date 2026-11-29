@@ -908,7 +908,7 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (['contacts', 'leads', 'integrations', 'competitors', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
+    if (['contacts', 'leads', 'intent', 'clarity', 'integrations', 'competitors', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
       openApp(head);
       return;
     }
@@ -929,7 +929,7 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       return;
     }
     if (head === 'wishlist' || head === 'settings') {
-      openSection(head, segs[1] || null);
+      openSection(head, sub || null);
       return;
     }
     openHub();
@@ -3311,11 +3311,17 @@ function renderSettingsView() {
       </div>
     `;
   } else if (cat.id === 'channels') {
+    const yearObj = budgetData[budgetYear] || {};
+    Object.keys(yearObj).forEach(chName => {
+      if (typeof ensureChannelExists === 'function') ensureChannelExists(chName);
+    });
+    (leadEntries || []).forEach(l => {
+      if (l.channel && typeof ensureChannelExists === 'function') ensureChannelExists(l.channel);
+    });
     const editingCh = settingsChannelEditId !== null && settingsChannelEditId !== ''
       ? channelsList.find(c => String(c.id) === String(settingsChannelEditId))
       : null;
     const chTypes = ['Paid Social', 'Paid Search', 'Organic', 'Outbound', 'Partner', 'Referral', 'Other'];
-    const yearObj = budgetData[budgetYear] || {};
     subBody.innerHTML = `
       <div class="space-y-4">
         <div class="flex items-center justify-between">
@@ -3352,20 +3358,23 @@ function renderSettingsView() {
         ` : ''}
         <div class="rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-100 card-shadow overflow-hidden">
           ${channelsList.length ? channelsList.map(ch => {
-            const bRow = yearObj[ch.name];
+            const bEntry = Object.entries(yearObj).find(([k]) => k.toLowerCase() === ch.name.toLowerCase());
+            const bRow = bEntry ? bEntry[1] : null;
             const planned = bRow ? Math.round(bRow.planned.reduce((a, b) => a + (Number(b) || 0), 0)) : 0;
             const actual = bRow ? Math.round(bRow.actual.reduce((a, b) => a + (Number(b) || 0), 0)) : 0;
+            const leadsCnt = (leadEntries || []).filter(l => String(l.channel || '').toLowerCase() === ch.name.toLowerCase()).length;
+            const escName = ch.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             return `
               <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   ${renderChannelIconHtml(ch.name, 'w-7 h-7', ch.color)}
                   <div class="min-w-0">
                     <div class="flex items-center gap-2">
-                      <span class="text-sm font-semibold text-slate-900 truncate">${ch.name}</span>
+                      <button type="button" onclick="openApp('channels');openChannelDetail('${escName}')" class="text-sm font-semibold text-slate-900 hover:underline truncate text-left">${ch.name}</button>
                       <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-medium text-slate-600">${ch.type || 'Other'}</span>
                     </div>
                     <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-                      ${budgetYear}: ${planned.toLocaleString()} ${currency} planned · ${actual.toLocaleString()} ${currency} actual
+                      ${budgetYear}: ${planned.toLocaleString()} ${currency} planned · ${actual.toLocaleString()} ${currency} actual · ${leadsCnt} lead${leadsCnt === 1 ? '' : 's'}
                     </div>
                   </div>
                 </div>
@@ -13952,6 +13961,8 @@ function applyWorkspaceSnapshot(snap) {
       if (!document.getElementById('view-aeo-seo')?.classList.contains('hidden')) renderAeoSeoView();
       if (!document.getElementById('view-traffic')?.classList.contains('hidden')) renderTrafficView();
       if (!document.getElementById('view-marketing-reports')?.classList.contains('hidden')) renderMarketingReportsView();
+      if (!document.getElementById('view-settings')?.classList.contains('hidden')) renderSettingsView();
+      if (!document.getElementById('view-intent')?.classList.contains('hidden') && typeof renderIntentView === 'function') renderIntentView();
     }
   } finally {
     isHydratingState = false;
