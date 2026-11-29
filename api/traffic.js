@@ -65,39 +65,99 @@ function aggregateTrafficRows(rows, range) {
   const countryMap = {};
   const refMap = {};
 
+  const pDays = range === '7d' ? 7 : range === '90d' ? 90 : range === '12m' ? 365 : 30;
+  const pBucketCount = range === '7d' ? 7 : range === '12m' ? 12 : 8;
+  const pNowMs = Date.now();
+  const pSpanMs = pDays * 86400 * 1000;
+  const pStartMs = pNowMs - pSpanMs;
+  const pStepMs = pSpanMs / pBucketCount;
+
   pageviews.forEach(r => {
     const ch = channels[r.channel] !== undefined ? r.channel : 'direct';
     channels[ch] += 1;
 
     const pKey = r.path || '/';
-    if (!pageMap[pKey]) pageMap[pKey] = { path: pKey, title: r.title || pKey, visits: 0, sessions: new Set() };
-    pageMap[pKey].visits += 1;
-    if (r.title && !pageMap[pKey].title) pageMap[pKey].title = r.title;
-    if (r.session_id) pageMap[pKey].sessions.add(r.session_id);
+    if (!pageMap[pKey]) {
+      pageMap[pKey] = {
+        path: pKey,
+        title: r.title || pKey,
+        visits: 0,
+        sessions: new Set(),
+        channels: { direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 },
+        deviceMap: { Desktop: 0, Mobile: 0, Tablet: 0 },
+        countryMap: {},
+        refMap: {},
+        buckets: Array.from({ length: pBucketCount }, () => ({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 }))
+      };
+    }
+    const pm = pageMap[pKey];
+    pm.visits += 1;
+    pm.channels[ch] += 1;
+    if (r.title && !pm.title) pm.title = r.title;
+    if (r.session_id) pm.sessions.add(r.session_id);
 
     const dev = deviceMap[r.device] !== undefined ? r.device : 'Desktop';
     deviceMap[dev] += 1;
+    pm.deviceMap[dev] += 1;
 
     const cName = getCountryName(r.country);
     countryMap[cName] = (countryMap[cName] || 0) + 1;
+    pm.countryMap[cName] = (pm.countryMap[cName] || 0) + 1;
 
     if (r.referrer_host) {
       const refKey = `${r.referrer_host}|${ch}`;
       if (!refMap[refKey]) refMap[refKey] = { source: r.referrer_host, type: ch, visits: 0 };
       refMap[refKey].visits += 1;
+      if (!pm.refMap[refKey]) pm.refMap[refKey] = { source: r.referrer_host, type: ch, visits: 0 };
+      pm.refMap[refKey].visits += 1;
+    }
+
+    const ts = new Date(r.created_at).getTime();
+    if (!isNaN(ts)) {
+      let bIdx = Math.floor((ts - pStartMs) / pStepMs);
+      if (bIdx < 0) bIdx = 0;
+      if (bIdx >= pBucketCount) bIdx = pBucketCount - 1;
+      pm.buckets[bIdx][ch] += 1;
     }
   });
 
+  const chLabelMapGlobal = { direct: 'Direct', ai: 'AI Traffic', referral: 'Referral', paid: 'Paid', social: 'Social', search: 'Search' };
+  const trendLabels = [];
+  for (let i = 0; i < pBucketCount; i++) {
+    const t = new Date(pStartMs + (i + 0.5) * pStepMs);
+    trendLabels.push(range === '12m' ? t.toLocaleDateString('en-US', { month: 'short' }) : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  }
+
   const topPages = Object.values(pageMap)
     .sort((a, b) => b.visits - a.visits)
-    .slice(0, 8)
+    .slice(0, 12)
     .map(p => {
       const pSessions = Array.from(p.sessions);
       const pDurs = pSessions.map(sid => sessions[sid]?.duration || 0).filter(d => d > 0);
       const pAvgSec = pDurs.length ? Math.round(pDurs.reduce((a, b) => a + b, 0) / pDurs.length) : avgDurationSec;
       const pBounces = pSessions.filter(sid => (sessions[sid]?.count || 1) <= 1).length;
       const pBounce = pSessions.length ? Number(((pBounces / pSessions.length) * 100).toFixed(1)) : bounceRate;
-      return { path: p.path, title: p.title, visits: p.visits, avgSec: pAvgSec, bounce: pBounce };
+      const pTotal = Math.max(1, p.visits);
+      return {
+        path: p.path,
+        title: p.title,
+        visits: p.visits,
+        avgSec: pAvgSec,
+        bounce: pBounce,
+        channels: p.channels,
+        devices: [
+          { label: 'Desktop', count: p.deviceMap.Desktop, color: '#0f172a' },
+          { label: 'Mobile', count: p.deviceMap.Mobile, color: '#2563eb' },
+          { label: 'Tablet', count: p.deviceMap.Tablet, color: '#94a3b8' }
+        ].map(d => ({ label: d.label, pct: Math.round((d.count / pTotal) * 100), color: d.color })),
+        countries: Object.entries(p.countryMap).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, cnt]) => ({
+          name, pct: Math.round((cnt / pTotal) * 100)
+        })),
+        referrers: Object.values(p.refMap).sort((a, b) => b.visits - a.visits).slice(0, 6).map(r => ({
+          source: r.source, type: chLabelMapGlobal[r.type] || 'Referral', visits: r.visits
+        })),
+        trend: { labels: trendLabels, buckets: p.buckets }
+      };
     });
 
   const devices = [

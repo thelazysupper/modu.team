@@ -8530,39 +8530,6 @@ function aggregateTrafficRowsClient(rows, range) {
   const countryMap = {};
   const refMap = {};
 
-  pageviews.forEach(r => {
-    const ch = channels[r.channel] !== undefined ? r.channel : 'direct';
-    channels[ch] += 1;
-    const pKey = r.path || '/';
-    if (!pageMap[pKey]) pageMap[pKey] = { path: pKey, title: r.title || pKey, visits: 0 };
-    pageMap[pKey].visits += 1;
-    const dev = deviceMap[r.device] !== undefined ? r.device : 'Desktop';
-    deviceMap[dev] += 1;
-    const cName = r.country && r.country !== 'Unknown' ? r.country : 'Unknown';
-    countryMap[cName] = (countryMap[cName] || 0) + 1;
-    if (r.referrer_host) {
-      const rk = `${r.referrer_host}|${ch}`;
-      if (!refMap[rk]) refMap[rk] = { source: r.referrer_host, type: ch, visits: 0 };
-      refMap[rk].visits += 1;
-    }
-  });
-
-  const topPages = Object.values(pageMap).sort((a, b) => b.visits - a.visits).slice(0, 8).map(p => ({
-    ...p, avgSec: avgDurationSec, bounce: bounceRate
-  }));
-  const devices = [
-    { label: 'Desktop', count: deviceMap.Desktop, color: '#0f172a' },
-    { label: 'Mobile', count: deviceMap.Mobile, color: '#2563eb' },
-    { label: 'Tablet', count: deviceMap.Tablet, color: '#94a3b8' }
-  ].map(d => ({ label: d.label, pct: totalVisits > 0 ? Math.round((d.count / totalVisits) * 100) : 0, color: d.color }));
-  const countries = Object.entries(countryMap).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, cnt]) => ({
-    name, pct: totalVisits > 0 ? Math.round((cnt / totalVisits) * 100) : 0
-  }));
-  const chLabelMap = { direct: 'Direct', ai: 'AI Traffic', referral: 'Referral', paid: 'Paid', social: 'Social', search: 'Search' };
-  const referrers = Object.values(refMap).sort((a, b) => b.visits - a.visits).slice(0, 6).map(r => ({
-    source: r.source, type: chLabelMap[r.type] || 'Referral', visits: r.visits
-  }));
-
   const days = range === '7d' ? 7 : range === '90d' ? 90 : range === '12m' ? 365 : 30;
   const bucketCount = range === '7d' ? 7 : range === '12m' ? 12 : 8;
   const now = Date.now();
@@ -8576,15 +8543,89 @@ function aggregateTrafficRowsClient(rows, range) {
     labels.push(range === '12m' ? t.toLocaleDateString('en-US', { month: 'short' }) : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
     buckets.push({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 });
   }
+
   pageviews.forEach(r => {
-    const ts = new Date(r.created_at).getTime();
-    if (isNaN(ts)) return;
-    let bIdx = Math.floor((ts - startMs) / stepMs);
-    if (bIdx < 0) bIdx = 0;
-    if (bIdx >= bucketCount) bIdx = bucketCount - 1;
     const ch = channels[r.channel] !== undefined ? r.channel : 'direct';
-    buckets[bIdx][ch] += 1;
+    channels[ch] += 1;
+    const pKey = r.path || '/';
+    if (!pageMap[pKey]) {
+      pageMap[pKey] = {
+        path: pKey,
+        title: r.title || pKey,
+        visits: 0,
+        channels: { direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 },
+        deviceMap: { Desktop: 0, Mobile: 0, Tablet: 0 },
+        countryMap: {},
+        refMap: {},
+        buckets: Array.from({ length: bucketCount }, () => ({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 }))
+      };
+    }
+    const pm = pageMap[pKey];
+    pm.visits += 1;
+    pm.channels[ch] += 1;
+    if (r.title && !pm.title) pm.title = r.title;
+
+    const dev = deviceMap[r.device] !== undefined ? r.device : 'Desktop';
+    deviceMap[dev] += 1;
+    pm.deviceMap[dev] += 1;
+
+    const cName = r.country && r.country !== 'Unknown' ? r.country : 'Unknown';
+    countryMap[cName] = (countryMap[cName] || 0) + 1;
+    pm.countryMap[cName] = (pm.countryMap[cName] || 0) + 1;
+
+    if (r.referrer_host) {
+      const rk = `${r.referrer_host}|${ch}`;
+      if (!refMap[rk]) refMap[rk] = { source: r.referrer_host, type: ch, visits: 0 };
+      refMap[rk].visits += 1;
+      if (!pm.refMap[rk]) pm.refMap[rk] = { source: r.referrer_host, type: ch, visits: 0 };
+      pm.refMap[rk].visits += 1;
+    }
+
+    const ts = new Date(r.created_at).getTime();
+    if (!isNaN(ts)) {
+      let bIdx = Math.floor((ts - startMs) / stepMs);
+      if (bIdx < 0) bIdx = 0;
+      if (bIdx >= bucketCount) bIdx = bucketCount - 1;
+      buckets[bIdx][ch] += 1;
+      pm.buckets[bIdx][ch] += 1;
+    }
   });
+
+  const chLabelMap = { direct: 'Direct', ai: 'AI Traffic', referral: 'Referral', paid: 'Paid', social: 'Social', search: 'Search' };
+  const topPages = Object.values(pageMap).sort((a, b) => b.visits - a.visits).slice(0, 12).map(p => {
+    const pTotal = Math.max(1, p.visits);
+    return {
+      path: p.path,
+      title: p.title,
+      visits: p.visits,
+      avgSec: avgDurationSec,
+      bounce: bounceRate,
+      channels: p.channels,
+      devices: [
+        { label: 'Desktop', count: p.deviceMap.Desktop, color: '#0f172a' },
+        { label: 'Mobile', count: p.deviceMap.Mobile, color: '#2563eb' },
+        { label: 'Tablet', count: p.deviceMap.Tablet, color: '#94a3b8' }
+      ].map(d => ({ label: d.label, pct: Math.round((d.count / pTotal) * 100), color: d.color })),
+      countries: Object.entries(p.countryMap).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, cnt]) => ({
+        name, pct: Math.round((cnt / pTotal) * 100)
+      })),
+      referrers: Object.values(p.refMap).sort((a, b) => b.visits - a.visits).slice(0, 6).map(r => ({
+        source: r.source, type: chLabelMap[r.type] || 'Referral', visits: r.visits
+      })),
+      trend: { labels, buckets: p.buckets }
+    };
+  });
+  const devices = [
+    { label: 'Desktop', count: deviceMap.Desktop, color: '#0f172a' },
+    { label: 'Mobile', count: deviceMap.Mobile, color: '#2563eb' },
+    { label: 'Tablet', count: deviceMap.Tablet, color: '#94a3b8' }
+  ].map(d => ({ label: d.label, pct: totalVisits > 0 ? Math.round((d.count / totalVisits) * 100) : 0, color: d.color }));
+  const countries = Object.entries(countryMap).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, cnt]) => ({
+    name, pct: totalVisits > 0 ? Math.round((cnt / totalVisits) * 100) : 0
+  }));
+  const referrers = Object.values(refMap).sort((a, b) => b.visits - a.visits).slice(0, 6).map(r => ({
+    source: r.source, type: chLabelMap[r.type] || 'Referral', visits: r.visits
+  }));
 
   return {
     ok: true,
@@ -8714,6 +8755,112 @@ function drillDownTrafficPageToSeo(pagePath) {
   if (typeof showToast === 'function' && targetUrl) {
     showToast(`Loaded ${targetUrl} in SEO — click Run Live Audit`, 'info');
   }
+}
+
+let activeTrafficPagePath = null;
+
+function openTrafficPageDetail(pagePath) {
+  const cacheKey = `${activeTrafficDomain}|${activeTrafficRange || '30d'}`;
+  const rec = trafficLiveCache[cacheKey];
+  const pageObj = (rec?.topPages || []).find(p => p.path === pagePath);
+  if (!pageObj) {
+    drillDownTrafficPageToSeo(pagePath);
+    return;
+  }
+  activeTrafficPagePath = pagePath;
+  document.getElementById('traffic-content-wrap')?.classList.add('hidden');
+  document.getElementById('traffic-page-detail')?.classList.remove('hidden');
+
+  const dom = activeTrafficDomain || '';
+  const fullUrl = dom ? `https://${dom}${pageObj.path === '/' ? '' : pageObj.path}` : '#';
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('tp-detail-path', pageObj.path || '/');
+  setTxt('tp-detail-title', pageObj.title || '');
+  const extLink = document.getElementById('tp-detail-ext-link');
+  if (extLink) extLink.href = fullUrl;
+  const seoBtn = document.getElementById('tp-detail-seo-btn');
+  if (seoBtn) seoBtn.onclick = () => drillDownTrafficPageToSeo(pageObj.path);
+
+  const totalSiteVisits = Object.values(rec?.channels || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+  const share = totalSiteVisits > 0 ? Math.round(((pageObj.visits || 0) / totalSiteVisits) * 100) : 0;
+  const durMin = Math.floor((pageObj.avgSec || 0) / 60);
+  const durSec = String((pageObj.avgSec || 0) % 60).padStart(2, '0');
+
+  setTxt('tp-kpi-visits', formatTrafficCompact(pageObj.visits || 0));
+  setTxt('tp-kpi-share', `${share}%`);
+  setTxt('tp-kpi-time', `${durMin}m ${durSec}s`);
+  setTxt('tp-kpi-bounce', `${pageObj.bounce || 0}%`);
+
+  const chMap = pageObj.channels || { direct: pageObj.visits || 0 };
+  const pTotal = Math.max(1, pageObj.visits || 0);
+  const chEl = document.getElementById('tp-channels-list');
+  if (chEl) {
+    chEl.innerHTML = TRAFFIC_CHANNEL_DEFS.map(ch => {
+      const val = Number(chMap[ch.key]) || 0;
+      const pct = Math.round((val / pTotal) * 100);
+      return `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-700">${ch.label}</span>
+            <span class="tabular-nums text-slate-500">${val} (${pct}%)</span>
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full" style="width:${pct}%;background:${ch.color}"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const { labels, seriesList } = buildTrafficTrendSeries({ trend: pageObj.trend, channels: chMap }, activeTrafficRange);
+  drawTrafficChannelTrendChart('trafficPageTrendCanvas', labels, seriesList, null);
+
+  const devEl = document.getElementById('tp-devices-list');
+  if (devEl) {
+    const devs = pageObj.devices || [];
+    devEl.innerHTML = devs.length ? devs.map(d => `
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-medium text-slate-700">${d.label}</span>
+          <span class="tabular-nums font-semibold text-slate-900">${d.pct}%</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full rounded-full" style="width:${d.pct}%;background:${d.color}"></div>
+        </div>
+      </div>
+    `).join('') : '<div class="text-xs text-slate-400">No device data</div>';
+  }
+
+  const cEl = document.getElementById('tp-countries-list');
+  if (cEl) {
+    const cs = pageObj.countries || [];
+    cEl.innerHTML = cs.length ? cs.map(c => `
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-slate-700">${c.name}</span>
+        <span class="tabular-nums font-medium text-slate-900">${c.pct}%</span>
+      </div>
+    `).join('') : '<div class="text-xs text-slate-400">No country data</div>';
+  }
+
+  const rEl = document.getElementById('tp-referrers-list');
+  if (rEl) {
+    const refs = pageObj.referrers || [];
+    rEl.innerHTML = refs.length ? refs.map(r => `
+      <div class="flex items-center justify-between text-xs">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="font-medium text-slate-800 truncate">${r.source}</span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] text-slate-500">${r.type}</span>
+        </div>
+        <span class="tabular-nums font-semibold text-slate-900">${r.visits}</span>
+      </div>
+    `).join('') : '<div class="text-xs text-slate-400">Direct / No referrers</div>';
+  }
+}
+
+function closeTrafficPageDetail() {
+  activeTrafficPagePath = null;
+  document.getElementById('traffic-page-detail')?.classList.add('hidden');
+  document.getElementById('traffic-content-wrap')?.classList.remove('hidden');
 }
 
 function drillDownCompetitorTo(appId, domain) {
@@ -9242,11 +9389,11 @@ function renderTrafficView(opts = {}) {
         const barW = Math.round(((p.visits || 0) / maxP) * 100);
         const safePath = String(p.path || '/').replace(/'/g, "\\'");
         return `
-          <tr onclick="drillDownTrafficPageToSeo('${safePath}')" title="Click to inspect in SEO" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
+          <tr onclick="openTrafficPageDetail('${safePath}')" title="View page analytics" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
             <td class="py-3 px-4">
               <div class="flex items-center gap-1.5">
-                <span class="font-medium text-slate-900 group-hover:text-indigo-700">${p.path}</span>
-                <span class="opacity-0 group-hover:opacity-100 text-[10px] text-indigo-600 transition-opacity">SEO →</span>
+                <span class="font-medium text-slate-900 group-hover:text-indigo-600">${p.path}</span>
+                <span class="opacity-0 group-hover:opacity-100 text-[10px] text-indigo-500 transition-opacity">Details →</span>
               </div>
               <div class="text-[11px] text-slate-400">${p.title || ''}</div>
             </td>
