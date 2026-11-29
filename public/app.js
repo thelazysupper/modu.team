@@ -6313,6 +6313,134 @@ function toggleCompetitorForm(show, editId = null) {
   document.getElementById('comp-name').focus();
 }
 
+function getSavedGeminiKeyForAssist() {
+  const inp = document.getElementById('live-aeo-api-key');
+  const v = (inp?.value || '').trim();
+  if (v) return v;
+  try { return (window.localStorage.getItem('modu_gemini_api_key') || '').trim(); } catch { return ''; }
+}
+
+async function autoFillCompetitorWithGemini() {
+  const nameEl = document.getElementById('comp-name');
+  const webEl = document.getElementById('comp-website');
+  const btn = document.getElementById('comp-gemini-autofill-btn');
+  const name = (nameEl?.value || '').trim();
+  const website = (webEl?.value || '').trim();
+  if (!name && !website) {
+    if (typeof showToast === 'function') showToast('Enter a Company Name or Website first', 'error');
+    nameEl?.focus();
+    return;
+  }
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '✨ Researching...';
+  }
+  try {
+    const r = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'enrich_competitor',
+        name,
+        website,
+        geminiApiKey: getSavedGeminiKeyForAssist()
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || !data?.ok || !data.profile) {
+      throw new Error(data?.error || 'Gemini auto-fill failed');
+    }
+    const p = data.profile;
+    const setIf = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined && val !== null && String(val).trim()) el.value = String(val).trim(); };
+    setIf('comp-name', p.name);
+    setIf('comp-website', p.website);
+    setIf('comp-positioning', p.positioning);
+    setIf('comp-pricing', p.pricing);
+    setIf('comp-score', p.score);
+    setIf('comp-strengths', p.strengths);
+    setIf('comp-weaknesses', p.weaknesses);
+    if (typeof showToast === 'function') showToast('Competitor profile auto-filled with Gemini', 'success');
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err.message || 'Gemini auto-fill failed', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml || '<span>✨ Auto-fill with Gemini</span>';
+    }
+  }
+}
+
+async function generateSeoFixesWithGemini() {
+  const box = document.getElementById('seo-gemini-fixes-box');
+  const btn = document.getElementById('seo-gemini-fixes-btn');
+  if (!box) return;
+  const snap = typeof getLatestSearchSnapshot === 'function' ? getLatestSearchSnapshot() : null;
+  const primary = snap?.domains?.[0];
+  const domain = primary?.domain || activeTrafficDomain || 'bxlogistics.no';
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '✨ Generating...';
+  }
+  box.classList.remove('hidden');
+  box.innerHTML = '<div class="text-slate-500 animate-pulse">Generating optimized title, meta description, JSON-LD, and llms.txt with Gemini...</div>';
+  try {
+    const r = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'seo_fixes',
+        domain,
+        title: primary?.onPage?.title || '',
+        description: primary?.onPage?.description || '',
+        schemas: primary?.onPage?.schemas || [],
+        hasLlmsTxt: Boolean(primary?.llmsTxt?.present),
+        geminiApiKey: getSavedGeminiKeyForAssist()
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || !data?.ok || !data.fixes) {
+      throw new Error(data?.error || 'Could not generate SEO fixes');
+    }
+    const f = data.fixes;
+    const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    box.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="font-semibold text-slate-900">Gemini SEO &amp; AEO Fixes for ${esc(domain)}</span>
+        <button type="button" onclick="document.getElementById('seo-gemini-fixes-box').classList.add('hidden')" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="p-3 rounded-xl bg-white border border-slate-200/80 space-y-1">
+          <div class="text-[11px] font-medium text-slate-500">Suggested &lt;title&gt;</div>
+          <div class="font-mono text-[11px] text-slate-800 select-all">${esc(f.title)}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-white border border-slate-200/80 space-y-1">
+          <div class="text-[11px] font-medium text-slate-500">Suggested &lt;meta name="description"&gt;</div>
+          <div class="font-mono text-[11px] text-slate-800 select-all">${esc(f.description)}</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="p-3 rounded-xl bg-white border border-slate-200/80 space-y-1">
+          <div class="text-[11px] font-medium text-slate-500">JSON-LD Schema</div>
+          <pre class="font-mono text-[10.5px] text-slate-700 overflow-x-auto max-h-36 whitespace-pre-wrap select-all">${esc(f.jsonLd)}</pre>
+        </div>
+        <div class="p-3 rounded-xl bg-white border border-slate-200/80 space-y-1">
+          <div class="text-[11px] font-medium text-slate-500">llms.txt Starter</div>
+          <pre class="font-mono text-[10.5px] text-slate-700 overflow-x-auto max-h-36 whitespace-pre-wrap select-all">${esc(f.llmsTxt)}</pre>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    box.innerHTML = `<div class="text-rose-600">${String(err.message || 'Failed to generate fixes').replace(/</g, '&lt;')}</div>`;
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml || '<span>✨ Generate SEO Fixes</span>';
+    }
+  }
+}
+
 async function fetchCompetitorSocialInfo() {
   const urlInput = document.getElementById('comp-social-url');
   const btn = document.getElementById('comp-fetch-btn');

@@ -1806,9 +1806,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
         <!-- ADD / EDIT COMPETITOR FORM -->
         <div id="competitor-form-panel" class="hidden rounded-2xl border border-slate-200 bg-[#fbfcfd] p-5 space-y-4 animate-fade">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-200/80">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
             <h3 id="competitor-form-title" class="text-sm font-semibold text-slate-900">Add Competitor</h3>
-            <button onclick="toggleCompetitorForm(false)" class="text-xs text-slate-400 hover:text-slate-700">✕ Close</button>
+            <div class="flex items-center gap-2">
+              <button type="button" id="comp-gemini-autofill-btn" onclick="autoFillCompetitorWithGemini()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-medium inline-flex items-center gap-1 transition-colors">
+                <span>✨ Auto-fill with Gemini</span>
+              </button>
+              <button onclick="toggleCompetitorForm(false)" class="text-xs text-slate-400 hover:text-slate-700">✕ Close</button>
+            </div>
           </div>
 
           <input type="hidden" id="comp-edit-id" value="" />
@@ -2112,9 +2117,13 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <!-- SEO TAB 2: TECHNICAL & SCHEMAS -->
           <div id="seo-tab-panel-technical" class="hidden space-y-5">
             <div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
-              <div class="px-5 py-3.5 border-b border-slate-200/70">
+              <div class="px-5 py-3.5 border-b border-slate-200/70 flex items-center justify-between gap-2">
                 <h3 class="text-sm font-semibold text-slate-900">On-Page, SSR &amp; AI Crawler Readiness</h3>
+                <button type="button" id="seo-gemini-fixes-btn" onclick="generateSeoFixesWithGemini()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-medium inline-flex items-center gap-1 transition-colors">
+                  <span>✨ Generate SEO Fixes</span>
+                </button>
               </div>
+              <div id="seo-gemini-fixes-box" class="hidden px-5 py-4 border-b border-slate-200/70 bg-[#fbfcfd] space-y-3 text-xs"></div>
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>

@@ -1,0 +1,116 @@
+import { GoogleGenAI } from '@google/genai';
+
+function extractJsonBlock(rawText) {
+  const txt = String(rawText || '').trim();
+  const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1].trim() : txt;
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    return JSON.parse(candidate.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+async function runInteraction(prompt, apiKey, useSearch = true) {
+  const client = new GoogleGenAI({ apiKey });
+  const models = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
+  let lastErr = '';
+
+  for (const model of models) {
+    try {
+      const params = { model, input: prompt };
+      if (useSearch) params.tools = [{ type: 'google_search' }];
+      const interaction = await client.interactions.create(params);
+      const text = (interaction.output_text || '').trim();
+      return { ok: true, text, model };
+    } catch (err) {
+      lastErr = err?.message || 'Gemini request failed';
+      if (/503|high demand|no longer available|not found|not supported|service_unavailable/i.test(lastErr)) {
+        continue;
+      }
+      return { ok: false, error: lastErr };
+    }
+  }
+  return { ok: false, error: lastErr || 'Gemini request failed' };
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Use POST' });
+
+  const body = req.body || {};
+  const apiKey = String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Missing GEMINI_API_KEY. Set it in Vercel env vars or in AEO → Live Gemini Scan.'
+    });
+  }
+
+  const action = String(body.action || '').trim();
+
+  if (action === 'enrich_competitor') {
+    const query = String(body.website || body.name || '').trim();
+    if (!query) {
+      return res.status(400).json({ ok: false, error: 'Enter a company name or website first.' });
+    }
+    const prompt = `Research this company/competitor using Google Search: "${query}".
+Return ONLY a valid JSON object (no markdown prose outside JSON) with these exact keys:
+{
+  "name": "Official company name",
+  "website": "https://...",
+  "positioning": "Short 3-6 word market positioning",
+  "pricing": "Public pricing summary or 'Custom / Enterprise'",
+  "score": 7,
+  "strengths": "Concise 1-sentence key advantages",
+  "weaknesses": "Concise 1-sentence gaps or weaknesses"
+}
+Keep "score" as an integer 1-10 representing competitive strength.`;
+
+    const result = await runInteraction(prompt, apiKey, true);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+
+    const profile = extractJsonBlock(result.text);
+    if (!profile) {
+      return res.status(502).json({ ok: false, error: 'Could not parse structured competitor profile from Gemini.' });
+    }
+    return res.status(200).json({ ok: true, model: result.model, profile });
+  }
+
+  if (action === 'seo_fixes') {
+    const domain = String(body.domain || '').trim();
+    if (!domain) {
+      return res.status(400).json({ ok: false, error: 'Missing domain for SEO fix generation.' });
+    }
+    const prompt = `You are a technical SEO & AEO specialist. Research "${domain}" and review these audit findings:
+- Current title: ${JSON.stringify(body.title || '')}
+- Current meta description: ${JSON.stringify(body.description || '')}
+- Schemas found: ${JSON.stringify(body.schemas || [])}
+- Has llms.txt: ${Boolean(body.hasLlmsTxt)}
+
+Return ONLY a valid JSON object with:
+{
+  "title": "Optimized <title> (50-60 chars)",
+  "description": "Optimized meta description (135-155 chars)",
+  "jsonLd": "Valid JSON-LD script block string for Organization/SoftwareApplication",
+  "llmsTxt": "Concise markdown llms.txt starter for this site"
+}`;
+
+    const result = await runInteraction(prompt, apiKey, true);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+
+    const fixes = extractJsonBlock(result.text);
+    if (!fixes) {
+      return res.status(502).json({ ok: false, error: 'Could not parse structured SEO fixes from Gemini.' });
+    }
+    return res.status(200).json({ ok: true, model: result.model, fixes });
+  }
+
+  return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
+}
