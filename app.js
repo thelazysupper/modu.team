@@ -7336,7 +7336,7 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
-    const padL = 36, padR = 24, padT = 16, padB = 28;
+    const padL = maxVal >= 1000 ? 46 : 36, padR = 24, padT = 16, padB = 28;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
     const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
@@ -7350,11 +7350,13 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
     ctx.font = `10px ${uiFont}`;
     [0, 0.5, 1].forEach(frac => {
       const y = padT + plotH - frac * plotH;
+      const v = Math.round(maxVal * frac);
+      const lbl = v >= 1000 && !suffix ? `${Math.round(v / 1000)}k` : `${v}${suffix}`;
       ctx.beginPath();
       ctx.moveTo(padL, y);
       ctx.lineTo(width - padR, y);
       ctx.stroke();
-      ctx.fillText(`${Math.round(maxVal * frac)}${suffix}`, 4, y + 3);
+      ctx.fillText(lbl, 4, y + 3);
     });
     ctx.setLineDash([]);
 
@@ -9369,6 +9371,52 @@ function handleReportsYearChange() {
 let reportsViewMode = 'monthly';
 let reportsSelectedMonth = new Date().getMonth();
 let reportsCompareYear = '';
+let reportsChartType = 'bar';
+let reportsCompareMode = '';
+let reportsCompareMetric = 'pipeline';
+
+function toggleReportsFilterPanel(force) {
+  const panel = document.getElementById('mr-filter-panel');
+  const btn = document.getElementById('mr-filter-btn');
+  if (!panel) return;
+  const show = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !show);
+  if (btn) {
+    btn.className = show
+      ? 'h-8 w-8 rounded-lg bg-[#0f172a] text-white inline-flex items-center justify-center transition-colors'
+      : 'h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors';
+  }
+}
+
+function setReportsChartType(type) {
+  reportsChartType = type === 'line' ? 'line' : 'bar';
+  const bBtn = document.getElementById('mr-chart-type-bar');
+  const lBtn = document.getElementById('mr-chart-type-line');
+  if (bBtn && lBtn) {
+    bBtn.className = reportsChartType === 'bar'
+      ? 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-white text-slate-900 shadow-xs transition-colors'
+      : 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors';
+    lBtn.className = reportsChartType === 'line'
+      ? 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-white text-slate-900 shadow-xs transition-colors'
+      : 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors';
+  }
+  renderMarketingReportsView();
+}
+
+function handleReportsCompareModeChange() {
+  const sel = document.getElementById('mr-compare-mode');
+  reportsCompareMode = sel ? (sel.value || '') : '';
+  document.getElementById('mr-compare-year')?.classList.toggle('hidden', reportsCompareMode !== 'year');
+  document.getElementById('mr-compare-metric')?.classList.toggle('hidden', reportsCompareMode !== 'metric');
+  if (reportsCompareMode !== 'year') reportsCompareYear = '';
+  renderMarketingReportsView();
+}
+
+function handleReportsCompareMetricChange() {
+  const sel = document.getElementById('mr-compare-metric');
+  if (sel) reportsCompareMetric = sel.value || 'pipeline';
+  renderMarketingReportsView();
+}
 
 function handleReportsMetricChange() {
   const sel = document.getElementById('mr-chart-metric');
@@ -9932,7 +9980,8 @@ function renderMarketingReportsView() {
   document.getElementById('mr-back-btn')?.classList.add('hidden');
 
   const ds = computeReportsYearDataset(reportsYear);
-  const compareActive = Boolean(reportsCompareYear && reportsCompareYear !== reportsYear);
+  const compareActive = reportsCompareMode === 'year' && Boolean(reportsCompareYear && reportsCompareYear !== reportsYear);
+  const compareMetricActive = reportsCompareMode === 'metric' && Boolean(reportsCompareMetric);
   const cmpDs = compareActive ? computeReportsYearDataset(reportsCompareYear) : null;
 
   // Update connected KPI strip
@@ -9968,8 +10017,10 @@ function renderMarketingReportsView() {
     cpl: 'CPL (NOK / Lead)'
   };
   const metricLabel = metricLabelMap[reportsMetric] || getGoalDef(reportsMetric)?.label || reportsMetric;
+  const compareMetricLabel = metricLabelMap[reportsCompareMetric] || getGoalDef(reportsCompareMetric)?.label || reportsCompareMetric;
   const gd = (reportsMetric === 'cost' || reportsMetric === 'pipeline' || reportsMetric === 'cpl') ? null : getGoalDef(reportsMetric);
   const primaryColor = gd ? gd.color : (reportsMetric === 'pipeline' ? '#10b981' : '#7c3aed');
+  const compareColor = '#10b981';
 
   let labels = monthNames;
   let seriesA = [];
@@ -9983,6 +10034,11 @@ function renderMarketingReportsView() {
       seriesB = getMetricSeries12(cmpDs, reportsMetric);
       chartOpts = { labels, seriesALabel: `${reportsYear} ${metricLabel}`, seriesBLabel: `${reportsCompareYear} ${metricLabel}`, colorA: primaryColor, colorB: '#94a3b8' };
       if (subtitleEl) subtitleEl.textContent = `${metricLabel} · ${reportsYear} vs ${reportsCompareYear}`;
+    } else if (compareMetricActive) {
+      seriesA = getMetricSeries12(ds, reportsMetric);
+      seriesB = getMetricSeries12(ds, reportsCompareMetric);
+      chartOpts = { labels, seriesALabel: metricLabel, seriesBLabel: compareMetricLabel, colorA: primaryColor, colorB: compareColor };
+      if (subtitleEl) subtitleEl.textContent = `${metricLabel} vs ${compareMetricLabel}`;
     } else if (reportsMetric === 'cost') {
       seriesA = ds.monthlyPlanned;
       seriesB = ds.monthlyActual;
@@ -10022,6 +10078,11 @@ function renderMarketingReportsView() {
       seriesB = toQMetric(cmpDs, reportsMetric);
       chartOpts = { labels, seriesALabel: `${reportsYear} ${metricLabel}`, seriesBLabel: `${reportsCompareYear} ${metricLabel}`, colorA: primaryColor, colorB: '#94a3b8' };
       if (subtitleEl) subtitleEl.textContent = `Quarterly ${metricLabel} · ${reportsYear} vs ${reportsCompareYear}`;
+    } else if (compareMetricActive) {
+      seriesA = toQMetric(ds, reportsMetric);
+      seriesB = toQMetric(ds, reportsCompareMetric);
+      chartOpts = { labels, seriesALabel: metricLabel, seriesBLabel: compareMetricLabel, colorA: primaryColor, colorB: compareColor };
+      if (subtitleEl) subtitleEl.textContent = `Quarterly ${metricLabel} vs ${compareMetricLabel}`;
     } else if (reportsMetric === 'cost') {
       seriesA = toQ(ds.monthlyPlanned);
       seriesB = toQ(ds.monthlyActual);
@@ -10041,6 +10102,10 @@ function renderMarketingReportsView() {
         const a = getChannelMetricValue(ds, ch, reportsMetric, mIdx);
         const b = getChannelMetricValue(cmpDs, ch, reportsMetric, mIdx);
         return { ch, a, b, score: Math.max(a, b) };
+      } else if (compareMetricActive) {
+        const a = getChannelMetricValue(ds, ch, reportsMetric, mIdx);
+        const b = getChannelMetricValue(ds, ch, reportsCompareMetric, mIdx);
+        return { ch, a, b, score: Math.max(a, b) };
       } else if (reportsMetric === 'cost') {
         const a = ds.byChannel[ch] ? (mIdx !== null ? ds.byChannel[ch].planned[mIdx] : ds.byChannel[ch].planned.reduce((x, y) => x + y, 0)) : 0;
         const b = ds.byChannel[ch] ? (mIdx !== null ? ds.byChannel[ch].actual[mIdx] : ds.byChannel[ch].actual.reduce((x, y) => x + y, 0)) : 0;
@@ -10057,6 +10122,11 @@ function renderMarketingReportsView() {
       seriesB = items.length > 0 ? items.map(i => i.b) : [0];
       chartOpts = { labels, seriesALabel: `${reportsYear}`, seriesBLabel: `${reportsCompareYear}`, colorA: primaryColor, colorB: '#94a3b8' };
       if (subtitleEl) subtitleEl.textContent = `${isSingleMonth ? monthNames[mIdx] + ' · ' : ''}${metricLabel} by channel (${reportsYear} vs ${reportsCompareYear})`;
+    } else if (compareMetricActive) {
+      seriesA = items.length > 0 ? items.map(i => i.a) : [0];
+      seriesB = items.length > 0 ? items.map(i => i.b) : [0];
+      chartOpts = { labels, seriesALabel: metricLabel, seriesBLabel: compareMetricLabel, colorA: primaryColor, colorB: compareColor };
+      if (subtitleEl) subtitleEl.textContent = `${isSingleMonth ? monthNames[mIdx] + ' · ' : ''}${metricLabel} vs ${compareMetricLabel}`;
     } else if (reportsMetric === 'cost') {
       seriesA = items.length > 0 ? items.map(i => i.a) : [0];
       seriesB = items.length > 0 ? items.map(i => i.b) : [0];
@@ -10077,7 +10147,16 @@ function renderMarketingReportsView() {
   }
 
   const hasChartData = seriesA.some(v => v > 0) || (seriesB ? seriesB.some(v => v > 0) : false);
-  drawReportsBarChart('marketingReportsChart', reportsMetric, seriesA, seriesB, 220, chartOpts);
+  if (reportsChartType === 'line') {
+    const lineSeries = [{ label: chartOpts.seriesALabel || metricLabel, color: chartOpts.colorA || primaryColor, values: seriesA }];
+    if (seriesB) {
+      lineSeries.push({ label: chartOpts.seriesBLabel || 'Compare', color: chartOpts.colorB || compareColor, values: seriesB });
+    }
+    const maxVal = Math.max(10, ...seriesA, ...(seriesB || [])) * 1.15;
+    drawMultiLineChart('marketingReportsChart', labels, lineSeries, { maxVal, suffix: '' });
+  } else {
+    drawReportsBarChart('marketingReportsChart', reportsMetric, seriesA, seriesB, 220, chartOpts);
+  }
   document.getElementById('mr-chart-empty-note')?.classList.toggle('hidden', hasChartData);
 
   const { allChannelNames, yearObj, metricsYearObj, totalPlanned } = ds;
