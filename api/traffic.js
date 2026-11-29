@@ -319,6 +319,50 @@ function aggregateTrafficRows(rows, range) {
     buckets[bIdx][ch] += 1;
   });
 
+  const companyMap = {};
+  pageviews.forEach(r => {
+    const meta = parseRowMeta(r);
+    const org = String(meta.org || '').trim();
+    if (!org) return;
+    const key = org.toLowerCase();
+    if (!companyMap[key]) {
+      companyMap[key] = {
+        company: org,
+        domain: meta.orgDomain || '',
+        country: meta.countryName || r.country || '',
+        city: meta.city || '',
+        isIsp: Boolean(meta.isIsp),
+        visits: 0,
+        visitors: new Set(),
+        pages: new Set(),
+        lastSeen: r.created_at || '',
+        source: r.referrer_host || chLabelMapGlobal[r.channel] || 'Direct'
+      };
+    }
+    const c = companyMap[key];
+    c.visits += 1;
+    if (r.visitor_id) c.visitors.add(r.visitor_id);
+    if (r.path) c.pages.add(r.path);
+    if (r.created_at && (!c.lastSeen || r.created_at > c.lastSeen)) c.lastSeen = r.created_at;
+    if ((!c.source || c.source === 'Direct') && r.referrer_host) c.source = r.referrer_host;
+  });
+
+  const visitingCompanies = Object.values(companyMap)
+    .sort((a, b) => (Number(a.isIsp) - Number(b.isIsp)) || (b.visits - a.visits))
+    .slice(0, 30)
+    .map(c => ({
+      company: c.company,
+      domain: c.domain,
+      country: c.country,
+      city: c.city,
+      isIsp: c.isIsp,
+      visits: c.visits,
+      uniqueVisitors: c.visitors.size,
+      pages: Array.from(c.pages).slice(0, 5),
+      lastSeen: c.lastSeen,
+      source: c.source
+    }));
+
   return {
     totalVisits,
     uniqueVisitors: visitors.size,
@@ -331,6 +375,7 @@ function aggregateTrafficRows(rows, range) {
     devices,
     countries,
     referrers,
+    visitingCompanies,
     behavior: finalizeBehavior(siteBehavior)
   };
 }

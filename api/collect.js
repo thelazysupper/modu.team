@@ -88,8 +88,81 @@ export default async function handler(req, res) {
       ? Math.max(0, Math.min(100, Math.round(Number(body.scrollPct) || 0)))
       : 0;
 
+function isPrivateIp(ip) {
+  if (!ip || ip === '0.0.0.0' || ip === '::1' || ip === '127.0.0.1') return true;
+  if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('fc') || ip.startsWith('fd')) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
+  return false;
+}
+
+function cleanOrgName(raw) {
+  return String(raw || '').replace(/^AS\d+\s+/i, '').trim();
+}
+
+function looksLikeConsumerIsp(name) {
+  return /(telenor|telia|altibox|nextgentel|ice\b|lyse|get\b|comcast|verizon|at&t|vodafone|deutsche telekom|orange\b|telefonica|starlink|bt\b|virgin media|sky broadband|t-mobile|swisscom|tdc\b|dna\b|elisa\b)/i.test(String(name || ''));
+}
+
+async function resolveIpCompany(ip) {
+  if (isPrivateIp(ip)) return null;
+  if (!globalThis.__moduIpCompanyCache) globalThis.__moduIpCompanyCache = {};
+  const cached = globalThis.__moduIpCompanyCache[ip];
+  if (cached && (Date.now() - cached.ts) < 24 * 60 * 60 * 1000) {
+    return cached.data;
+  }
+
+  let data = null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 800);
+    const token = process.env.IPINFO_TOKEN || '';
+    if (token) {
+      const r = await fetch(`https://ipinfo.io/${encodeURIComponent(ip)}/json?token=${encodeURIComponent(token)}`, { signal: ctrl.signal });
+      if (r.ok) {
+        const j = await r.json();
+        const org = cleanOrgName(j.company?.name || j.org);
+        if (org) {
+          data = {
+            org,
+            orgDomain: j.company?.domain || '',
+            city: j.city || '',
+            countryName: j.country || '',
+            isIsp: j.company?.type === 'isp' || looksLikeConsumerIsp(org)
+          };
+        }
+      }
+    } else {
+      const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,city,org,as,asname,isp`, { signal: ctrl.signal });
+      if (r.ok) {
+        const j = await r.json();
+        if (j.status === 'success') {
+          const org = cleanOrgName(j.org || j.asname || j.as || j.isp);
+          if (org) {
+            data = {
+              org,
+              orgDomain: '',
+              city: j.city || '',
+              countryName: j.country || '',
+              isIsp: looksLikeConsumerIsp(org) && (!j.org || j.org === j.isp)
+            };
+          }
+        }
+      }
+    }
+    clearTimeout(timer);
+  } catch {}
+
+  globalThis.__moduIpCompanyCache[ip] = { ts: Date.now(), data };
+  return data;
+}
+
   let meta = null;
-  if (eventType === 'click' || eventType === 'rage_click' || eventType === 'dead_click') {
+  if (eventType === 'pageview') {
+    const companyMeta = await resolveIpCompany(ip);
+    if (companyMeta && companyMeta.org) {
+      meta = companyMeta;
+    }
+  } else if (eventType === 'click' || eventType === 'rage_click' || eventType === 'dead_click') {
     const x = Math.max(0, Math.min(100, Math.round((Number(body.x) || 0) * 10) / 10));
     const y = Math.max(0, Math.min(100, Math.round((Number(body.y) || 0) * 10) / 10));
     const selector = String(body.selector || '').slice(0, 60);
