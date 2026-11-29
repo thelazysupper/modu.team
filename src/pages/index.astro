@@ -200,7 +200,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       <div class="p-3 border-t border-slate-200/70">
         <div id="sidebar-footer-row" class="px-2.5 py-1.5 text-[11px] text-slate-400 flex items-center justify-between gap-2">
           <span class="sidebar-label truncate">Modu Workspace</span>
-          <button onclick="handleLogout()" title="Sign out" class="sidebar-label text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors shrink-0">Sign out</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="theme-toggle-btn" type="button" onclick="toggleDarkMode()" title="Toggle dark mode" aria-label="Toggle dark mode" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors">
+              <svg id="theme-toggle-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+              </svg>
+            </button>
+            <button onclick="handleLogout()" title="Sign out" class="sidebar-label text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors shrink-0">Sign out</button>
+          </div>
         </div>
       </div>
     </aside>
@@ -219,6 +226,18 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <option value="2026" selected>2026</option>
               <option value="2027">2027</option>
             </select>
+
+            <button
+              type="button"
+              onclick="openCustomReportModal()"
+              title="Export Custom Report"
+              aria-label="Export Custom Report"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+            </button>
 
             <button
               id="home-edit-toggle-btn"
@@ -3584,6 +3603,66 @@ notify pgrst, 'reload schema';</pre>
         <div class="flex items-center gap-2">
           <button type="button" onclick="copyCurrentExportWithBg()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Copy Image</button>
           <button type="button" onclick="downloadCurrentExportPdf()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Download PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Report Builder & Export Modal -->
+  <div id="custom-report-modal" onclick="if(event.target===this) closeCustomReportModal()" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto my-auto rounded-2xl border border-slate-200 bg-white shadow-2xl animate-fade">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200/80">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Export Custom Report</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Select the data sections to include in your report.</p>
+        </div>
+        <button type="button" onclick="closeCustomReportModal()" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">✕</button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" id="custom-report-sections">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-[#fbfcfd] cursor-pointer text-xs font-medium text-slate-800">
+            <input type="checkbox" value="kpis" checked onchange="renderCustomReportPreview()" class="rounded border-slate-300" />
+            <span>KPIs</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-[#fbfcfd] cursor-pointer text-xs font-medium text-slate-800">
+            <input type="checkbox" value="traffic" checked onchange="renderCustomReportPreview()" class="rounded border-slate-300" />
+            <span>Traffic</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-[#fbfcfd] cursor-pointer text-xs font-medium text-slate-800">
+            <input type="checkbox" value="budget" checked onchange="renderCustomReportPreview()" class="rounded border-slate-300" />
+            <span>Budget</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-[#fbfcfd] cursor-pointer text-xs font-medium text-slate-800">
+            <input type="checkbox" value="leads" checked onchange="renderCustomReportPreview()" class="rounded border-slate-300" />
+            <span>Leads</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-[#fbfcfd] cursor-pointer text-xs font-medium text-slate-800">
+            <input type="checkbox" value="competitors" checked onchange="renderCustomReportPreview()" class="rounded border-slate-300" />
+            <span>Competitors</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-[#fbfcfd] cursor-pointer text-xs font-medium text-slate-800">
+            <input type="checkbox" value="seo_aeo" checked onchange="renderCustomReportPreview()" class="rounded border-slate-300" />
+            <span>SEO &amp; AEO</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <input id="custom-report-title" type="text" value="Modu Marketing Report" oninput="renderCustomReportPreview()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 w-64 focus:outline-none" />
+          <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/70">
+            <button type="button" id="report-theme-light-btn" onclick="setCustomReportTheme('light')" class="px-3 py-1 rounded-md text-[11px] font-medium bg-white text-slate-900 shadow-xs">Light</button>
+            <button type="button" id="report-theme-dark-btn" onclick="setCustomReportTheme('dark')" class="px-3 py-1 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-900">Dark</button>
+          </div>
+        </div>
+
+        <div id="custom-report-preview" class="rounded-2xl border border-slate-200/80 overflow-hidden"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-t border-slate-200/80 bg-[#fbfcfd]">
+        <button type="button" onclick="closeCustomReportModal()" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Cancel</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="downloadCustomReportHtml()" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Download HTML</button>
+          <button type="button" onclick="exportCustomReportPdf()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Print / Save PDF</button>
         </div>
       </div>
     </div>

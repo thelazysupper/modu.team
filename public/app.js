@@ -1301,7 +1301,7 @@ function drawHomeBarChart(canvasId, labels, plannedArr, actualArr) {
   const maxVal = Math.max(1000, ...plannedArr, ...actualArr);
 
   ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = '#f1f5f9';
+  ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   ctx.font = '10px Inter, system-ui, sans-serif';
@@ -2527,7 +2527,7 @@ function drawChannelDonut(canvasId, segments, centerTop, centerSub, unitFormatte
     // Soft background ring track
     ctx.beginPath();
     ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = strokeW;
     ctx.stroke();
 
@@ -3735,7 +3735,7 @@ function drawBudgetChannelPie(segments) {
 
     ctx.beginPath();
     ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = strokeW;
     ctx.stroke();
 
@@ -4265,7 +4265,7 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
     canvas._barMeta.width = width;
     canvas._barMeta.plotW = plotW;
 
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
@@ -4290,7 +4290,7 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
       const centerX = colX + groupW / 2;
       const isHovered = idx === hoverIdx;
 
-      ctx.fillStyle = isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)';
+      ctx.fillStyle = isDarkTheme() ? (isHovered ? 'rgba(30, 41, 59, 0.9)' : 'rgba(30, 41, 59, 0.45)') : (isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)');
       ctx.beginPath();
       ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
       ctx.fill();
@@ -5292,7 +5292,7 @@ function drawIntegrationsPieChart(segments, canvasId = 'integrationsPieChart') {
 
     ctx.beginPath();
     ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = strokeW;
     ctx.stroke();
 
@@ -7343,7 +7343,7 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
     canvas._lineMeta.padL = padL;
     canvas._lineMeta.plotW = plotW;
 
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
@@ -8771,7 +8771,7 @@ function drawTrafficChannelTrendChart(canvasId, labels, seriesList, prevTotals =
     canvas._trafficMeta.padL = padL;
     canvas._trafficMeta.plotW = plotW;
 
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
@@ -9480,7 +9480,7 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
     canvas._barMeta.width = width;
     canvas._barMeta.plotW = plotW;
 
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
@@ -9512,7 +9512,7 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
       const centerX = colX + groupW / 2;
       const isHovered = idx === hoverIdx;
 
-      ctx.fillStyle = isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)';
+      ctx.fillStyle = isDarkTheme() ? (isHovered ? 'rgba(30, 41, 59, 0.9)' : 'rgba(30, 41, 59, 0.45)') : (isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)');
       ctx.beginPath();
       ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
       ctx.fill();
@@ -12008,7 +12008,7 @@ function initModuModals() {
   });
 
   // Also ensure existing full-screen modals live directly under document.body
-  ['traffic-install-panel', 'export-pdf-modal'].forEach(id => {
+  ['traffic-install-panel', 'export-pdf-modal', 'custom-report-modal'].forEach(id => {
     const el = document.getElementById(id);
     if (el && el.parentElement !== document.body) {
       document.body.appendChild(el);
@@ -12025,11 +12025,253 @@ function initModuModals() {
           panel.classList.add('hidden');
         }
       });
+      closeCustomReportModal();
     });
   }
 }
 
+function isDarkTheme() {
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+}
+
+function applyTheme(mode) {
+  if (typeof document === 'undefined') return;
+  const isDark = mode === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  document.documentElement.classList.toggle('light', !isDark);
+  try { window.localStorage.setItem('modu_theme', isDark ? 'dark' : 'light'); } catch {}
+
+  const iconEl = document.getElementById('theme-toggle-icon');
+  if (iconEl) {
+    iconEl.innerHTML = isDark
+      ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>'
+      : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>';
+  }
+  const btn = document.getElementById('theme-toggle-btn');
+  if (btn) btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+
+  if (!document.getElementById('view-home')?.classList.contains('hidden') && typeof renderHomeView === 'function') renderHomeView();
+  if (!document.getElementById('view-traffic')?.classList.contains('hidden') && typeof renderTrafficView === 'function') renderTrafficView({ skipFetch: true });
+  if (!document.getElementById('view-budget')?.classList.contains('hidden') && typeof renderBudgetView === 'function') renderBudgetView();
+  if (!document.getElementById('view-channels')?.classList.contains('hidden') && typeof renderChannelsView === 'function') renderChannelsView();
+}
+
+function toggleDarkMode() {
+  applyTheme(isDarkTheme() ? 'light' : 'dark');
+}
+
+let customReportTheme = 'light';
+
+function openCustomReportModal() {
+  const modal = document.getElementById('custom-report-modal');
+  if (!modal) return;
+  customReportTheme = isDarkTheme() ? 'dark' : 'light';
+  setCustomReportTheme(customReportTheme);
+  modal.classList.remove('hidden');
+  renderCustomReportPreview();
+}
+
+function closeCustomReportModal() {
+  document.getElementById('custom-report-modal')?.classList.add('hidden');
+}
+
+function setCustomReportTheme(mode) {
+  customReportTheme = mode === 'dark' ? 'dark' : 'light';
+  const lBtn = document.getElementById('report-theme-light-btn');
+  const dBtn = document.getElementById('report-theme-dark-btn');
+  if (lBtn && dBtn) {
+    lBtn.className = customReportTheme === 'light'
+      ? 'px-3 py-1 rounded-md text-[11px] font-medium bg-white text-slate-900 shadow-xs'
+      : 'px-3 py-1 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-900';
+    dBtn.className = customReportTheme === 'dark'
+      ? 'px-3 py-1 rounded-md text-[11px] font-medium bg-slate-900 text-white shadow-xs'
+      : 'px-3 py-1 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-900';
+  }
+  renderCustomReportPreview();
+}
+
+function getSelectedReportSections() {
+  return Array.from(document.querySelectorAll('#custom-report-sections input[type="checkbox"]:checked')).map(el => el.value);
+}
+
+function buildCustomReportHtml() {
+  const sections = new Set(getSelectedReportSections());
+  const title = (document.getElementById('custom-report-title')?.value || 'Modu Marketing Report').trim();
+  const isDark = customReportTheme === 'dark';
+  const bg = isDark ? '#090d16' : '#f7f8fa';
+  const cardBg = isDark ? '#111827' : '#ffffff';
+  const border = isDark ? 'rgba(148,163,184,0.16)' : 'rgba(226,232,240,0.85)';
+  const txt = isDark ? '#f1f5f9' : '#0f172a';
+  const muted = isDark ? '#94a3b8' : '#64748b';
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const yearObj = typeof getBudgetYearObj === 'function' ? getBudgetYearObj(budgetYear) : {};
+  const channels = Array.isArray(channelsList) ? channelsList : [];
+  let totalPlanned = 0, totalActual = 0;
+  channels.forEach(ch => {
+    const r = yearObj[ch.name];
+    if (r) {
+      totalPlanned += (r.planned || []).reduce((a, b) => a + b, 0);
+      totalActual += (r.actual || []).reduce((a, b) => a + b, 0);
+    }
+  });
+  const leads = Array.isArray(leadEntries) ? leadEntries : [];
+  const pipelineVal = leads.reduce((a, l) => a + (Number(l.value) || 0), 0);
+  const trafficRec = typeof getTrafficRecord === 'function' ? getTrafficRecord(activeTrafficDomain, activeTrafficRange) : null;
+  const trafficVisits = trafficRec
+    ? Object.values(trafficRec.channels || {}).reduce((a, v) => a + (Number(v) || 0), 0)
+    : 0;
+  const seoSnap = typeof getLatestSearchSnapshot === 'function' ? getLatestSearchSnapshot() : null;
+  const seoScore = seoSnap?.domains?.[0] && typeof computeDomainReadinessParts === 'function'
+    ? computeDomainReadinessParts(seoSnap.domains[0]).overall
+    : null;
+  const aeoLatest = Array.isArray(aeoReportRuns) && aeoReportRuns.length > 0 ? aeoReportRuns[aeoReportRuns.length - 1] : null;
+
+  let blocks = '';
+
+  if (sections.has('kpis')) {
+    blocks += `
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;">
+        <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
+          <div style="font-size:12px;color:${muted};font-weight:500;">Total Budget</div>
+          <div style="font-size:22px;font-weight:700;margin-top:6px;">${Math.round(totalPlanned).toLocaleString()} NOK</div>
+        </div>
+        <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
+          <div style="font-size:12px;color:${muted};font-weight:500;">Actual Spend</div>
+          <div style="font-size:22px;font-weight:700;margin-top:6px;">${Math.round(totalActual).toLocaleString()} NOK</div>
+        </div>
+        <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
+          <div style="font-size:12px;color:${muted};font-weight:500;">Total Leads</div>
+          <div style="font-size:22px;font-weight:700;color:#7c3aed;margin-top:6px;">${leads.length}</div>
+        </div>
+        <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
+          <div style="font-size:12px;color:${muted};font-weight:500;">Pipeline Value</div>
+          <div style="font-size:22px;font-weight:700;color:#10b981;margin-top:6px;">${Math.round(pipelineVal).toLocaleString()} NOK</div>
+        </div>
+      </div>`;
+  }
+
+  if (sections.has('traffic')) {
+    const chRows = TRAFFIC_CHANNEL_DEFS.map(ch => {
+      const val = Number(trafficRec?.channels?.[ch.key]) || 0;
+      const pct = trafficVisits > 0 ? ((val / trafficVisits) * 100).toFixed(0) : '0';
+      return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid ${border};font-size:12px;"><span>${esc(ch.label)}</span><span style="font-weight:600;">${val} (${pct}%)</span></div>`;
+    }).join('');
+    blocks += `
+      <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div style="font-size:14px;font-weight:700;">Traffic (${esc(activeTrafficDomain || 'Workspace')} · ${esc(activeTrafficRange)})</div>
+          <div style="font-size:16px;font-weight:700;">${trafficVisits.toLocaleString()} visits</div>
+        </div>
+        ${chRows}
+      </div>`;
+  }
+
+  if (sections.has('budget')) {
+    const bRows = channels.map(ch => {
+      const r = yearObj[ch.name] || { planned: [], actual: [] };
+      const p = (r.planned || []).reduce((a, b) => a + b, 0);
+      const a = (r.actual || []).reduce((a, b) => a + b, 0);
+      const pct = p > 0 ? ((a / p) * 100).toFixed(1) : '0.0';
+      return `<tr><td style="padding:8px 0;border-bottom:1px solid ${border};font-weight:600;">${esc(ch.name)}</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${Math.round(p).toLocaleString()} NOK</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${Math.round(a).toLocaleString()} NOK</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${pct}%</td></tr>`;
+    }).join('');
+    blocks += `
+      <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:20px;">
+        <div style="font-size:14px;font-weight:700;margin-bottom:10px;">Budget vs. Actual (${budgetYear})</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead><tr style="color:${muted};text-align:left;"><th style="padding-bottom:8px;border-bottom:1px solid ${border};">Channel</th><th style="padding-bottom:8px;border-bottom:1px solid ${border};text-align:right;">Budget</th><th style="padding-bottom:8px;border-bottom:1px solid ${border};text-align:right;">Spend</th><th style="padding-bottom:8px;border-bottom:1px solid ${border};text-align:right;">Used</th></tr></thead>
+          <tbody>${bRows || `<tr><td colspan="4" style="padding:10px 0;color:${muted};">No channel budgets recorded</td></tr>`}</tbody>
+        </table>
+      </div>`;
+  }
+
+  if (sections.has('leads')) {
+    const byStage = {};
+    leads.forEach(l => {
+      const st = l.stage || 'New';
+      if (!byStage[st]) byStage[st] = { count: 0, val: 0 };
+      byStage[st].count += 1;
+      byStage[st].val += Number(l.value) || 0;
+    });
+    const lRows = Object.entries(byStage).map(([st, d]) =>
+      `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid ${border};font-size:12px;"><span>${esc(st)} (${d.count})</span><span style="font-weight:600;">${Math.round(d.val).toLocaleString()} NOK</span></div>`
+    ).join('');
+    blocks += `
+      <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:20px;">
+        <div style="font-size:14px;font-weight:700;margin-bottom:10px;">Leads Pipeline (${leads.length} leads)</div>
+        ${lRows || `<div style="font-size:12px;color:${muted};">No leads yet</div>`}
+      </div>`;
+  }
+
+  if (sections.has('competitors')) {
+    const comps = Array.isArray(competitorsList) ? competitorsList : [];
+    const cRows = comps.map(c =>
+      `<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid ${border};font-size:12px;"><div><strong>${esc(c.name)}</strong> <span style="color:${muted};">${esc(c.positioning || '')}</span></div><span style="font-weight:600;color:#7c3aed;">${c.score || 5}/10</span></div>`
+    ).join('');
+    blocks += `
+      <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:20px;">
+        <div style="font-size:14px;font-weight:700;margin-bottom:10px;">Competitors (${comps.length})</div>
+        ${cRows || `<div style="font-size:12px;color:${muted};">No competitors added</div>`}
+      </div>`;
+  }
+
+  if (sections.has('seo_aeo')) {
+    blocks += `
+      <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;">
+        <div>
+          <div style="font-size:12px;color:${muted};">SEO Readiness Score</div>
+          <div style="font-size:20px;font-weight:700;margin-top:4px;">${seoScore !== null ? `${seoScore}%` : 'Not audited yet'}</div>
+        </div>
+        <div>
+          <div style="font-size:12px;color:${muted};">AEO Visibility</div>
+          <div style="font-size:20px;font-weight:700;color:#7c3aed;margin-top:4px;">${aeoLatest ? `${aeoLatest.visibilityPct ?? 0}%` : 'No scan yet'}</div>
+        </div>
+      </div>`;
+  }
+
+  return `
+    <div style="background:${bg};color:${txt};padding:28px;font-family:'Google Sans Flex',-apple-system,BlinkMacSystemFont,'Inter',sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:20px;">
+        <div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">${esc(title)}</div>
+        <div style="font-size:11px;color:${muted};">${new Date().toLocaleDateString()} · Modu Workspace</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        ${blocks || `<div style="padding:24px;text-align:center;color:${muted};font-size:12px;">Select at least one section above.</div>`}
+      </div>
+    </div>`;
+}
+
+function renderCustomReportPreview() {
+  const el = document.getElementById('custom-report-preview');
+  if (el) el.innerHTML = buildCustomReportHtml();
+}
+
+function downloadCustomReportHtml() {
+  const title = (document.getElementById('custom-report-title')?.value || 'modu-report').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap" rel="stylesheet"></head><body style="margin:0;">${buildCustomReportHtml()}</body></html>`;
+  const blob = new Blob([html], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${title || 'modu-report'}.html`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function exportCustomReportPdf() {
+  const w = window.open('', '_blank', 'width=980,height=800');
+  if (!w) return;
+  const title = (document.getElementById('custom-report-title')?.value || 'Modu Marketing Report').trim();
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap" rel="stylesheet"><style>@page{margin:12mm;}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body>${buildCustomReportHtml()}</body></html>`);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 350);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+  try {
+    const savedTheme = window.localStorage.getItem('modu_theme');
+    if (savedTheme === 'dark') applyTheme('dark');
+  } catch {}
   initModuModals();
   const savedYear = readSavedWorkspaceYear();
   if (savedYear) syncAllYearSelects(savedYear);
