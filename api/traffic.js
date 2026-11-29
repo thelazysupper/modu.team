@@ -30,9 +30,55 @@ function getCountryName(code) {
   return map[code] || (code && code !== 'Unknown' ? code : 'Unknown');
 }
 
+function parseRowMeta(r) {
+  if (r.meta && typeof r.meta === 'object') return r.meta;
+  if (typeof r.title === 'string' && r.title.trim().startsWith('{')) {
+    try { return JSON.parse(r.title); } catch {}
+  }
+  return {};
+}
+
+function createEmptyBehavior() {
+  return {
+    totalClicks: 0,
+    rageClicks: 0,
+    deadClicks: 0,
+    scrollValues: [],
+    clickPoints: [],
+    elementMap: {}
+  };
+}
+
+function finalizeBehavior(b) {
+  const scrollCnt = b.scrollValues.length;
+  const avgScrollDepth = scrollCnt ? Math.round(b.scrollValues.reduce((a, v) => a + v, 0) / scrollCnt) : 0;
+  const pctAt = (threshold) => scrollCnt
+    ? Math.round((b.scrollValues.filter(v => v >= threshold).length / scrollCnt) * 100)
+    : 0;
+  return {
+    totalClicks: b.totalClicks,
+    rageClicks: b.rageClicks,
+    deadClicks: b.deadClicks,
+    avgScrollDepth,
+    scrollSamples: scrollCnt,
+    scrollFunnel: {
+      p25: pctAt(25),
+      p50: pctAt(50),
+      p75: pctAt(75),
+      p100: pctAt(95)
+    },
+    clickPoints: b.clickPoints.slice(-400),
+    topElements: Object.values(b.elementMap)
+      .sort((a, b2) => b2.clicks - a.clicks)
+      .slice(0, 8)
+  };
+}
+
 function aggregateTrafficRows(rows, range) {
-  const pageviews = rows.filter(r => r.event_type !== 'duration');
+  const pageviews = rows.filter(r => !r.event_type || r.event_type === 'pageview');
   const durations = rows.filter(r => r.event_type === 'duration' && r.duration_sec > 0);
+  const clickEvents = rows.filter(r => r.event_type === 'click' || r.event_type === 'rage_click' || r.event_type === 'dead_click');
+  const scrollEvents = rows.filter(r => r.event_type === 'scroll');
 
   const totalVisits = pageviews.length;
   const visitors = new Set(pageviews.map(r => r.visitor_id).filter(Boolean));
@@ -64,6 +110,7 @@ function aggregateTrafficRows(rows, range) {
   const deviceMap = { Desktop: 0, Mobile: 0, Tablet: 0 };
   const countryMap = {};
   const refMap = {};
+  const siteBehavior = createEmptyBehavior();
 
   const pDays = range === '7d' ? 7 : range === '90d' ? 90 : range === '12m' ? 365 : 30;
   const pBucketCount = range === '7d' ? 7 : range === '12m' ? 12 : 8;
@@ -72,28 +119,33 @@ function aggregateTrafficRows(rows, range) {
   const pStartMs = pNowMs - pSpanMs;
   const pStepMs = pSpanMs / pBucketCount;
 
-  pageviews.forEach(r => {
-    const ch = channels[r.channel] !== undefined ? r.channel : 'direct';
-    channels[ch] += 1;
-
-    const pKey = r.path || '/';
+  function ensurePageEntry(pKey, titleHint) {
     if (!pageMap[pKey]) {
       pageMap[pKey] = {
         path: pKey,
-        title: r.title || pKey,
+        title: titleHint || pKey,
         visits: 0,
         sessions: new Set(),
         channels: { direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 },
         deviceMap: { Desktop: 0, Mobile: 0, Tablet: 0 },
         countryMap: {},
         refMap: {},
-        buckets: Array.from({ length: pBucketCount }, () => ({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 }))
+        buckets: Array.from({ length: pBucketCount }, () => ({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 })),
+        behavior: createEmptyBehavior()
       };
     }
-    const pm = pageMap[pKey];
+    return pageMap[pKey];
+  }
+
+  pageviews.forEach(r => {
+    const ch = channels[r.channel] !== undefined ? r.channel : 'direct';
+    channels[ch] += 1;
+
+    const pKey = r.path || '/';
+    const pm = ensurePageEntry(pKey, r.title);
     pm.visits += 1;
     pm.channels[ch] += 1;
-    if (r.title && !pm.title) pm.title = r.title;
+    if (r.title && (!pm.title || pm.title === pKey)) pm.title = r.title;
     if (r.session_id) pm.sessions.add(r.session_id);
 
     const dev = deviceMap[r.device] !== undefined ? r.device : 'Desktop';
@@ -119,6 +171,41 @@ function aggregateTrafficRows(rows, range) {
       if (bIdx >= pBucketCount) bIdx = pBucketCount - 1;
       pm.buckets[bIdx][ch] += 1;
     }
+  });
+
+  clickEvents.forEach(r => {
+    const meta = parseRowMeta(r);
+    const x = Math.max(0, Math.min(100, Number(meta.x) || 0));
+    const y = Math.max(0, Math.min(100, Number(meta.y) || 0));
+    const selector = String(meta.selector || 'unknown');
+    const label = String(meta.label || '');
+    const pKey = r.path || '/';
+    const pm = ensurePageEntry(pKey, pKey);
+
+    const targets = [siteBehavior, pm.behavior];
+    targets.forEach(b => {
+      b.totalClicks += 1;
+      if (r.event_type === 'rage_click') b.rageClicks += 1;
+      if (r.event_type === 'dead_click') b.deadClicks += 1;
+      b.clickPoints.push({ x, y, type: r.event_type, selector, label });
+      const elKey = selector;
+      if (!b.elementMap[elKey]) {
+        b.elementMap[elKey] = { selector, label, clicks: 0, rageClicks: 0, deadClicks: 0 };
+      }
+      b.elementMap[elKey].clicks += 1;
+      if (!b.elementMap[elKey].label && label) b.elementMap[elKey].label = label;
+      if (r.event_type === 'rage_click') b.elementMap[elKey].rageClicks += 1;
+      if (r.event_type === 'dead_click') b.elementMap[elKey].deadClicks += 1;
+    });
+  });
+
+  scrollEvents.forEach(r => {
+    const meta = parseRowMeta(r);
+    const pct = Math.max(0, Math.min(100, Number(meta.scrollPct ?? r.duration_sec) || 0));
+    const pKey = r.path || '/';
+    const pm = ensurePageEntry(pKey, pKey);
+    siteBehavior.scrollValues.push(pct);
+    pm.behavior.scrollValues.push(pct);
   });
 
   const chLabelMapGlobal = { direct: 'Direct', ai: 'AI Traffic', referral: 'Referral', paid: 'Paid', social: 'Social', search: 'Search' };
@@ -156,7 +243,8 @@ function aggregateTrafficRows(rows, range) {
         referrers: Object.values(p.refMap).sort((a, b) => b.visits - a.visits).slice(0, 6).map(r => ({
           source: r.source, type: chLabelMapGlobal[r.type] || 'Referral', visits: r.visits
         })),
-        trend: { labels: trendLabels, buckets: p.buckets }
+        trend: { labels: trendLabels, buckets: p.buckets },
+        behavior: finalizeBehavior(p.behavior)
       };
     });
 
@@ -222,7 +310,8 @@ function aggregateTrafficRows(rows, range) {
     topPages,
     devices,
     countries,
-    referrers
+    referrers,
+    behavior: finalizeBehavior(siteBehavior)
   };
 }
 
@@ -246,13 +335,27 @@ export default async function handler(req, res) {
 
   if (url && key) {
     try {
-      const q = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at&order=created_at.asc&limit=5000`;
-      const r = await fetch(q, {
+      const baseCols = 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at';
+      const qMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols},meta&order=created_at.asc&limit=5000`;
+      let r = await fetch(qMeta, {
         headers: { apikey: key, Authorization: `Bearer ${key}` }
       });
+      if (!r.ok) {
+        const errTxt = await r.text();
+        if (/meta/i.test(errTxt)) {
+          const qNoMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols}&order=created_at.asc&limit=5000`;
+          r = await fetch(qNoMeta, {
+            headers: { apikey: key, Authorization: `Bearer ${key}` }
+          });
+        } else {
+          setupRequired = true;
+          storage = 'memory';
+          errorDetail = `Supabase HTTP ${r.status}: ${errTxt.slice(0, 140)}`;
+        }
+      }
       if (r.ok) {
         rows = await r.json();
-      } else {
+      } else if (!setupRequired) {
         setupRequired = true;
         storage = 'memory';
         errorDetail = `Supabase HTTP ${r.status}: ${(await r.text()).slice(0, 140)}`;

@@ -68,7 +68,8 @@ export default async function handler(req, res) {
   const domain = normalizeDomain(body.domain || req.headers.host);
   if (!domain) return res.status(400).json({ ok: false, error: 'Missing domain' });
 
-  const eventType = body.type === 'duration' ? 'duration' : 'pageview';
+  const allowedTypes = new Set(['pageview', 'duration', 'click', 'rage_click', 'dead_click', 'scroll']);
+  const eventType = allowedTypes.has(body.type) ? body.type : 'pageview';
   const path = String(body.path || '/').slice(0, 300);
   const title = String(body.title || '').slice(0, 200);
   const device = ['Desktop', 'Mobile', 'Tablet'].includes(body.device) ? body.device : 'Desktop';
@@ -81,13 +82,28 @@ export default async function handler(req, res) {
   const visitorId = crypto.createHash('sha256').update(`${ip}|${ua}|${domain}|${dayKey}`).digest('hex').slice(0, 24);
 
   const { channel, refHost } = classifyTrafficChannel(body.referrer, body.search, domain);
-  const durationSec = eventType === 'duration' ? Math.max(1, Math.min(3600, Number(body.durationSec) || 0)) : 0;
+  const durationSec = eventType === 'duration'
+    ? Math.max(1, Math.min(3600, Number(body.durationSec) || 0))
+    : eventType === 'scroll'
+      ? Math.max(0, Math.min(100, Math.round(Number(body.scrollPct) || 0)))
+      : 0;
+
+  let meta = null;
+  if (eventType === 'click' || eventType === 'rage_click' || eventType === 'dead_click') {
+    const x = Math.max(0, Math.min(100, Math.round((Number(body.x) || 0) * 10) / 10));
+    const y = Math.max(0, Math.min(100, Math.round((Number(body.y) || 0) * 10) / 10));
+    const selector = String(body.selector || '').slice(0, 60);
+    const label = String(body.label || '').slice(0, 40);
+    meta = { x, y, selector, label };
+  } else if (eventType === 'scroll') {
+    meta = { scrollPct: durationSec };
+  }
 
   const row = {
     domain,
     event_type: eventType,
     path,
-    title,
+    title: title || (meta ? JSON.stringify(meta).slice(0, 200) : ''),
     channel,
     referrer_host: refHost,
     device,
@@ -95,13 +111,14 @@ export default async function handler(req, res) {
     visitor_id: visitorId,
     session_id: sessionId,
     duration_sec: durationSec,
+    ...(meta ? { meta } : {}),
     created_at: new Date().toISOString()
   };
 
   if (!globalThis.__moduTrafficMem) globalThis.__moduTrafficMem = [];
   globalThis.__moduTrafficMem.push(row);
-  if (globalThis.__moduTrafficMem.length > 2000) {
-    globalThis.__moduTrafficMem.splice(0, globalThis.__moduTrafficMem.length - 2000);
+  if (globalThis.__moduTrafficMem.length > 5000) {
+    globalThis.__moduTrafficMem.splice(0, globalThis.__moduTrafficMem.length - 5000);
   }
 
   const { url, key } = getSupabaseEnv();
@@ -110,7 +127,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const r = await fetch(`${url}/rest/v1/traffic_events`, {
+    let r = await fetch(`${url}/rest/v1/traffic_events`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -122,6 +139,23 @@ export default async function handler(req, res) {
     });
     if (!r.ok) {
       const errTxt = await r.text();
+      if (meta && /meta/i.test(errTxt)) {
+        const fallbackRow = { ...row };
+        delete fallbackRow.meta;
+        r = await fetch(`${url}/rest/v1/traffic_events`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            Prefer: 'return=minimal'
+          },
+          body: JSON.stringify(fallbackRow)
+        });
+        if (r.ok) {
+          return res.status(200).json({ ok: true, stored: 'supabase' });
+        }
+      }
       return res.status(200).json({ ok: true, stored: 'memory', setupRequired: true, detail: errTxt.slice(0, 200) });
     }
     return res.status(200).json({ ok: true, stored: 'supabase' });

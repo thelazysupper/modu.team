@@ -8500,9 +8500,43 @@ function ensureTrafficDomainsInitialized() {
   }
 }
 
+function parseTrafficRowMetaClient(r) {
+  if (r.meta && typeof r.meta === 'object') return r.meta;
+  if (typeof r.title === 'string' && r.title.trim().startsWith('{')) {
+    try { return JSON.parse(r.title); } catch {}
+  }
+  return {};
+}
+
+function createEmptyBehaviorClient() {
+  return { totalClicks: 0, rageClicks: 0, deadClicks: 0, scrollValues: [], clickPoints: [], elementMap: {} };
+}
+
+function finalizeBehaviorClient(b) {
+  const scrollCnt = b.scrollValues.length;
+  const avgScrollDepth = scrollCnt ? Math.round(b.scrollValues.reduce((a, v) => a + v, 0) / scrollCnt) : 0;
+  const pctAt = (threshold) => scrollCnt
+    ? Math.round((b.scrollValues.filter(v => v >= threshold).length / scrollCnt) * 100)
+    : 0;
+  return {
+    totalClicks: b.totalClicks,
+    rageClicks: b.rageClicks,
+    deadClicks: b.deadClicks,
+    avgScrollDepth,
+    scrollSamples: scrollCnt,
+    scrollFunnel: { p25: pctAt(25), p50: pctAt(50), p75: pctAt(75), p100: pctAt(95) },
+    clickPoints: b.clickPoints.slice(-400),
+    topElements: Object.values(b.elementMap).sort((a, b2) => b2.clicks - a.clicks).slice(0, 8)
+  };
+}
+
 function aggregateTrafficRowsClient(rows, range) {
-  const pageviews = (rows || []).filter(r => r.event_type !== 'duration');
-  const durations = (rows || []).filter(r => r.event_type === 'duration' && r.duration_sec > 0);
+  const allRows = rows || [];
+  const pageviews = allRows.filter(r => !r.event_type || r.event_type === 'pageview');
+  const durations = allRows.filter(r => r.event_type === 'duration' && r.duration_sec > 0);
+  const clickEvents = allRows.filter(r => r.event_type === 'click' || r.event_type === 'rage_click' || r.event_type === 'dead_click');
+  const scrollEvents = allRows.filter(r => r.event_type === 'scroll');
+
   const totalVisits = pageviews.length;
   const visitors = new Set(pageviews.map(r => r.visitor_id).filter(Boolean));
   const sessions = {};
@@ -8529,6 +8563,7 @@ function aggregateTrafficRowsClient(rows, range) {
   const deviceMap = { Desktop: 0, Mobile: 0, Tablet: 0 };
   const countryMap = {};
   const refMap = {};
+  const siteBehavior = createEmptyBehaviorClient();
 
   const days = range === '7d' ? 7 : range === '90d' ? 90 : range === '12m' ? 365 : 30;
   const bucketCount = range === '7d' ? 7 : range === '12m' ? 12 : 8;
@@ -8544,26 +8579,31 @@ function aggregateTrafficRowsClient(rows, range) {
     buckets.push({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 });
   }
 
-  pageviews.forEach(r => {
-    const ch = channels[r.channel] !== undefined ? r.channel : 'direct';
-    channels[ch] += 1;
-    const pKey = r.path || '/';
+  function ensurePageClient(pKey, titleHint) {
     if (!pageMap[pKey]) {
       pageMap[pKey] = {
         path: pKey,
-        title: r.title || pKey,
+        title: titleHint || pKey,
         visits: 0,
         channels: { direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 },
         deviceMap: { Desktop: 0, Mobile: 0, Tablet: 0 },
         countryMap: {},
         refMap: {},
-        buckets: Array.from({ length: bucketCount }, () => ({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 }))
+        buckets: Array.from({ length: bucketCount }, () => ({ direct: 0, ai: 0, referral: 0, paid: 0, social: 0, search: 0 })),
+        behavior: createEmptyBehaviorClient()
       };
     }
-    const pm = pageMap[pKey];
+    return pageMap[pKey];
+  }
+
+  pageviews.forEach(r => {
+    const ch = channels[r.channel] !== undefined ? r.channel : 'direct';
+    channels[ch] += 1;
+    const pKey = r.path || '/';
+    const pm = ensurePageClient(pKey, r.title);
     pm.visits += 1;
     pm.channels[ch] += 1;
-    if (r.title && !pm.title) pm.title = r.title;
+    if (r.title && (!pm.title || pm.title === pKey)) pm.title = r.title;
 
     const dev = deviceMap[r.device] !== undefined ? r.device : 'Desktop';
     deviceMap[dev] += 1;
@@ -8591,6 +8631,39 @@ function aggregateTrafficRowsClient(rows, range) {
     }
   });
 
+  clickEvents.forEach(r => {
+    const meta = parseTrafficRowMetaClient(r);
+    const x = Math.max(0, Math.min(100, Number(meta.x) || 0));
+    const y = Math.max(0, Math.min(100, Number(meta.y) || 0));
+    const selector = String(meta.selector || 'unknown');
+    const label = String(meta.label || '');
+    const pKey = r.path || '/';
+    const pm = ensurePageClient(pKey, pKey);
+
+    [siteBehavior, pm.behavior].forEach(b => {
+      b.totalClicks += 1;
+      if (r.event_type === 'rage_click') b.rageClicks += 1;
+      if (r.event_type === 'dead_click') b.deadClicks += 1;
+      b.clickPoints.push({ x, y, type: r.event_type, selector, label });
+      if (!b.elementMap[selector]) {
+        b.elementMap[selector] = { selector, label, clicks: 0, rageClicks: 0, deadClicks: 0 };
+      }
+      b.elementMap[selector].clicks += 1;
+      if (!b.elementMap[selector].label && label) b.elementMap[selector].label = label;
+      if (r.event_type === 'rage_click') b.elementMap[selector].rageClicks += 1;
+      if (r.event_type === 'dead_click') b.elementMap[selector].deadClicks += 1;
+    });
+  });
+
+  scrollEvents.forEach(r => {
+    const meta = parseTrafficRowMetaClient(r);
+    const pct = Math.max(0, Math.min(100, Number(meta.scrollPct ?? r.duration_sec) || 0));
+    const pKey = r.path || '/';
+    const pm = ensurePageClient(pKey, pKey);
+    siteBehavior.scrollValues.push(pct);
+    pm.behavior.scrollValues.push(pct);
+  });
+
   const chLabelMap = { direct: 'Direct', ai: 'AI Traffic', referral: 'Referral', paid: 'Paid', social: 'Social', search: 'Search' };
   const topPages = Object.values(pageMap).sort((a, b) => b.visits - a.visits).slice(0, 12).map(p => {
     const pTotal = Math.max(1, p.visits);
@@ -8612,7 +8685,8 @@ function aggregateTrafficRowsClient(rows, range) {
       referrers: Object.values(p.refMap).sort((a, b) => b.visits - a.visits).slice(0, 6).map(r => ({
         source: r.source, type: chLabelMap[r.type] || 'Referral', visits: r.visits
       })),
-      trend: { labels, buckets: p.buckets }
+      trend: { labels, buckets: p.buckets },
+      behavior: finalizeBehaviorClient(p.behavior)
     };
   });
   const devices = [
@@ -8642,7 +8716,8 @@ function aggregateTrafficRowsClient(rows, range) {
     topPages,
     devices,
     countries,
-    referrers
+    referrers,
+    behavior: finalizeBehaviorClient(siteBehavior)
   };
 }
 
@@ -8674,13 +8749,22 @@ async function fetchTrafficForActiveDomain(opts = {}) {
       if (client) {
         const days = range === '7d' ? 7 : range === '90d' ? 90 : range === '12m' ? 365 : 30;
         const sinceIso = new Date(Date.now() - days * 86400 * 1000).toISOString();
-        const { data: sbRows, error: sbErr } = await client
+        let { data: sbRows, error: sbErr } = await client
           .from('traffic_events')
-          .select('event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at')
+          .select('event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,meta,created_at')
           .eq('domain', domain)
           .gte('created_at', sinceIso)
           .order('created_at', { ascending: true })
           .limit(5000);
+        if (sbErr && /meta/i.test(sbErr.message || '')) {
+          ({ data: sbRows, error: sbErr } = await client
+            .from('traffic_events')
+            .select('event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at')
+            .eq('domain', domain)
+            .gte('created_at', sinceIso)
+            .order('created_at', { ascending: true })
+            .limit(5000));
+        }
         if (sbErr) {
           console.warn('Supabase traffic_events select error:', sbErr);
           if (opts.manual && typeof showToast === 'function') {
@@ -8855,6 +8939,233 @@ function openTrafficPageDetail(pagePath) {
       </div>
     `).join('') : '<div class="text-xs text-slate-400">Direct / No referrers</div>';
   }
+
+  renderTrafficPageBehavior(pageObj);
+}
+
+let activeTrafficHeatmapMode = 'clicks';
+let activeTrafficPageObjRef = null;
+
+function setTrafficHeatmapMode(mode) {
+  activeTrafficHeatmapMode = ['clicks', 'frustration', 'scroll'].includes(mode) ? mode : 'clicks';
+  document.querySelectorAll('[data-tp-hm-mode]').forEach(btn => {
+    const isActive = btn.getAttribute('data-tp-hm-mode') === activeTrafficHeatmapMode;
+    btn.className = isActive
+      ? 'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+      : 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+  });
+  const legendEl = document.getElementById('tp-heatmap-legend');
+  if (legendEl) {
+    if (activeTrafficHeatmapMode === 'clicks') {
+      legendEl.innerHTML = '<span>Low density</span><div class="flex items-center gap-1.5"><span class="w-24 h-2 rounded-full" style="background:linear-gradient(90deg,#3b82f6,#10b981,#f59e0b,#ef4444)"></span><span>High click density</span></div>';
+    } else if (activeTrafficHeatmapMode === 'frustration') {
+      legendEl.innerHTML = '<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Rage click (≥3 rapid clicks)</span><span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Dead click (unresponsive)</span>';
+    } else {
+      legendEl.innerHTML = '<span>Top of page (100% reach)</span><span>Bottom of page (scroll drop-off)</span>';
+    }
+  }
+  if (activeTrafficPageObjRef) {
+    drawTrafficPageHeatmap(activeTrafficPageObjRef);
+  }
+}
+
+function renderTrafficPageBehavior(pageObj) {
+  activeTrafficPageObjRef = pageObj;
+  const beh = pageObj?.behavior || {
+    totalClicks: 0, rageClicks: 0, deadClicks: 0, avgScrollDepth: 0,
+    scrollFunnel: { p25: 0, p50: 0, p75: 0, p100: 0 }, clickPoints: [], topElements: []
+  };
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('tp-beh-clicks', formatTrafficCompact(beh.totalClicks || 0));
+  setTxt('tp-beh-scroll', `${beh.avgScrollDepth || 0}%`);
+  setTxt('tp-beh-rage', formatTrafficCompact(beh.rageClicks || 0));
+  setTxt('tp-beh-dead', formatTrafficCompact(beh.deadClicks || 0));
+
+  const elList = document.getElementById('tp-elements-list');
+  if (elList) {
+    const els = beh.topElements || [];
+    elList.innerHTML = els.length ? els.map(el => `
+      <div class="rounded-lg border border-slate-200/70 bg-slate-50/50 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="font-mono text-[11px] font-medium text-slate-800 truncate">${el.selector || 'element'}</div>
+          ${el.label ? `<div class="text-[11px] text-slate-500 truncate">"${el.label}"</div>` : ''}
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0 tabular-nums">
+          ${el.rageClicks ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-semibold">${el.rageClicks} rage</span>` : ''}
+          ${el.deadClicks ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold">${el.deadClicks} dead</span>` : ''}
+          <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-900">${el.clicks}</span>
+        </div>
+      </div>
+    `).join('') : '<div class="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-xl">No click events recorded for this page yet. Click "Preview Sample Data" to test the heatmap.</div>';
+  }
+
+  drawTrafficPageHeatmap(pageObj);
+}
+
+function drawTrafficPageHeatmap(pageObj) {
+  const canvas = document.getElementById('tp-heatmap-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.max(320, canvas.parentElement?.clientWidth || 560);
+  const height = 320;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const isDark = document.documentElement.classList.contains('dark');
+  ctx.fillStyle = isDark ? '#0f172a' : '#f8fafc';
+  ctx.fillRect(0, 0, width, height);
+
+  // Draw subtle page wireframe guides (nav, hero, content cards)
+  ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.28)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(16, 14, width - 32, 26); // nav
+  ctx.strokeRect(16, 50, width - 32, 82); // hero
+  const colW = (width - 48) / 2;
+  ctx.strokeRect(16, 144, colW, 76);
+  ctx.strokeRect(32 + colW, 144, colW, 76);
+  ctx.strokeRect(16, 232, width - 32, 72);
+
+  // Horizontal fold lines
+  ctx.setLineDash([4, 4]);
+  ctx.fillStyle = isDark ? 'rgba(148,163,184,0.45)' : 'rgba(100,116,139,0.55)';
+  ctx.font = '10px Inter, sans-serif';
+  [25, 50, 75].forEach(pct => {
+    const y = (pct / 100) * height;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+    ctx.fillText(`${pct}%`, 6, y - 4);
+  });
+  ctx.setLineDash([]);
+
+  const beh = pageObj?.behavior || {};
+  const pts = beh.clickPoints || [];
+
+  if (activeTrafficHeatmapMode === 'scroll') {
+    const funnel = beh.scrollFunnel || { p25: 0, p50: 0, p75: 0, p100: 0 };
+    const bands = [
+      { label: 'Top (0–25%)', pct: 100, y: 0, h: height * 0.25, color: 'rgba(16,185,129,0.22)' },
+      { label: '25–50% depth', pct: funnel.p25 || beh.avgScrollDepth || 0, y: height * 0.25, h: height * 0.25, color: 'rgba(59,130,246,0.20)' },
+      { label: '50–75% depth', pct: funnel.p50 || 0, y: height * 0.50, h: height * 0.25, color: 'rgba(245,158,11,0.18)' },
+      { label: '75–100% depth', pct: funnel.p75 || 0, y: height * 0.75, h: height * 0.25, color: 'rgba(239,68,68,0.16)' }
+    ];
+    bands.forEach(b => {
+      ctx.fillStyle = b.color;
+      ctx.fillRect(0, b.y, width, b.h);
+      ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
+      ctx.font = '600 12px Inter, sans-serif';
+      ctx.fillText(`${b.label} — ${b.pct}% of visitors reached`, 24, b.y + b.h / 2 + 4);
+    });
+    return;
+  }
+
+  const filtered = activeTrafficHeatmapMode === 'frustration'
+    ? pts.filter(p => p.type === 'rage_click' || p.type === 'dead_click')
+    : pts;
+
+  if (!filtered.length) {
+    ctx.fillStyle = isDark ? 'rgba(148,163,184,0.7)' : 'rgba(100,116,139,0.75)';
+    ctx.font = '12px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      activeTrafficHeatmapMode === 'frustration' ? 'No rage or dead clicks recorded on this page' : 'No click coordinates recorded yet',
+      width / 2,
+      height / 2
+    );
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  if (activeTrafficHeatmapMode === 'clicks') {
+    filtered.forEach(pt => {
+      const px = (pt.x / 100) * width;
+      const py = (pt.y / 100) * height;
+      const grad = ctx.createRadialGradient(px, py, 2, px, py, 26);
+      if (pt.type === 'rage_click') {
+        grad.addColorStop(0, 'rgba(239,68,68,0.65)');
+        grad.addColorStop(0.5, 'rgba(245,158,11,0.35)');
+        grad.addColorStop(1, 'rgba(245,158,11,0)');
+      } else {
+        grad.addColorStop(0, 'rgba(239,68,68,0.45)');
+        grad.addColorStop(0.45, 'rgba(16,185,129,0.28)');
+        grad.addColorStop(0.8, 'rgba(59,130,246,0.14)');
+        grad.addColorStop(1, 'rgba(59,130,246,0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, 26, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else {
+    filtered.forEach(pt => {
+      const px = (pt.x / 100) * width;
+      const py = (pt.y / 100) * height;
+      const isRage = pt.type === 'rage_click';
+      ctx.fillStyle = isRage ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.22)';
+      ctx.beginPath();
+      ctx.arc(px, py, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isRage ? '#ef4444' : '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  canvas.onmousemove = (ev) => {
+    const tip = document.getElementById('tp-heatmap-tooltip');
+    if (!tip) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = ev.clientX - rect.left;
+    const my = ev.clientY - rect.top;
+    const hit = filtered.find(pt => Math.hypot((pt.x / 100) * width - mx, (pt.y / 100) * height - my) <= 18);
+    if (!hit) {
+      tip.classList.add('hidden');
+      return;
+    }
+    tip.classList.remove('hidden');
+    tip.style.left = `${Math.min(width - 180, Math.max(8, mx + 10))}px`;
+    tip.style.top = `${Math.max(8, my - 36)}px`;
+    const kind = hit.type === 'rage_click' ? 'Rage click' : hit.type === 'dead_click' ? 'Dead click' : 'Click';
+    tip.innerHTML = `<div class="font-semibold">${kind} · ${hit.x}%, ${hit.y}%</div><div class="font-mono text-[10px] text-slate-300 truncate">${hit.selector || 'element'}</div>`;
+  };
+  canvas.onmouseleave = () => document.getElementById('tp-heatmap-tooltip')?.classList.add('hidden');
+}
+
+function seedSampleHeatmapForPage() {
+  if (!activeTrafficPageObjRef) return;
+  activeTrafficPageObjRef.behavior = {
+    totalClicks: 48,
+    rageClicks: 4,
+    deadClicks: 9,
+    avgScrollDepth: 68,
+    scrollSamples: 12,
+    scrollFunnel: { p25: 92, p50: 74, p75: 46, p100: 21 },
+    clickPoints: [
+      { x: 78, y: 8, type: 'click', selector: 'a.nav-cta', label: 'Book Demo' },
+      { x: 79, y: 9, type: 'click', selector: 'a.nav-cta', label: 'Book Demo' },
+      { x: 32, y: 29, type: 'click', selector: 'button.hero-primary', label: 'Get Started' },
+      { x: 33, y: 28, type: 'click', selector: 'button.hero-primary', label: 'Get Started' },
+      { x: 31, y: 30, type: 'click', selector: 'button.hero-primary', label: 'Get Started' },
+      { x: 64, y: 54, type: 'rage_click', selector: 'div.pricing-toggle', label: 'Annual billing' },
+      { x: 65, y: 55, type: 'rage_click', selector: 'div.pricing-toggle', label: 'Annual billing' },
+      { x: 24, y: 61, type: 'dead_click', selector: 'span.feature-badge', label: 'Included' },
+      { x: 48, y: 82, type: 'dead_click', selector: 'img.partner-logo', label: '' }
+    ],
+    topElements: [
+      { selector: 'button.hero-primary', label: 'Get Started', clicks: 22, rageClicks: 0, deadClicks: 0 },
+      { selector: 'a.nav-cta', label: 'Book Demo', clicks: 13, rageClicks: 0, deadClicks: 0 },
+      { selector: 'div.pricing-toggle', label: 'Annual billing', clicks: 7, rageClicks: 4, deadClicks: 0 },
+      { selector: 'span.feature-badge', label: 'Included', clicks: 6, rageClicks: 0, deadClicks: 6 }
+    ]
+  };
+  renderTrafficPageBehavior(activeTrafficPageObjRef);
+  if (typeof showToast === 'function') showToast('Sample heatmap & frustration signals loaded', 'success');
 }
 
 function closeTrafficPageDetail() {
@@ -9336,6 +9647,10 @@ function renderTrafficView(opts = {}) {
   setTxt('traffic-kpi-pages-session', `${(rec.pagesPerSession || 0).toFixed(1)} pages/visit`);
   setTxt('traffic-kpi-bounce', `${(rec.bounceRate || 0).toFixed(1)}%`);
   setTxt('traffic-kpi-ai-share', `${aiShare}% AI traffic`);
+  setTxt('traffic-beh-clicks', formatTrafficCompact(rec.behavior?.totalClicks || 0));
+  setTxt('traffic-beh-scroll', `${rec.behavior?.avgScrollDepth || 0}%`);
+  setTxt('traffic-beh-rage', formatTrafficCompact(rec.behavior?.rageClicks || 0));
+  setTxt('traffic-beh-dead', formatTrafficCompact(rec.behavior?.deadClicks || 0));
   setTxt('traffic-trend-domain-badge', activeTrafficDomain);
   setTxt('traffic-hero-total', formatTrafficCompact(grandTotal));
   setTxt('traffic-hero-sub', `${activeTrafficRange} total visits`);
