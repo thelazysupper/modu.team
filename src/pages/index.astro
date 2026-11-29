@@ -1825,7 +1825,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Website</label>
-              <input id="comp-website" type="text" placeholder="https://..." class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+              <input id="comp-website" type="text" placeholder="https://..." onblur="autoDeriveCompetitorLogo()" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
@@ -1841,6 +1841,13 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
           </div>
 
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Short Description</label>
+            <input id="comp-description" type="text" placeholder="Brief 1-sentence overview of the company..." class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+          </div>
+
+          <input type="hidden" id="comp-logo" value="" />
+
           <div class="space-y-1.5">
             <label class="block text-[11px] font-medium text-slate-600">Active Channels (from Channels app)</label>
             <div id="comp-channels-picker" class="flex flex-wrap gap-1.5"></div>
@@ -1854,11 +1861,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <button type="button" id="comp-fetch-btn" onclick="fetchCompetitorSocialInfo()" class="h-9 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 shrink-0">Fetch Info</button>
               </div>
             </div>
-            <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Logo URL</label>
-              <input id="comp-logo" type="text" placeholder="Auto-fetched..." class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
-            </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2 lg:col-span-2">
               <div>
                 <label class="block text-[11px] font-medium text-slate-600 mb-1">Followers</label>
                 <input id="comp-followers" type="text" placeholder="e.g. 5.2K" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />

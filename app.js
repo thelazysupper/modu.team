@@ -219,26 +219,10 @@ const apps = [
     actionType: 'open'
   },
   {
-    id: 'aeo-seo',
-    title: 'AEO',
-    status: 'Active',
-    description: 'AI Answer Engine visibility, Share of Voice, citations, and content recommendations.',
-    illustration: illustrations.aeoSeo,
-    actionType: 'open'
-  },
-  {
-    id: 'seo-audit',
-    title: 'SEO',
-    status: 'Active',
-    description: 'Technical SEO, SSR readiness, Schema.org matrix, competitor comparison, and live SERP.',
-    illustration: illustrations.seoAudit,
-    actionType: 'open'
-  },
-  {
     id: 'traffic',
-    title: 'Traffic',
+    title: 'Traffic, SEO & AEO',
     status: 'Active',
-    description: 'Monitor website traffic, channel trends, top pages, devices, and sources across your domains.',
+    description: 'Unified website traffic, technical SEO readiness, and AI Answer Engine visibility.',
     illustration: illustrations.traffic,
     actionType: 'open'
   },
@@ -1788,7 +1772,7 @@ function openApp(appId) {
     if (typeof prefillAeoCompetitors === 'function') prefillAeoCompetitors();
     renderAeoSeoView();
     switchAeoTab(activeAeoTab || 'dashboard');
-    setActiveNavHighlight('side-app-aeo-seo');
+    setActiveNavHighlight('side-app-traffic');
     syncRouteUrl('/aeo');
     return;
   }
@@ -1804,7 +1788,7 @@ function openApp(appId) {
       runTechnicalSeoAudit({ autoDaily: true });
     }
     switchSeoTab(activeSeoTab || 'overview');
-    setActiveNavHighlight('side-app-seo-audit');
+    setActiveNavHighlight('side-app-traffic');
     syncRouteUrl('/seo');
     return;
   }
@@ -6279,9 +6263,10 @@ function toggleCompetitorForm(show, editId = null) {
     document.getElementById('comp-name').value = item.name;
     document.getElementById('comp-website').value = item.website || '';
     document.getElementById('comp-social-url').value = item.socialUrl || '';
-    document.getElementById('comp-logo').value = item.logo || '';
+    document.getElementById('comp-logo').value = item.logo || getLogoUrl(item.website || item.socialUrl) || '';
     document.getElementById('comp-followers').value = item.followers || '';
     document.getElementById('comp-posts').value = item.posts || '';
+    document.getElementById('comp-description').value = item.description || '';
     document.getElementById('comp-positioning').value = item.positioning || '';
     document.getElementById('comp-pricing').value = item.pricing || '';
     document.getElementById('comp-score').value = String(item.score || 7);
@@ -6297,6 +6282,7 @@ function toggleCompetitorForm(show, editId = null) {
     document.getElementById('comp-logo').value = '';
     document.getElementById('comp-followers').value = '';
     document.getElementById('comp-posts').value = '';
+    document.getElementById('comp-description').value = '';
     document.getElementById('comp-positioning').value = '';
     document.getElementById('comp-pricing').value = '';
     document.getElementById('comp-score').value = '7';
@@ -6311,6 +6297,15 @@ function toggleCompetitorForm(show, editId = null) {
   }
   renderCompetitorChannelsPicker();
   document.getElementById('comp-name').focus();
+}
+
+function autoDeriveCompetitorLogo() {
+  const webVal = (document.getElementById('comp-website')?.value || '').trim();
+  const logoEl = document.getElementById('comp-logo');
+  if (!webVal || !logoEl) return;
+  const normalized = normalizeWebsiteUrl(webVal);
+  const derived = getLogoUrl(normalized);
+  if (derived) logoEl.value = derived;
 }
 
 function getSavedGeminiKeyForAssist() {
@@ -6355,6 +6350,8 @@ async function autoFillCompetitorWithGemini() {
     const setIf = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined && val !== null && String(val).trim()) el.value = String(val).trim(); };
     setIf('comp-name', p.name);
     setIf('comp-website', p.website);
+    autoDeriveCompetitorLogo();
+    setIf('comp-description', p.description);
     setIf('comp-positioning', p.positioning);
     setIf('comp-pricing', p.pricing);
     setIf('comp-score', p.score);
@@ -6504,14 +6501,33 @@ async function fetchCompetitorSocialInfo() {
   }
 }
 
+function syncCompetitorsEverywhere() {
+  const domains = Array.from(new Set(
+    (competitorsList || []).map(c => getDomainFromUrl(c.website)).filter(Boolean)
+  ));
+  const auditEl = document.getElementById('audit-competitor-domains');
+  if (auditEl && domains.length > 0) {
+    auditEl.value = domains.slice(0, 5).join(', ');
+  }
+  const aeoEl = document.getElementById('aeo-live-competitors');
+  if (aeoEl && domains.length > 0) {
+    aeoEl.value = domains.slice(0, 5).join(', ');
+  }
+  if (typeof renderAuditCompetitorChips === 'function') renderAuditCompetitorChips();
+  if (typeof renderAeoCompetitorChips === 'function') renderAeoCompetitorChips();
+  if (typeof renderAeoIndustryRanking === 'function') renderAeoIndustryRanking();
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
 function saveCompetitor() {
   const editId = document.getElementById('comp-edit-id').value;
   const name = (document.getElementById('comp-name').value || '').trim();
   const website = normalizeWebsiteUrl(document.getElementById('comp-website').value);
   const socialUrl = normalizeWebsiteUrl(document.getElementById('comp-social-url')?.value || '');
-  const logo = (document.getElementById('comp-logo')?.value || '').trim();
+  const logo = (document.getElementById('comp-logo')?.value || '').trim() || getLogoUrl(website || socialUrl) || '';
   const followers = (document.getElementById('comp-followers')?.value || '').trim();
   const posts = (document.getElementById('comp-posts')?.value || '').trim();
+  const description = (document.getElementById('comp-description')?.value || '').trim();
   const positioning = (document.getElementById('comp-positioning').value || '').trim();
   const pricing = (document.getElementById('comp-pricing').value || '').trim();
   const score = Math.min(10, Math.max(1, parseInt(document.getElementById('comp-score').value, 10) || 5));
@@ -6531,6 +6547,7 @@ function saveCompetitor() {
     logo,
     followers,
     posts,
+    description,
     positioning,
     pricing,
     score,
@@ -6548,6 +6565,7 @@ function saveCompetitor() {
 
   toggleCompetitorForm(false);
   renderCompetitorsView();
+  syncCompetitorsEverywhere();
 }
 
 function deleteCompetitor(id) {
@@ -6555,6 +6573,7 @@ function deleteCompetitor(id) {
   confirmDeleteAction(`Delete competitor "${c?.name || 'this competitor'}"?`, () => {
     competitorsList = competitorsList.filter(x => x.id !== id);
     renderCompetitorsView();
+    syncCompetitorsEverywhere();
   });
 }
 
@@ -6783,6 +6802,8 @@ function renderCompetitorsView() {
           </div>
           ${renderActionMenuHtml(`toggleCompetitorForm(true, ${c.id})`, `deleteCompetitor(${c.id})`, 'shrink-0')}
         </div>
+
+        ${c.description ? `<p class="text-xs text-slate-600 leading-relaxed">${c.description}</p>` : ''}
 
         ${socialStatsHtml}
         <div class="flex flex-wrap items-center gap-1.5">${chPills}</div>
@@ -11903,6 +11924,7 @@ const MODU_MODAL_PANEL_IDS = [
   'lead-stage-form',
   'lead-form-panel',
   'competitor-form-panel',
+  'live-aeo-panel',
   'aeo-seo-form-panel',
   'traffic-domain-form-panel',
   'integration-form-panel',

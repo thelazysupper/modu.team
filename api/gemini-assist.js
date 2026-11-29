@@ -65,6 +65,7 @@ Return ONLY a valid JSON object (no markdown prose outside JSON) with these exac
 {
   "name": "Official company name",
   "website": "https://...",
+  "description": "Short 1-sentence summary of what the company does",
   "positioning": "Short 3-6 word market positioning",
   "pricing": "Public pricing summary or 'Custom / Enterprise'",
   "score": 7,
