@@ -13417,7 +13417,8 @@ function getWorkspaceSnapshot() {
     appGroupMap,
     appGroupsMigratedV2,
     buyerIntentAccounts,
-    buyerIntentConfig
+    buyerIntentConfig,
+    buyerIntentLiveV1
   };
 }
 
@@ -13451,7 +13452,13 @@ function applyWorkspaceSnapshot(snap) {
     if (snap.trafficDataByDomain && typeof snap.trafficDataByDomain === 'object') trafficDataByDomain = snap.trafficDataByDomain;
     if (Array.isArray(snap.wishlistItems)) wishlistItems = snap.wishlistItems;
     if (snap.homeDashboardLayout && Array.isArray(snap.homeDashboardLayout.widgets)) homeDashboardLayout = snap.homeDashboardLayout;
-    if (Array.isArray(snap.buyerIntentAccounts)) buyerIntentAccounts = snap.buyerIntentAccounts;
+    buyerIntentLiveV1 = Boolean(snap.buyerIntentLiveV1);
+    if (Array.isArray(snap.buyerIntentAccounts)) {
+      buyerIntentAccounts = buyerIntentLiveV1
+        ? snap.buyerIntentAccounts
+        : snap.buyerIntentAccounts.filter(a => !['int_1', 'int_2', 'int_3', 'int_4'].includes(a.id));
+    }
+    buyerIntentLiveV1 = true;
     if (snap.buyerIntentConfig && typeof snap.buyerIntentConfig === 'object') buyerIntentConfig = { ...buyerIntentConfig, ...snap.buyerIntentConfig };
 
     appGroupsMigratedV2 = Boolean(snap.appGroupsMigratedV2);
@@ -15542,64 +15549,10 @@ let buyerIntentConfig = {
   targetCountries: ['Norway', 'Sweden', 'Denmark']
 };
 
-let buyerIntentAccounts = [
-  {
-    id: 'int_1',
-    company: 'Nordic Logistics AS',
-    domain: 'nordiclogistics.no',
-    country: 'Norway',
-    industry: 'Logistics & ERP',
-    score: 91,
-    stage: 'High Intent',
-    visits: 14,
-    lastSeen: '2h ago',
-    topPages: ['/pricing', '/integrations', '/demo'],
-    source: 'Organic Search',
-    addedToLeads: false
-  },
-  {
-    id: 'int_2',
-    company: 'Fjord Retail Group',
-    domain: 'fjordretail.no',
-    country: 'Norway',
-    industry: 'Retail & Wholesale',
-    score: 78,
-    stage: 'High Intent',
-    visits: 8,
-    lastSeen: '5h ago',
-    topPages: ['/pricing', '/case-studies'],
-    source: 'Meta Ads',
-    addedToLeads: false
-  },
-  {
-    id: 'int_3',
-    company: 'Svea Supply AB',
-    domain: 'sveasupply.se',
-    country: 'Sweden',
-    industry: 'Supply Chain',
-    score: 62,
-    stage: 'Researching',
-    visits: 5,
-    lastSeen: '1d ago',
-    topPages: ['/integrations', '/'],
-    source: 'LinkedIn Ads',
-    addedToLeads: false
-  },
-  {
-    id: 'int_4',
-    company: 'Kyst Marine AS',
-    domain: 'kystmarine.no',
-    country: 'Norway',
-    industry: 'Maritime',
-    score: 41,
-    stage: 'Awareness',
-    visits: 3,
-    lastSeen: '3d ago',
-    topPages: ['/'],
-    source: 'Direct',
-    addedToLeads: false
-  }
-];
+let buyerIntentAccounts = [];
+let buyerIntentLiveV1 = true;
+let intentSyncedDomains = new Set();
+let intentSyncBusy = false;
 
 let intentStageFilter = 'All';
 let intentSearchQuery = '';
@@ -15635,6 +15588,7 @@ function saveIntentRules() {
     targetCountries: countriesRaw.split(',').map(s => s.trim()).filter(Boolean)
   };
   intentRulesOpen = false;
+  intentSyncedDomains.clear();
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
   renderIntentView();
   if (typeof showToast === 'function') showToast('Intent rules updated', 'success');
@@ -15674,40 +15628,103 @@ function saveIntentCompany() {
   if (typeof showToast === 'function') showToast(`Tracking ${company} (score ${score})`, 'success');
 }
 
-function scanTrafficForBuyerIntent() {
-  const dom = typeof activeTrafficDomain !== 'undefined' ? activeTrafficDomain : '';
-  const rec = (typeof trafficDataByDomain === 'object' && dom) ? trafficDataByDomain[dom] : null;
-  const topPages = rec?.topPages || [];
-  const highMatches = topPages.filter(p =>
-    buyerIntentConfig.highIntentPaths.some(hp => String(p.path || '').toLowerCase().includes(hp.toLowerCase()))
-  );
-  if (!highMatches.length) {
-    if (typeof showToast === 'function') showToast('No new high-intent page spikes found in Traffic yet', 'info');
-    return;
-  }
-  const bestPage = highMatches[0];
-  const visits = Math.max(buyerIntentConfig.minVisits, Math.min(25, Math.round((bestPage.visits || 10) / 10)));
-  const score = Math.min(96, 55 + highMatches.length * 10 + Math.min(20, visits));
-  const sigName = `${dom ? dom.split('.')[0].toUpperCase() : 'Site'} Visitor Cohort (${bestPage.path})`;
-  if (!buyerIntentAccounts.some(a => a.company === sigName)) {
-    buyerIntentAccounts.unshift({
-      id: `int_sig_${Date.now()}`,
-      company: sigName,
-      domain: dom || 'modu.team',
-      country: buyerIntentConfig.targetCountries[0] || 'Norway',
-      industry: 'Live Traffic Signal',
-      score,
-      stage: getIntentStageFromScore(score),
-      visits,
-      lastSeen: 'Live',
-      topPages: highMatches.slice(0, 3).map(p => p.path),
-      source: 'Website Traffic',
-      addedToLeads: false
+function setIntentDomain(dom) {
+  if (typeof activeTrafficDomain !== 'undefined') activeTrafficDomain = dom;
+  syncBuyerIntentFromTraffic({ silent: false, forceFetch: false });
+}
+
+async function syncBuyerIntentFromTraffic({ silent = false, forceFetch = false } = {}) {
+  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain)
+    || (Array.isArray(trafficDomains) && trafficDomains[0])
+    || '';
+  if (!dom || intentSyncBusy) return;
+  intentSyncBusy = true;
+  if (!silent) renderIntentView();
+
+  try {
+    let rec = (typeof trafficDataByDomain === 'object') ? trafficDataByDomain[dom] : null;
+    if (forceFetch || !rec || !Array.isArray(rec.topPages)) {
+      const res = await fetch(`/api/traffic?domain=${encodeURIComponent(dom)}&range=30d`);
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json && Array.isArray(json.topPages)) {
+        rec = json;
+        if (typeof trafficDataByDomain === 'object') trafficDataByDomain[dom] = json;
+      }
+    }
+
+    const topPages = rec?.topPages || [];
+    const signals = topPages.filter(p => {
+      const isHighPath = buyerIntentConfig.highIntentPaths.some(hp => String(p.path || '').toLowerCase().includes(hp.toLowerCase()));
+      return isHighPath || (Number(p.visits) >= buyerIntentConfig.minVisits && Number(p.avgSec) >= 30);
     });
-    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+
+    let addedOrUpdated = 0;
+    signals.forEach(p => {
+      const isHighPath = buyerIntentConfig.highIntentPaths.some(hp => String(p.path || '').toLowerCase().includes(hp.toLowerCase()));
+      const visits = Number(p.visits) || 0;
+      const avgSec = Number(p.avgSec) || 0;
+      const bounce = Number(p.bounce) || 0;
+      const score = Math.min(
+        99,
+        (isHighPath ? 38 : 18) +
+        Math.min(30, visits * 2) +
+        (avgSec >= 60 ? 20 : Math.round(avgSec / 3)) +
+        (bounce < 50 ? 10 : 0)
+      );
+
+      const topRef = Array.isArray(p.referrers) && p.referrers[0] ? p.referrers[0] : null;
+      const topCountry = Array.isArray(p.countries) && p.countries[0] ? p.countries[0].name : (buyerIntentConfig.targetCountries[0] || '');
+      const sourceLabel = topRef ? (topRef.source && topRef.source !== '(direct)' ? `${topRef.source} (${topRef.type})` : topRef.type) : 'Direct';
+      const sigId = `live_${dom}_${p.path}`;
+      const label = p.title ? `${p.title} (${p.path})` : `${dom} · ${p.path}`;
+
+      const existing = buyerIntentAccounts.find(a => a.id === sigId);
+      if (existing) {
+        existing.company = label;
+        existing.country = topCountry;
+        existing.score = score;
+        existing.stage = getIntentStageFromScore(score);
+        existing.visits = visits;
+        existing.lastSeen = `${avgSec}s avg · Live`;
+        existing.topPages = [p.path];
+        existing.source = sourceLabel;
+      } else {
+        buyerIntentAccounts.push({
+          id: sigId,
+          company: label,
+          domain: dom,
+          country: topCountry,
+          industry: isHighPath ? 'High-Intent Page Signal' : 'Engaged Page Signal',
+          score,
+          stage: getIntentStageFromScore(score),
+          visits,
+          lastSeen: `${avgSec}s avg · Live`,
+          topPages: [p.path],
+          source: sourceLabel,
+          addedToLeads: false
+        });
+      }
+      addedOrUpdated++;
+    });
+
+    intentSyncedDomains.add(dom);
+    if (addedOrUpdated > 0 && typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+    if (!silent && typeof showToast === 'function') {
+      showToast(
+        addedOrUpdated > 0 ? `Synced ${addedOrUpdated} live intent signal(s) from ${dom}` : `No high-intent visits recorded yet on ${dom}`,
+        addedOrUpdated > 0 ? 'success' : 'info'
+      );
+    }
+  } catch (err) {
+    if (!silent && typeof showToast === 'function') showToast('Could not fetch live traffic signals', 'error');
+  } finally {
+    intentSyncBusy = false;
     renderIntentView();
   }
-  if (typeof showToast === 'function') showToast(`Detected ${highMatches.length} high-intent page signal(s) on ${dom || 'site'}`, 'success');
+}
+
+function scanTrafficForBuyerIntent() {
+  return syncBuyerIntentFromTraffic({ silent: false, forceFetch: true });
 }
 
 function pushIntentToLeads(id) {
@@ -15756,14 +15773,29 @@ function renderIntentView() {
   const bodyEl = document.getElementById('intent-body');
   if (!bodyEl) return;
 
+  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain)
+    || (Array.isArray(trafficDomains) && trafficDomains[0])
+    || '';
+  if (dom && !intentSyncedDomains.has(dom) && !intentSyncBusy) {
+    intentSyncedDomains.add(dom);
+    syncBuyerIntentFromTraffic({ silent: true, forceFetch: false });
+  }
+
+  const domList = Array.isArray(trafficDomains) && trafficDomains.length ? trafficDomains : (dom ? [dom] : []);
+
   if (actionsEl) {
     actionsEl.innerHTML = `
+      ${domList.length ? `
+        <select onchange="setIntentDomain(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800">
+          ${domList.map(d => `<option value="${d}" ${d === dom ? 'selected' : ''}>${d}</option>`).join('')}
+        </select>
+      ` : ''}
       <button type="button" onclick="toggleIntentRules()" title="Intent Rules" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5">
         <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
         <span>Intent Rules</span>
       </button>
       <button type="button" onclick="scanTrafficForBuyerIntent()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5">
-        <span>↻ Scan Traffic</span>
+        <span>${intentSyncBusy ? 'Syncing...' : '↻ Sync Traffic'}</span>
       </button>
       <button type="button" onclick="toggleIntentAddForm()" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
         <span>+ Track Company</span>
