@@ -357,14 +357,17 @@ function aggregateTrafficRows(rows, range) {
   });
 
   const visitingCompanies = Object.values(companyMap)
-    .sort((a, b) => (Number(a.isIsp) - Number(b.isIsp)) || (b.visits - a.visits))
+    .filter(c => !c.isIsp)
+    .sort((a, b) => (b.visits - a.visits))
     .slice(0, 30)
     .map(c => ({
       company: c.company,
       domain: c.domain,
       country: c.country,
       city: c.city,
-      isIsp: c.isIsp,
+      industry: c.industry || '',
+      employees: c.employees || '',
+      isIsp: false,
       visits: c.visits,
       uniqueVisitors: c.visitors.size,
       pages: Array.from(c.pages).slice(0, 5),

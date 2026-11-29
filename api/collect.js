@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
 
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -100,7 +101,35 @@ function cleanOrgName(raw) {
 }
 
 function looksLikeConsumerIsp(name) {
-  return /(telenor|telia|altibox|nextgentel|ice\b|lyse|get\b|comcast|verizon|at&t|vodafone|deutsche telekom|orange\b|telefonica|starlink|bt\b|virgin media|sky broadband|t-mobile|swisscom|tdc\b|dna\b|elisa\b)/i.test(String(name || ''));
+  return /(telenor|telia|altibox|nextgentel|globalconnect|ice\b|lyse|get\b|bredband|bahnhof|comcast|verizon|at&t|vodafone|deutsche telekom|orange\b|telefonica|starlink|bt\b|virgin media|sky broadband|t-mobile|swisscom|tdc\b|dna\b|elisa\b|hetzner|digitalocean|amazon|aws\b|google|cloudflare|ovh|linode|microsoft|fastly|akamai|broadband|telecom|fibernet|mobile|hosting|isp\b|fiber\b|tele\b)/i.test(String(name || ''));
+}
+
+function extractCorpFromPtr(host) {
+  const h = String(host || '').toLowerCase().replace(/\.$/, '');
+  if (!h || !h.includes('.')) return null;
+  if (/(dhcp|dyn|dynamic|broadband|fiber|cpe|dsl|pool|customer|mobile|static|cust|adsl|vdsl|cable|residential|home|ppp|nat|cgnat|isp|telenor|telia|altibox|nextgentel|globalconnect|lyse|get\.no|amazonaws|googleusercontent|cloudfront|azure|akamaitechnologies)/i.test(h)) {
+    return null;
+  }
+  const parts = h.split('.').filter(Boolean);
+  if (parts.length < 2) return null;
+  const domain = parts.slice(-2).join('.');
+  const base = parts[parts.length - 2];
+  if (!base || base.length < 2) return null;
+  const org = base.charAt(0).toUpperCase() + base.slice(1);
+  return { org, orgDomain: domain };
+}
+
+async function resolvePtrCorp(ip) {
+  try {
+    const ptrs = await Promise.race([
+      dns.reverse(ip),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('ptr timeout')), 350))
+    ]);
+    if (Array.isArray(ptrs) && ptrs[0]) {
+      return extractCorpFromPtr(ptrs[0]);
+    }
+  } catch {}
+  return null;
 }
 
 async function resolveIpCompany(ip) {
@@ -121,13 +150,14 @@ async function resolveIpCompany(ip) {
       if (r.ok) {
         const j = await r.json();
         const org = cleanOrgName(j.company?.name || j.org);
+        const isIsp = j.company?.type === 'isp' || j.company?.type === 'hosting' || looksLikeConsumerIsp(org);
         if (org) {
           data = {
             org,
             orgDomain: j.company?.domain || '',
             city: j.city || '',
             countryName: j.country || '',
-            isIsp: j.company?.type === 'isp' || looksLikeConsumerIsp(org)
+            isIsp
           };
         }
       }
@@ -144,7 +174,7 @@ async function resolveIpCompany(ip) {
               orgDomain: conn.domain || '',
               city: j.city || '',
               countryName: j.country || '',
-              isIsp: looksLikeConsumerIsp(org) && (!conn.org || conn.org === conn.isp)
+              isIsp: looksLikeConsumerIsp(org)
             };
           }
         }
@@ -152,6 +182,19 @@ async function resolveIpCompany(ip) {
     }
     clearTimeout(timer);
   } catch {}
+
+  if (!data || data.isIsp || !data.orgDomain) {
+    const ptrCorp = await resolvePtrCorp(ip);
+    if (ptrCorp) {
+      data = {
+        org: ptrCorp.org,
+        orgDomain: ptrCorp.orgDomain,
+        city: data?.city || '',
+        countryName: data?.countryName || '',
+        isIsp: false
+      };
+    }
+  }
 
   globalThis.__moduIpCompanyCache[ip] = { ts: Date.now(), data };
   return data;

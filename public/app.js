@@ -15659,13 +15659,19 @@ async function syncBuyerIntentFromTraffic({ silent = false, forceFetch = false }
       }
     }
 
-    // Remove legacy page-cohort rows so Company column only shows visiting businesses or manually tracked accounts
+    const ispPattern = /(telenor|telia|altibox|nextgentel|globalconnect|ice\b|lyse|get\b|bredband|bahnhof|comcast|verizon|at&t|vodafone|hetzner|digitalocean|amazon|aws\b|google|cloudflare|ovh|linode|microsoft|fastly|akamai|broadband|telecom|fibernet|mobile|hosting|isp\b)/i;
+
+    // Remove legacy page-cohort rows and any consumer ISP rows
     buyerIntentAccounts = buyerIntentAccounts.filter(a => {
       const id = String(a.id || '');
-      return !id.startsWith('live_') && !id.startsWith('int_sig_');
+      if (id.startsWith('live_') || id.startsWith('int_sig_')) return false;
+      if (a.industry === 'ISP / Network') return false;
+      if (id.startsWith('biz_') && ispPattern.test(a.company || '')) return false;
+      return true;
     });
 
-    const visitingCompanies = Array.isArray(rec?.visitingCompanies) ? rec.visitingCompanies : [];
+    const visitingCompanies = (Array.isArray(rec?.visitingCompanies) ? rec.visitingCompanies : [])
+      .filter(vc => !vc.isIsp && !ispPattern.test(vc.company || ''));
     let addedOrUpdated = 0;
 
     visitingCompanies.forEach(vc => {
@@ -15674,24 +15680,25 @@ async function syncBuyerIntentFromTraffic({ silent = false, forceFetch = false }
         buyerIntentConfig.highIntentPaths.some(hp => String(pg).toLowerCase().includes(hp.toLowerCase()))
       ).length;
       const visits = Number(vc.visits) || 1;
+      const uniq = Number(vc.uniqueVisitors) || 1;
       const score = Math.min(
         99,
-        (vc.isIsp ? 15 : 35) +
-        Math.min(30, visits * 4) +
-        Math.min(30, highHits * 15)
+        35 + Math.min(30, visits * 4) + Math.min(30, highHits * 15)
       );
       const sigId = `biz_${dom}_${String(vc.company).toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-      const loc = [vc.city, vc.country].filter(Boolean).join(', ');
+      const countryOnly = vc.country || '';
       const lastSeenStr = vc.lastSeen ? new Date(vc.lastSeen).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Live';
       const existing = buyerIntentAccounts.find(a => a.id === sigId);
       if (existing) {
         existing.company = vc.company;
         existing.domain = vc.domain || dom;
-        existing.country = loc || vc.country || '';
-        existing.industry = vc.isIsp ? 'ISP / Network' : 'Visiting Business';
+        existing.country = countryOnly;
+        existing.industry = vc.industry || existing.industry || '';
+        existing.employees = vc.employees || existing.employees || '';
         existing.score = score;
         existing.stage = getIntentStageFromScore(score);
         existing.visits = visits;
+        existing.uniqueVisitors = uniq;
         existing.lastSeen = lastSeenStr;
         existing.topPages = pages;
         existing.source = vc.source || 'Direct';
@@ -15700,11 +15707,13 @@ async function syncBuyerIntentFromTraffic({ silent = false, forceFetch = false }
           id: sigId,
           company: vc.company,
           domain: vc.domain || dom,
-          country: loc || vc.country || '',
-          industry: vc.isIsp ? 'ISP / Network' : 'Visiting Business',
+          country: countryOnly,
+          industry: vc.industry || '',
+          employees: vc.employees || '',
           score,
           stage: getIntentStageFromScore(score),
           visits,
+          uniqueVisitors: uniq,
           lastSeen: lastSeenStr,
           topPages: pages,
           source: vc.source || 'Direct',
@@ -15953,40 +15962,43 @@ function renderIntentView() {
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="border-b border-slate-200/70 text-[11px] text-slate-500 bg-[#fbfcfd]">
-              <th class="py-2.5 px-4 font-medium">Company</th>
-              <th class="py-2.5 px-4 font-medium">Intent Score</th>
-              <th class="py-2.5 px-4 font-medium">Top Intent Pages</th>
-              <th class="py-2.5 px-4 font-medium text-right">Visits</th>
-              <th class="py-2.5 px-4 font-medium">Source</th>
+              <th class="py-2.5 pl-4 pr-2 w-9">
+                <input type="checkbox" onchange="document.querySelectorAll('.intent-row-chk').forEach(c=>{c.checked=this.checked;})" class="w-4 h-4 rounded border-slate-300 accent-[#0f172a] cursor-pointer" />
+              </th>
+              <th class="py-2.5 px-3 font-medium">Company</th>
+              <th class="py-2.5 px-3 font-medium">Country</th>
+              <th class="py-2.5 px-3 font-medium">Industry</th>
+              <th class="py-2.5 px-3 font-medium">Employees</th>
+              <th class="py-2.5 px-3 font-medium text-right">Page views</th>
+              <th class="py-2.5 px-3 font-medium text-right">Unique visitors</th>
               <th class="py-2.5 px-4 font-medium text-right">Action</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-xs">
-            ${filtered.length ? filtered.map(a => `
+            ${filtered.length ? filtered.map(a => {
+              const initials = String(a.company || '?').slice(0, 2).toUpperCase();
+              const logoUrl = a.domain ? (typeof getLogoUrl === 'function' ? getLogoUrl(a.domain) : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(a.domain)}&sz=64`) : '';
+              return `
               <tr class="hover:bg-slate-50/70 transition-colors">
-                <td class="py-3 px-4">
-                  <div class="font-semibold text-slate-900">${a.company}</div>
-                  <div class="text-[11px] text-slate-400">${a.domain}${a.country ? ` · ${a.country}` : ''}</div>
+                <td class="py-3 pl-4 pr-2">
+                  <input type="checkbox" value="${a.id}" class="intent-row-chk w-4 h-4 rounded border-slate-300 accent-[#0f172a] cursor-pointer" />
                 </td>
-                <td class="py-3 px-4">
-                  <div class="flex items-center gap-2">
-                    <div class="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                      <div class="h-full rounded-full" style="width:${Math.min(100, a.score || 0)}%; background:${scoreColor(a.score || 0)}"></div>
+                <td class="py-3 px-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-full border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                      ${logoUrl ? `<img src="${logoUrl}" alt="${a.company}" class="w-5 h-5 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[10px] font-bold text-slate-600\\'>${initials}</span>'" />` : `<span class="text-[10px] font-bold text-slate-600">${initials}</span>`}
                     </div>
-                    <span class="font-bold tabular-nums text-slate-900">${a.score}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium border ${stageBadge(a.stage)}">${a.stage}</span>
+                    <div class="min-w-0">
+                      <div class="font-semibold text-teal-700 hover:underline truncate cursor-pointer" onclick="pushIntentToLeads('${a.id}')">${a.company}</div>
+                      ${a.topPages?.length ? `<div class="text-[10px] text-slate-400 truncate">${a.topPages.slice(0, 2).join(', ')}</div>` : ''}
+                    </div>
                   </div>
                 </td>
-                <td class="py-3 px-4">
-                  <div class="flex flex-wrap gap-1">
-                    ${(a.topPages || []).slice(0, 3).map(p => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-700">${p}</span>`).join('')}
-                  </div>
-                </td>
-                <td class="py-3 px-4 text-right tabular-nums">
-                  <div class="font-semibold text-slate-800">${a.visits}</div>
-                  <div class="text-[10px] text-slate-400">${a.lastSeen || ''}</div>
-                </td>
-                <td class="py-3 px-4 text-slate-600">${a.source || 'Direct'}</td>
+                <td class="py-3 px-3 text-slate-700">${a.country || '--'}</td>
+                <td class="py-3 px-3 text-slate-600 max-w-[140px] truncate" title="${a.industry || ''}">${a.industry || '--'}</td>
+                <td class="py-3 px-3 text-slate-600 tabular-nums whitespace-nowrap">${a.employees || '--'}</td>
+                <td class="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">${a.visits || 0}</td>
+                <td class="py-3 px-3 text-right font-medium text-slate-700 tabular-nums">${a.uniqueVisitors || 1}</td>
                 <td class="py-3 px-4 text-right">
                   <div class="inline-flex items-center gap-1.5 whitespace-nowrap">
                     ${a.addedToLeads
@@ -15997,7 +16009,8 @@ function renderIntentView() {
                   </div>
                 </td>
               </tr>
-            `).join('') : `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-400">No visiting businesses identified on <strong>${dom || 'your site'}</strong> yet. New visits arriving via your tracking script are now resolved to organizations automatically — click <strong>↻ Sync Traffic</strong> once new visits arrive, or <strong>+ Track Company</strong>.</td></tr>`}
+              `;
+            }).join('') : `<tr><td colspan="8" class="py-10 px-4 text-center text-xs text-slate-400">No visiting B2B companies identified on <strong>${dom || 'your site'}</strong> yet (consumer ISPs like Telenor/Altibox are filtered out). Corporate IPs &amp; reverse-DNS visits appear here automatically, or add <code class="px-1 py-0.5 bg-slate-100 rounded text-slate-600">IPINFO_TOKEN</code> in Vercel for full firmographics.</td></tr>`}
           </tbody>
         </table>
       </div>
