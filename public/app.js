@@ -2294,18 +2294,88 @@ function renderWishlistView() {
 }
 
 let activeSettingsCategory = null;
+const WORKSPACE_SETTINGS_KEY = 'modu_workspace_settings';
+const WORKSPACE_APIS_KEY = 'modu_workspace_apis';
+
+let workspaceSettings = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WORKSPACE_SETTINGS_KEY) || '{}');
+    return {
+      name: raw.name || 'Modu',
+      badge: raw.badge || 'Workspace',
+      logoUrl: raw.logoUrl || '',
+      website: raw.website || '',
+      description: raw.description || ''
+    };
+  } catch {
+    return { name: 'Modu', badge: 'Workspace', logoUrl: '', website: '', description: '' };
+  }
+})();
+
+let workspaceApis = (() => {
+  try {
+    const arr = JSON.parse(localStorage.getItem(WORKSPACE_APIS_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+})();
+
+let settingsApiFormOpen = false;
+let settingsApiEditId = null;
+
+function persistWorkspaceSettings() {
+  try { localStorage.setItem(WORKSPACE_SETTINGS_KEY, JSON.stringify(workspaceSettings)); } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function persistWorkspaceApis() {
+  try { localStorage.setItem(WORKSPACE_APIS_KEY, JSON.stringify(workspaceApis)); } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function applyWorkspaceBranding() {
+  const logoWrap = document.getElementById('sidebar-brand-logo-wrap');
+  const nameEl = document.getElementById('sidebar-brand-name');
+  const badgeEl = document.getElementById('sidebar-brand-badge');
+  if (nameEl) nameEl.textContent = workspaceSettings.name || 'Modu';
+  if (badgeEl) badgeEl.textContent = workspaceSettings.badge || 'Workspace';
+  if (logoWrap) {
+    if (workspaceSettings.logoUrl) {
+      logoWrap.innerHTML = `<img src="${workspaceSettings.logoUrl}" alt="${workspaceSettings.name || 'Logo'}" class="w-full h-full object-cover" onerror="this.style.display='none'" />`;
+    } else {
+      logoWrap.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/><rect x="2" y="9" width="5" height="5" rx="1" opacity="0.5"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>`;
+    }
+  }
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', applyWorkspaceBranding);
+  } else {
+    setTimeout(applyWorkspaceBranding, 0);
+  }
+}
 
 function getSettingsCategories() {
   const dark = typeof isDarkTheme === 'function' && isDarkTheme();
-  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : 'modu.team';
+  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : (workspaceSettings.website || 'modu.team');
   const curBudget = Math.round(budgetTotalByYear[budgetYear] || 0).toLocaleString('en-US');
+  const activeApiCnt = workspaceApis.filter(a => a.enabled !== false).length;
   return [
     {
       id: 'workspace',
-      title: 'Workspace & Fiscal Year',
-      desc: 'Default year, primary domain, and workspace identity',
-      summary: `${budgetYear} · ${dom}`,
+      title: 'Workspace & Branding',
+      desc: 'Workspace name, logo, website, description, and fiscal year',
+      summary: `${workspaceSettings.name || 'Modu'} · ${budgetYear}`,
       icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>'
+    },
+    {
+      id: 'apis',
+      title: 'APIs & Keys',
+      desc: 'Add and manage API keys, ad platforms, and webhook endpoints',
+      summary: `${activeApiCnt} active`,
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>'
     },
     {
       id: 'appearance',
@@ -2324,7 +2394,7 @@ function getSettingsCategories() {
     {
       id: 'tracking',
       title: 'Tracking & Clarity',
-      desc: 'Install script, tracked domains, and heatmap collection',
+      desc: 'Add tracked domains, copy install script, and heatmap capture',
       summary: dom,
       icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>'
     },
@@ -2347,19 +2417,32 @@ function getSettingsCategories() {
 
 function openSettingsCategory(catId) {
   activeSettingsCategory = catId || null;
+  settingsApiFormOpen = false;
+  settingsApiEditId = null;
   renderSettingsView();
   syncRouteUrl(activeSettingsCategory ? `/settings/${activeSettingsCategory}` : '/settings');
 }
 
 function closeSettingsCategory() {
   activeSettingsCategory = null;
+  settingsApiFormOpen = false;
+  settingsApiEditId = null;
   renderSettingsView();
   syncRouteUrl('/settings');
 }
 
 function saveSettingsWorkspace() {
+  const name = (document.getElementById('set-ws-name')?.value || '').trim() || 'Modu';
+  const badge = (document.getElementById('set-ws-badge')?.value || '').trim() || 'Workspace';
+  const logoUrl = (document.getElementById('set-ws-logo')?.value || '').trim();
+  const desc = (document.getElementById('set-ws-desc')?.value || '').trim();
   const yr = document.getElementById('set-ws-year')?.value;
   const dom = (document.getElementById('set-ws-domain')?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+
+  workspaceSettings = { ...workspaceSettings, name, badge, logoUrl, website: dom, description: desc };
+  persistWorkspaceSettings();
+  applyWorkspaceBranding();
+
   if (yr && yr !== budgetYear) {
     budgetYear = yr;
     try { localStorage.setItem(WORKSPACE_YEAR_STORAGE_KEY, yr); } catch {}
@@ -2368,9 +2451,121 @@ function saveSettingsWorkspace() {
     if (!trafficDomains.includes(dom)) trafficDomains.unshift(dom);
     activeTrafficDomain = dom;
   }
-  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
   renderSettingsView();
   if (typeof showToast === 'function') showToast('Workspace settings saved', 'success');
+}
+
+function autoFetchWorkspaceLogoFromDomain() {
+  const dom = (document.getElementById('set-ws-domain')?.value || workspaceSettings.website || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+  if (!dom) {
+    if (typeof showToast === 'function') showToast('Enter a website domain first', 'error');
+    return;
+  }
+  const url = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=128`;
+  const logoInp = document.getElementById('set-ws-logo');
+  if (logoInp) logoInp.value = url;
+  const prevImg = document.getElementById('set-ws-logo-preview');
+  if (prevImg) prevImg.innerHTML = `<img src="${url}" class="w-full h-full object-cover" />`;
+}
+
+function handleWorkspaceLogoUpload(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || '');
+    const logoInp = document.getElementById('set-ws-logo');
+    if (logoInp) logoInp.value = dataUrl;
+    const prevImg = document.getElementById('set-ws-logo-preview');
+    if (prevImg) prevImg.innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover" />`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetWorkspaceLogo() {
+  const logoInp = document.getElementById('set-ws-logo');
+  if (logoInp) logoInp.value = '';
+  workspaceSettings.logoUrl = '';
+  persistWorkspaceSettings();
+  applyWorkspaceBranding();
+  renderSettingsView();
+}
+
+function toggleSettingsApiForm(open, editId = null) {
+  settingsApiFormOpen = typeof open === 'boolean' ? open : !settingsApiFormOpen;
+  settingsApiEditId = editId;
+  renderSettingsView();
+}
+
+function saveSettingsApi() {
+  const name = (document.getElementById('set-api-name')?.value || '').trim();
+  const provider = (document.getElementById('set-api-provider')?.value || 'Custom').trim();
+  const key = (document.getElementById('set-api-key')?.value || '').trim();
+  const endpoint = (document.getElementById('set-api-endpoint')?.value || '').trim();
+  if (!name) {
+    if (typeof showToast === 'function') showToast('API name is required', 'error');
+    return;
+  }
+  if (settingsApiEditId) {
+    const idx = workspaceApis.findIndex(a => String(a.id) === String(settingsApiEditId));
+    if (idx !== -1) {
+      workspaceApis[idx] = { ...workspaceApis[idx], name, provider, key: key || workspaceApis[idx].key, endpoint };
+    }
+  } else {
+    workspaceApis.unshift({
+      id: `api_${Date.now()}`,
+      name,
+      provider,
+      key,
+      endpoint,
+      enabled: true,
+      createdAt: new Date().toISOString()
+    });
+  }
+  persistWorkspaceApis();
+  settingsApiFormOpen = false;
+  settingsApiEditId = null;
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast('API saved', 'success');
+}
+
+function toggleSettingsApiEnabled(id) {
+  const item = workspaceApis.find(a => String(a.id) === String(id));
+  if (!item) return;
+  item.enabled = item.enabled === false;
+  persistWorkspaceApis();
+  renderSettingsView();
+}
+
+function deleteSettingsApi(id) {
+  workspaceApis = workspaceApis.filter(a => String(a.id) !== String(id));
+  persistWorkspaceApis();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast('API removed', 'success');
+}
+
+function copySettingsApiKey(id, btn) {
+  const item = workspaceApis.find(a => String(a.id) === String(id));
+  if (!item?.key) return;
+  navigator.clipboard?.writeText(item.key).catch(() => {});
+  if (btn) {
+    const prev = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = prev; }, 1200);
+  }
+}
+
+function addTrackingDomainFromSettings() {
+  const inp = document.getElementById('set-trk-new-domain');
+  const dom = (inp?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+  if (!dom) return;
+  if (typeof trafficDomains !== 'undefined') {
+    if (!trafficDomains.includes(dom)) trafficDomains.unshift(dom);
+    activeTrafficDomain = dom;
+  }
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast(`Added ${dom}`, 'success');
 }
 
 function saveSettingsCurrency() {
@@ -2386,6 +2581,8 @@ function saveSettingsCurrency() {
 function exportWorkspaceJsonBackup() {
   const payload = {
     exportedAt: new Date().toISOString(),
+    workspaceSettings,
+    workspaceApis: workspaceApis.map(a => ({ ...a, key: a.key ? '••••' + a.key.slice(-4) : '' })),
     budgetYear,
     currency,
     budgetTotalByYear,
@@ -2451,25 +2648,123 @@ function renderSettingsView() {
   if (subDesc) subDesc.textContent = cat.desc;
 
   const dark = typeof isDarkTheme === 'function' && isDarkTheme();
-  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : 'modu.team';
+  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : (workspaceSettings.website || 'modu.team');
 
   if (cat.id === 'workspace') {
     subBody.innerHTML = `
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-5">
+        <div class="flex items-center gap-4 pb-4 border-b border-slate-100">
+          <div id="set-ws-logo-preview" class="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
+            ${workspaceSettings.logoUrl
+              ? `<img src="${workspaceSettings.logoUrl}" class="w-full h-full object-cover" />`
+              : `<svg class="w-5 h-5" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/><rect x="2" y="9" width="5" height="5" rx="1" opacity="0.5"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>`}
+          </div>
+          <div class="flex-1 min-w-0 space-y-2">
+            <div class="text-xs font-semibold text-slate-900">Workspace Logo</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center cursor-pointer">
+                Upload Image
+                <input type="file" accept="image/*" class="hidden" onchange="handleWorkspaceLogoUpload(this)" />
+              </label>
+              <button type="button" onclick="autoFetchWorkspaceLogoFromDomain()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Fetch from Website</button>
+              ${workspaceSettings.logoUrl ? `<button type="button" onclick="resetWorkspaceLogo()" class="h-7 px-2.5 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50">Reset</button>` : ''}
+            </div>
+          </div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Workspace Name</label>
+            <input id="set-ws-name" type="text" value="${workspaceSettings.name || 'Modu'}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Badge Label</label>
+            <input id="set-ws-badge" type="text" value="${workspaceSettings.badge || 'Workspace'}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Website Domain</label>
+            <input id="set-ws-domain" type="text" value="${dom}" placeholder="example.com" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Default Fiscal Year</label>
             <select id="set-ws-year" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">
               ${['2025', '2026', '2027'].map(y => `<option value="${y}" ${budgetYear === y ? 'selected' : ''}>${y}</option>`).join('')}
             </select>
           </div>
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Website Domain</label>
-            <input id="set-ws-domain" type="text" value="${dom}" placeholder="example.com" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Logo URL</label>
+            <input id="set-ws-logo" type="text" value="${workspaceSettings.logoUrl || ''}" placeholder="https://..." class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Short Description</label>
+            <input id="set-ws-desc" type="text" value="${workspaceSettings.description || ''}" placeholder="Company or team summary..." class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
           </div>
         </div>
         <div class="flex justify-end pt-2 border-t border-slate-100">
-          <button type="button" onclick="saveSettingsWorkspace()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Changes</button>
+          <button type="button" onclick="saveSettingsWorkspace()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Workspace</button>
+        </div>
+      </div>
+    `;
+  } else if (cat.id === 'apis') {
+    const editingItem = settingsApiEditId ? workspaceApis.find(a => String(a.id) === String(settingsApiEditId)) : null;
+    subBody.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-500">${workspaceApis.length} configured API${workspaceApis.length === 1 ? '' : 's'}</span>
+          <button type="button" onclick="toggleSettingsApiForm(true)" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add API</button>
+        </div>
+        ${settingsApiFormOpen ? `
+          <div class="rounded-2xl border border-slate-200 bg-[#fbfcfd] p-4 space-y-3 animate-fade">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold text-slate-900">${editingItem ? 'Edit API' : 'Add API Key / Endpoint'}</h3>
+              <button type="button" onclick="toggleSettingsApiForm(false)" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Name</label>
+                <input id="set-api-name" type="text" value="${editingItem?.name || ''}" placeholder="e.g. Meta Ads, HubSpot, Gemini" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Provider</label>
+                <select id="set-api-provider" class="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">
+                  ${['Google Ads', 'Meta Ads', 'LinkedIn Ads', 'HubSpot', 'Gemini / AI', 'Webhook', 'Custom'].map(p => `<option value="${p}" ${editingItem?.provider === p ? 'selected' : ''}>${p}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">API Key / Token</label>
+                <input id="set-api-key" type="password" value="${editingItem?.key || ''}" placeholder="sk-... or token" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Endpoint URL (Optional)</label>
+                <input id="set-api-endpoint" type="text" value="${editingItem?.endpoint || ''}" placeholder="https://api.example.com/v1" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" onclick="toggleSettingsApiForm(false)" class="h-7 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+              <button type="button" onclick="saveSettingsApi()" class="h-7 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Save API</button>
+            </div>
+          </div>
+        ` : ''}
+        <div class="rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-100 card-shadow overflow-hidden">
+          ${workspaceApis.length ? workspaceApis.map(a => `
+            <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-semibold text-slate-900">${a.name}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-medium text-slate-600">${a.provider || 'Custom'}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${a.enabled !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${a.enabled !== false ? 'Active' : 'Paused'}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">
+                  ${a.key ? `••••${a.key.slice(-4)}` : 'No key set'}${a.endpoint ? ` · ${a.endpoint}` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${a.key ? `<button type="button" onclick="copySettingsApiKey('${a.id}', this)" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Copy</button>` : ''}
+                <button type="button" onclick="toggleSettingsApiEnabled('${a.id}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${a.enabled !== false ? 'Pause' : 'Enable'}</button>
+                <button type="button" onclick="toggleSettingsApiForm(true, '${a.id}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Edit</button>
+                <button type="button" onclick="deleteSettingsApi('${a.id}')" class="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50">✕</button>
+              </div>
+            </div>
+          `).join('') : `<div class="p-8 text-center text-xs text-slate-400">No APIs added yet. Click "+ Add API" to connect keys or webhooks.</div>`}
         </div>
       </div>
     `;
@@ -2514,19 +2809,22 @@ function renderSettingsView() {
     `;
   } else if (cat.id === 'tracking') {
     const snippet = typeof getTrafficSnippetHtml === 'function' ? getTrafficSnippetHtml(dom) : '';
+    const domList = typeof trafficDomains !== 'undefined' && Array.isArray(trafficDomains) ? trafficDomains : [dom];
     subBody.innerHTML = `
       <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-        <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="set-trk-new-domain" type="text" placeholder="Add domain (e.g. site.no)" class="flex-1 min-w-[180px] h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          <button type="button" onclick="addTrackingDomainFromSettings()" class="h-8 px-3 rounded-lg bg-[#0f172a] text-white text-xs font-medium">+ Add Domain</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${domList.map(d => `<button type="button" onclick="activeTrafficDomain='${d}'; renderSettingsView();" class="px-2.5 py-1 rounded-full text-[11px] font-medium ${d === dom ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${d}</button>`).join('')}
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2">
           <div class="text-sm font-medium text-slate-900">Install Script (${dom})</div>
-          <p class="text-xs text-slate-500 mt-0.5">Includes pageviews, scroll depth, click heatmaps, rage clicks, and dead clicks.</p>
-        </div>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <code class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-800 overflow-x-auto whitespace-nowrap">${snippet.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code>
-          <button type="button" onclick="copyTrafficSnippet(this)" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium shrink-0">Copy Script</button>
-        </div>
-        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
-          <span class="text-xs text-slate-500">Manage tracked domains in Traffic</span>
-          <button type="button" onclick="openApp('traffic')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Open Traffic →</button>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <code class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-800 overflow-x-auto whitespace-nowrap">${snippet.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code>
+            <button type="button" onclick="copyTrafficSnippet(this)" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium shrink-0">Copy Script</button>
+          </div>
         </div>
       </div>
     `;
@@ -2536,7 +2834,7 @@ function renderSettingsView() {
         <div class="py-3 first:pt-0 flex items-center justify-between gap-4">
           <div>
             <div class="text-sm font-medium text-slate-900">Export Workspace Backup</div>
-            <div class="text-xs text-slate-500">Download all budgets, channels, leads, and integrations as JSON</div>
+            <div class="text-xs text-slate-500">Download all budgets, channels, leads, APIs, and settings as JSON</div>
           </div>
           <button type="button" onclick="exportWorkspaceJsonBackup()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Download JSON</button>
         </div>
@@ -2560,7 +2858,7 @@ function renderSettingsView() {
     subBody.innerHTML = `
       <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex items-center justify-between gap-4">
         <div>
-          <div class="text-sm font-medium text-slate-900">Modu Workspace Session</div>
+          <div class="text-sm font-medium text-slate-900">${workspaceSettings.name || 'Modu'} Workspace Session</div>
           <div class="text-xs text-slate-500 mt-0.5">Signed in and syncing workspace preferences</div>
         </div>
         <button type="button" onclick="handleLogout()" class="h-8 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium">Sign Out</button>

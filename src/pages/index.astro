@@ -118,7 +118,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       <div>
         <div id="sidebar-brand-header" class="h-14 px-4 border-b border-slate-200/70 flex items-center justify-between gap-2">
           <button onclick="openHub()" id="sidebar-brand-btn" class="flex items-center gap-2.5 text-left focus:outline-none min-w-0">
-            <div class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <div id="sidebar-brand-logo-wrap" class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 overflow-hidden">
               <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
                 <rect x="2" y="2" width="5" height="5" rx="1"/>
                 <rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/>
@@ -126,10 +126,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <rect x="9" y="9" width="5" height="5" rx="1"/>
               </svg>
             </div>
-            <span class="sidebar-label text-sm font-semibold tracking-tight text-slate-900 truncate">Modu</span>
+            <span id="sidebar-brand-name" class="sidebar-label text-sm font-semibold tracking-tight text-slate-900 truncate">Modu</span>
           </button>
           <div class="flex items-center gap-1.5 shrink-0">
-            <span class="sidebar-label text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/60">Workspace</span>
+            <span id="sidebar-brand-badge" class="sidebar-label text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/60">Workspace</span>
             <button
               id="sidebar-toggle-btn"
               onclick="toggleSidebar()"
