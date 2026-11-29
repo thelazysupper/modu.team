@@ -2701,6 +2701,9 @@ function toggleSettingsApiForm(open, editId = null) {
 function saveSettingsApi() {
   const name = (document.getElementById('set-api-name')?.value || '').trim();
   const provider = (document.getElementById('set-api-provider')?.value || 'Custom').trim();
+  const connectedApp = (document.getElementById('set-api-app')?.value || '').trim();
+  const targetChannel = (document.getElementById('set-api-channel')?.value || '').trim();
+  const accountId = (document.getElementById('set-api-account-id')?.value || '').trim();
   const key = (document.getElementById('set-api-key')?.value || '').trim();
   const endpoint = (document.getElementById('set-api-endpoint')?.value || '').trim();
   if (!name) {
@@ -2710,13 +2713,25 @@ function saveSettingsApi() {
   if (settingsApiEditId) {
     const idx = workspaceApis.findIndex(a => String(a.id) === String(settingsApiEditId));
     if (idx !== -1) {
-      workspaceApis[idx] = { ...workspaceApis[idx], name, provider, key: key || workspaceApis[idx].key, endpoint };
+      workspaceApis[idx] = {
+        ...workspaceApis[idx],
+        name,
+        provider,
+        connectedApp,
+        targetChannel,
+        accountId,
+        key: key || workspaceApis[idx].key,
+        endpoint
+      };
     }
   } else {
     workspaceApis.unshift({
       id: `api_${Date.now()}`,
       name,
       provider,
+      connectedApp,
+      targetChannel,
+      accountId,
       key,
       endpoint,
       enabled: true,
@@ -2903,6 +2918,16 @@ function renderSettingsView() {
     `;
   } else if (cat.id === 'apis') {
     const editingItem = settingsApiEditId ? workspaceApis.find(a => String(a.id) === String(settingsApiEditId)) : null;
+    const appTargets = [
+      ['', 'Not linked'],
+      ['channels', 'Channels & Performance'],
+      ['budget', 'Budget'],
+      ['leads', 'Leads'],
+      ['traffic', 'Traffic, SEO & AEO'],
+      ['clarity', 'Clarity & Heatmaps'],
+      ['gemini', 'Gemini Assistant']
+    ];
+    const appLabelMap = Object.fromEntries(appTargets);
     subBody.innerHTML = `
       <div class="space-y-4">
         <div class="flex items-center justify-between">
@@ -2923,12 +2948,26 @@ function renderSettingsView() {
               <div>
                 <label class="block text-[11px] font-medium text-slate-600 mb-1">Provider</label>
                 <select id="set-api-provider" class="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">
-                  ${['Google Ads', 'Meta Ads', 'LinkedIn Ads', 'HubSpot', 'Gemini / AI', 'Webhook', 'Custom'].map(p => `<option value="${p}" ${editingItem?.provider === p ? 'selected' : ''}>${p}</option>`).join('')}
+                  ${['Meta Ads', 'Google Ads', 'LinkedIn Ads', 'HubSpot', 'Gemini / AI', 'Webhook', 'Custom'].map(p => `<option value="${p}" ${editingItem?.provider === p ? 'selected' : ''}>${p}</option>`).join('')}
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">API Key / Token</label>
-                <input id="set-api-key" type="password" value="${editingItem?.key || ''}" placeholder="sk-... or token" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Connect to App</label>
+                <select id="set-api-app" class="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">
+                  ${appTargets.map(([val, lbl]) => `<option value="${val}" ${editingItem?.connectedApp === val ? 'selected' : ''}>${lbl}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Target Channel (Optional)</label>
+                <input id="set-api-channel" type="text" value="${editingItem?.targetChannel || ''}" placeholder="e.g. Meta Ads" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">API Key / Graph Token</label>
+                <input id="set-api-key" type="password" value="${editingItem?.key || ''}" placeholder="EAAa... or sk-..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Ad Account ID (Optional)</label>
+                <input id="set-api-account-id" type="text" value="${editingItem?.accountId || ''}" placeholder="act_123456 (auto-detected if blank)" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
               </div>
               <div>
                 <label class="block text-[11px] font-medium text-slate-600 mb-1">Endpoint URL (Optional)</label>
@@ -2945,23 +2984,25 @@ function renderSettingsView() {
           ${workspaceApis.length ? workspaceApis.map(a => `
             <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm font-semibold text-slate-900">${a.name}</span>
                   <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-medium text-slate-600">${a.provider || 'Custom'}</span>
+                  ${a.connectedApp ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-medium">→ ${appLabelMap[a.connectedApp] || a.connectedApp}</span>` : ''}
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${a.enabled !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${a.enabled !== false ? 'Active' : 'Paused'}</span>
                 </div>
                 <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">
-                  ${a.key ? `••••${a.key.slice(-4)}` : 'No key set'}${a.endpoint ? ` · ${a.endpoint}` : ''}
+                  ${a.key ? `••••${a.key.slice(-4)}` : 'No key set'}${a.lastSyncSummary ? ` · ${a.lastSyncSummary}` : (a.endpoint ? ` · ${a.endpoint}` : '')}
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
+                ${a.key ? `<button type="button" onclick="syncApiConnection('${a.id}', this)" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">Sync</button>` : ''}
                 ${a.key ? `<button type="button" onclick="copySettingsApiKey('${a.id}', this)" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Copy</button>` : ''}
                 <button type="button" onclick="toggleSettingsApiEnabled('${a.id}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${a.enabled !== false ? 'Pause' : 'Enable'}</button>
                 <button type="button" onclick="toggleSettingsApiForm(true, '${a.id}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Edit</button>
                 <button type="button" onclick="deleteSettingsApi('${a.id}')" class="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50">✕</button>
               </div>
             </div>
-          `).join('') : `<div class="p-8 text-center text-xs text-slate-400">No APIs added yet. Click "+ Add API" to connect keys or webhooks.</div>`}
+          `).join('') : `<div class="p-8 text-center text-xs text-slate-400">No APIs added yet. Click "+ Add API" to connect Meta Graph API, Gemini, or webhooks to an app.</div>`}
         </div>
       </div>
     `;
