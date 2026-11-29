@@ -1305,7 +1305,8 @@ const universalChartConfigs = {
   'budget-channel': { metric: 'planned' },
   'leads-pie': { metric: 'count' },
   'competitors-bar': { metric: 'both' },
-  'traffic-trend': { period: '30d', view: 'line' }
+  'traffic-trend': { period: '30d', view: 'line' },
+  'channel-detail': { metric: 'spend_budget', period: '12m', view: 'area' }
 };
 
 const UNIVERSAL_CHART_SCHEMAS = {
@@ -1333,6 +1334,11 @@ const UNIVERSAL_CHART_SCHEMAS = {
   'traffic-trend': [
     { key: 'period', label: 'Shown Period', options: [['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['12m', '12 months']] },
     { key: 'view', label: 'Chart Type', options: [['line', 'Line'], ['bar', 'Stacked Bar']] }
+  ],
+  'channel-detail': [
+    { key: 'metric', label: 'Metric', options: [['spend_budget', 'Spend vs Budget'], ['leads', 'Leads'], ['impressions', 'Impressions'], ['clicks', 'Clicks'], ['ctr', 'CTR (%)'], ['cpc', 'CPC'], ['cpl', 'CPL'], ['conversions', 'Conversions'], ['roas', 'ROAS (x)']] },
+    { key: 'period', label: 'Shown Period', options: [['12m', 'Full Year'], ['h1', 'H1'], ['h2', 'H2'], ['q1', 'Q1'], ['q2', 'Q2'], ['q3', 'Q3'], ['q4', 'Q4']] },
+    { key: 'view', label: 'Chart Type', options: [['area', 'Area'], ['line', 'Line'], ['bar', 'Bar']] }
   ]
 };
 
@@ -1363,6 +1369,11 @@ function setUniversalChartOpt(chartId, key, val) {
     } else if (typeof renderTrafficView === 'function') {
       renderTrafficView({ skipFetch: true });
     }
+  } else if (chartId === 'channel-detail') {
+    if (key === 'metric') chDetailChartMetric = val;
+    if (key === 'period') chDetailChartPeriod = val;
+    if (key === 'view') chDetailChartType = val;
+    if (typeof renderChannelDetailView === 'function') renderChannelDetailView();
   }
   const pop = document.getElementById('universal-chart-popover');
   if (pop && !pop.classList.contains('hidden')) {
@@ -4205,15 +4216,35 @@ function renderChannelDetailBudgetEditor(chObj) {
   `;
 }
 
+function buildSmoothSvgPath(pts) {
+  if (!pts.length) return '';
+  if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const cx = ((p0.x + p1.x) / 2).toFixed(1);
+    d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 function renderChannelDetailAnalytics(ch) {
   const container = document.getElementById('ch-detail-analytics');
   if (!container || !ch?.name) return;
+
+  const cfg = universalChartConfigs['channel-detail'] || {};
+  const metricKey = cfg.metric || chDetailChartMetric || 'spend_budget';
+  const periodKey = cfg.period || chDetailChartPeriod || '12m';
+  const viewType = cfg.view || chDetailChartType || 'area';
+  chDetailChartMetric = metricKey;
+  chDetailChartPeriod = periodKey;
+  chDetailChartType = viewType;
 
   const bRow = ensureReportsBudgetRow(budgetYear, ch.name);
   const mRow = ensureReportsChannelMetrics(budgetYear, ch.name);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  // Combine pipeline leads by month with synced metric leads
   const pipeLeadsByMonth = Array(12).fill(0);
   (leadEntries || []).forEach(l => {
     if (String(l.channel || '').toLowerCase() !== ch.name.toLowerCase()) return;
@@ -4233,7 +4264,7 @@ function renderChannelDetailAnalytics(ch) {
     'q3': [6, 8, 'Q3 (Jul–Sep)'],
     'q4': [9, 11, 'Q4 (Oct–Dec)']
   };
-  const [pStart, pEnd, pLabel] = periodRanges[chDetailChartPeriod] || periodRanges['12m'];
+  const [pStart, pEnd, pLabel] = periodRanges[periodKey] || periodRanges['12m'];
   const sliceIdxs = [];
   for (let i = pStart; i <= pEnd; i++) sliceIdxs.push(i);
 
@@ -4243,216 +4274,242 @@ function renderChannelDetailAnalytics(ch) {
     impressions: { label: 'Impressions', unit: '', color: '#14b8a6' },
     clicks: { label: 'Clicks', unit: '', color: '#6366f1' },
     ctr: { label: 'CTR (%)', unit: '%', color: '#f59e0b' },
-    conversions: { label: 'Conversions', unit: '', color: '#10b981' },
+    cpc: { label: 'CPC', unit: currency, color: '#8b5cf6' },
     cpl: { label: 'Cost per Lead', unit: currency, color: '#f43f5e' },
-    roas: { label: 'ROAS (x)', unit: 'x', color: '#8b5cf6' }
+    conversions: { label: 'Conversions', unit: '', color: '#10b981' },
+    roas: { label: 'ROAS (x)', unit: 'x', color: '#ec4899' }
   };
-  const activeMetric = metricDefs[chDetailChartMetric] || metricDefs.spend_budget;
+  const activeMetric = metricDefs[metricKey] || metricDefs.spend_budget;
 
   const getSeriesVal = (mIdx) => {
-    if (chDetailChartMetric === 'spend_budget') return Number(bRow.actual[mIdx]) || 0;
-    if (chDetailChartMetric === 'leads') return combinedLeads12[mIdx] || 0;
-    if (chDetailChartMetric === 'cpl') {
+    if (metricKey === 'spend_budget') return Number(bRow.actual[mIdx]) || 0;
+    if (metricKey === 'leads') return combinedLeads12[mIdx] || 0;
+    if (metricKey === 'cpl') {
       const sp = Number(bRow.actual[mIdx]) || 0;
       const ld = combinedLeads12[mIdx] || 0;
       return ld > 0 ? Math.round(sp / ld) : 0;
     }
-    return Number(mRow[chDetailChartMetric]?.[mIdx]) || 0;
+    if (metricKey === 'cpc') {
+      const sp = Number(bRow.actual[mIdx]) || 0;
+      const cl = Number(mRow.clicks?.[mIdx]) || 0;
+      return cl > 0 ? Number((sp / cl).toFixed(2)) : 0;
+    }
+    return Number(mRow[metricKey]?.[mIdx]) || 0;
   };
 
   const labels = sliceIdxs.map(i => months[i]);
   const values = sliceIdxs.map(i => getSeriesVal(i));
   const plannedValues = sliceIdxs.map(i => Number(bRow.planned[i]) || 0);
-  const maxVal = Math.max(1, ...values, ...(chDetailChartMetric === 'spend_budget' ? plannedValues : [0]));
+  const maxVal = Math.max(1, ...values, ...(metricKey === 'spend_budget' ? plannedValues : [0]));
 
-  const W = 680, H = 200, padL = 44, padR = 16, padT = 18, padB = 28;
+  const W = 720, H = 220, padL = 44, padR = 16, padT = 16, padB = 28;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const n = labels.length;
   const stepX = plotW / Math.max(1, n);
 
-  const yTicks = [0, 0.5, 1].map(t => {
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(t => {
     const v = maxVal * t;
     const y = padT + plotH - t * plotH;
-    const fmt = v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : (activeMetric.unit === '%' || activeMetric.unit === 'x' ? v.toFixed(1) : Math.round(v));
-    return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" /><text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="#94a3b8">${fmt}</text>`;
+    const fmt = v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : (activeMetric.unit === '%' || activeMetric.unit === 'x' || metricKey === 'cpc' ? v.toFixed(1) : Math.round(v));
+    return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#f1f5f9" stroke-width="1" /><text x="${padL - 8}" y="${y + 3}" text-anchor="end" font-size="10" fill="#94a3b8">${fmt}</text>`;
   }).join('');
 
+  const gradId = `chGrad_${ch.name.replace(/[^a-zA-Z0-9]/g, '')}`;
   let seriesSvg = '';
-  if (chDetailChartType === 'bar') {
+  if (viewType === 'bar') {
     seriesSvg = values.map((v, idx) => {
       const cx = padL + idx * stepX + stepX / 2;
-      const barW = Math.min(26, Math.max(10, stepX * (chDetailChartMetric === 'spend_budget' ? 0.34 : 0.52)));
+      const barW = Math.min(28, Math.max(12, stepX * (metricKey === 'spend_budget' ? 0.34 : 0.52)));
       const h1 = (v / maxVal) * plotH;
       const y1 = padT + plotH - h1;
-      if (chDetailChartMetric === 'spend_budget') {
+      if (metricKey === 'spend_budget') {
         const pv = plannedValues[idx];
         const hp = (pv / maxVal) * plotH;
         const yp = padT + plotH - hp;
         return `
-          <rect x="${cx - barW - 1.5}" y="${yp}" width="${barW}" height="${Math.max(1, hp)}" rx="3" fill="#e2e8f0"><title>${labels[idx]} Planned: ${Math.round(pv).toLocaleString()} ${currency}</title></rect>
-          <rect x="${cx + 1.5}" y="${y1}" width="${barW}" height="${Math.max(1, h1)}" rx="3" fill="${activeMetric.color}"><title>${labels[idx]} Actual: ${Math.round(v).toLocaleString()} ${currency}</title></rect>
+          <rect x="${cx - barW - 1.5}" y="${yp}" width="${barW}" height="${Math.max(1, hp)}" rx="4" fill="#e2e8f0"><title>${labels[idx]} Planned: ${Math.round(pv).toLocaleString()} ${currency}</title></rect>
+          <rect x="${cx + 1.5}" y="${y1}" width="${barW}" height="${Math.max(1, h1)}" rx="4" fill="${activeMetric.color}"><title>${labels[idx]} Actual: ${Math.round(v).toLocaleString()} ${currency}</title></rect>
         `;
       }
       return `<rect x="${cx - barW / 2}" y="${y1}" width="${barW}" height="${Math.max(1, h1)}" rx="4" fill="${activeMetric.color}"><title>${labels[idx]}: ${v.toLocaleString()} ${activeMetric.unit}</title></rect>`;
     }).join('');
   } else {
-    const pts = values.map((v, idx) => {
-      const x = padL + idx * stepX + stepX / 2;
-      const y = padT + plotH - (v / maxVal) * plotH;
-      return { x, y, v, lbl: labels[idx] };
-    });
-    const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const pts = values.map((v, idx) => ({
+      x: padL + idx * stepX + stepX / 2,
+      y: padT + plotH - (v / maxVal) * plotH,
+      v,
+      lbl: labels[idx]
+    }));
+    const pathD = buildSmoothSvgPath(pts);
     const areaD = pts.length ? `${pathD} L ${pts[pts.length - 1].x.toFixed(1)} ${padT + plotH} L ${pts[0].x.toFixed(1)} ${padT + plotH} Z` : '';
     let plannedLine = '';
-    if (chDetailChartMetric === 'spend_budget') {
-      const pPts = plannedValues.map((pv, idx) => `${idx === 0 ? 'M' : 'L'} ${(padL + idx * stepX + stepX / 2).toFixed(1)} ${(padT + plotH - (pv / maxVal) * plotH).toFixed(1)}`).join(' ');
-      plannedLine = `<path d="${pPts}" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 3" />`;
+    if (metricKey === 'spend_budget') {
+      const pPts = plannedValues.map((pv, idx) => ({
+        x: padL + idx * stepX + stepX / 2,
+        y: padT + plotH - (pv / maxVal) * plotH
+      }));
+      plannedLine = `<path d="${buildSmoothSvgPath(pPts)}" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 3" />`;
     }
     seriesSvg = `
+      <defs>
+        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${activeMetric.color}" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="${activeMetric.color}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
       ${plannedLine}
-      ${chDetailChartType === 'area' && areaD ? `<path d="${areaD}" fill="${activeMetric.color}" fill-opacity="0.12" />` : ''}
+      ${viewType === 'area' && areaD ? `<path d="${areaD}" fill="url(#${gradId})" />` : ''}
       ${pathD ? `<path d="${pathD}" fill="none" stroke="${activeMetric.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
       ${pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="#ffffff" stroke="${activeMetric.color}" stroke-width="2"><title>${p.lbl}: ${p.v.toLocaleString()} ${activeMetric.unit}</title></circle>`).join('')}
     `;
   }
 
-  const xLabels = labels.map((l, idx) => `<text x="${padL + idx * stepX + stepX / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#94a3b8">${l}</text>`).join('');
+  const xLabels = labels.map((l, idx) => `<text x="${padL + idx * stepX + stepX / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#94a3b8">${l}</text>`).join('');
 
-  // Totals for funnel card
+  // Totals for right-hand breakdown
   const sumImp = sliceIdxs.reduce((s, i) => s + (mRow.impressions[i] || 0), 0);
   const sumClk = sliceIdxs.reduce((s, i) => s + (mRow.clicks[i] || 0), 0);
   const sumConv = sliceIdxs.reduce((s, i) => s + (mRow.conversions[i] || 0), 0);
   const sumLds = sliceIdxs.reduce((s, i) => s + combinedLeads12[i], 0);
   const sumSpend = sliceIdxs.reduce((s, i) => s + (bRow.actual[i] || 0), 0);
+  const sumPlanned = sliceIdxs.reduce((s, i) => s + (bRow.planned[i] || 0), 0);
   const avgCtr = sumImp > 0 ? ((sumClk / sumImp) * 100).toFixed(2) : '0.00';
+  const avgCpc = sumClk > 0 ? (sumSpend / sumClk).toFixed(2) : '0';
   const avgCpl = sumLds > 0 ? Math.round(sumSpend / sumLds) : 0;
 
-  // Synced campaigns for this channel if any
+  let heroTotalStr = `${Math.round(sumSpend).toLocaleString()} ${currency}`;
+  if (metricKey === 'leads') heroTotalStr = sumLds.toLocaleString();
+  else if (metricKey === 'impressions') heroTotalStr = sumImp.toLocaleString();
+  else if (metricKey === 'clicks') heroTotalStr = sumClk.toLocaleString();
+  else if (metricKey === 'conversions') heroTotalStr = sumConv.toLocaleString();
+  else if (metricKey === 'ctr') heroTotalStr = `${avgCtr}%`;
+  else if (metricKey === 'cpc') heroTotalStr = sumClk > 0 ? `${avgCpc} ${currency}` : '—';
+  else if (metricKey === 'cpl') heroTotalStr = avgCpl > 0 ? `${avgCpl.toLocaleString()} ${currency}` : '—';
+
+  const breakdownRows = [
+    { label: 'Budget Pacing', val: `${Math.round(sumSpend).toLocaleString()} ${currency}`, pct: sumPlanned > 0 ? Math.min(100, Math.round((sumSpend / sumPlanned) * 100)) : 0, color: ch.color || '#0f172a' },
+    { label: 'Click-Through Rate', val: `${avgCtr}%`, pct: Math.min(100, Math.round(Number(avgCtr) * 10)), color: '#f59e0b' },
+    { label: 'Cost per Click', val: sumClk > 0 ? `${avgCpc} ${currency}` : '—', pct: sumClk > 0 ? Math.min(100, Math.max(12, Math.round(100 - Math.min(85, Number(avgCpc))))) : 0, color: '#6366f1' },
+    { label: 'Cost per Lead', val: avgCpl > 0 ? `${avgCpl.toLocaleString()} ${currency}` : '—', pct: avgCpl > 0 ? Math.min(100, Math.max(15, 75)) : 0, color: '#0ea5e9' }
+  ];
+
   const matchedApi = (workspaceApis || []).find(a => a.enabled !== false && a.lastSyncData && ((a.targetChannel || 'Meta Ads').toLowerCase() === ch.name.toLowerCase()));
   const campaigns = matchedApi?.lastSyncData?.campaigns || [];
+  const maxMonthSpend = Math.max(1, ...sliceIdxs.map(i => bRow.actual[i] || 0));
 
   container.innerHTML = `
-    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 class="text-sm font-semibold text-slate-900">Performance Overview</h3>
-          <p class="text-[11px] text-slate-500">${activeMetric.label} · ${pLabel} · ${budgetYear}</p>
+    <!-- Hero Card: Traffic-style 12-col Trend + Efficiency Breakdown -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-6 card-shadow">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-lg font-bold text-slate-900 tracking-tight">Performance Overview</h3>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">${activeMetric.label} · ${periodKey.toUpperCase()}</span>
+              <button type="button" onclick="openUniversalChartPopover(this, 'channel-detail')" title="Chart options" aria-label="Chart options" class="h-7 w-7 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+              </button>
+            </div>
+          </div>
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-56 select-none">
+            ${yTicks}
+            ${seriesSvg}
+            ${xLabels}
+          </svg>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-slate-600">
+            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${activeMetric.color}"></span>${activeMetric.label}</span>
+            ${metricKey === 'spend_budget' ? `<span class="inline-flex items-center gap-1.5 text-slate-400"><span class="w-3 border-t-2 border-dashed border-slate-300"></span>Planned Budget</span>` : ''}
+          </div>
         </div>
-        <div class="flex items-center gap-1.5 relative">
-          <!-- Metric Popover Button -->
-          <div class="relative">
-            <button type="button" onclick="toggleChannelDetailPopover('metric', event)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-              <span>${activeMetric.label}</span>
-            </button>
-            ${chDetailPopoverOpen === 'metric' ? `
-              <div onclick="event.stopPropagation()" class="absolute right-0 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-lg p-1.5 z-30 animate-fade">
-                ${Object.entries(metricDefs).map(([k, d]) => `
-                  <button type="button" onclick="setChannelDetailChartOption('metric', '${k}', event)" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between ${chDetailChartMetric === k ? 'bg-[#0f172a] text-white font-medium' : 'text-slate-700 hover:bg-slate-100'}">
-                    <span>${d.label}</span>
-                    ${chDetailChartMetric === k ? '<span>✓</span>' : ''}
-                  </button>
-                `).join('')}
-              </div>
-            ` : ''}
-          </div>
 
-          <!-- Period Popover Button -->
-          <div class="relative">
-            <button type="button" onclick="toggleChannelDetailPopover('period', event)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
-              <span>${chDetailChartPeriod.toUpperCase()}</span>
-            </button>
-            ${chDetailPopoverOpen === 'period' ? `
-              <div onclick="event.stopPropagation()" class="absolute right-0 mt-1.5 w-40 rounded-xl border border-slate-200 bg-white shadow-lg p-1.5 z-30 animate-fade">
-                ${Object.entries(periodRanges).map(([k, arr]) => `
-                  <button type="button" onclick="setChannelDetailChartOption('period', '${k}', event)" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between ${chDetailChartPeriod === k ? 'bg-[#0f172a] text-white font-medium' : 'text-slate-700 hover:bg-slate-100'}">
-                    <span>${arr[2]}</span>
-                    ${chDetailChartPeriod === k ? '<span>✓</span>' : ''}
-                  </button>
-                `).join('')}
-              </div>
-            ` : ''}
+        <div class="lg:col-span-4 lg:border-l lg:border-slate-200/70 lg:pl-6 space-y-5">
+          <div>
+            <div class="text-3xl font-bold text-slate-900 tracking-tight tabular-nums">${heroTotalStr}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${activeMetric.label} · ${pLabel}</div>
           </div>
-
-          <!-- Chart Type Icon Popover Button -->
-          <div class="relative">
-            <button type="button" onclick="toggleChannelDetailPopover('type', event)" title="Switch chart style" class="h-8 w-8 rounded-lg border border-slate-200 bg-[#fbfcfd] hover:bg-slate-100 text-slate-700 flex items-center justify-center">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
-            </button>
-            ${chDetailPopoverOpen === 'type' ? `
-              <div onclick="event.stopPropagation()" class="absolute right-0 mt-1.5 w-36 rounded-xl border border-slate-200 bg-white shadow-lg p-1.5 z-30 animate-fade">
-                ${[['bar', 'Bar Chart'], ['line', 'Line Chart'], ['area', 'Area Chart']].map(([k, lbl]) => `
-                  <button type="button" onclick="setChannelDetailChartOption('type', '${k}', event)" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between ${chDetailChartType === k ? 'bg-[#0f172a] text-white font-medium' : 'text-slate-700 hover:bg-slate-100'}">
-                    <span>${lbl}</span>
-                    ${chDetailChartType === k ? '<span>✓</span>' : ''}
-                  </button>
-                `).join('')}
+          <div class="space-y-3.5">
+            ${breakdownRows.map(br => `
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium text-slate-700">${br.label}</span>
+                  <span class="font-semibold text-slate-800 tabular-nums">${br.val}</span>
+                </div>
+                <div class="h-2 w-full rounded-md bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-md transition-all duration-300" style="width:${br.pct}%; background:${br.color}"></div>
+                </div>
               </div>
-            ` : ''}
+            `).join('')}
           </div>
         </div>
       </div>
-
-      <div class="w-full overflow-x-auto">
-        <svg viewBox="0 0 ${W} ${H}" class="w-full h-48 select-none">
-          ${yTicks}
-          ${seriesSvg}
-          ${xLabels}
-        </svg>
-      </div>
-      ${chDetailChartMetric === 'spend_budget' ? `
-        <div class="flex items-center gap-4 text-[11px] text-slate-500 pt-1 border-t border-slate-100">
-          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-200 inline-block"></span>Planned Budget</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${activeMetric.color}"></span>Actual Spend</span>
-        </div>
-      ` : ''}
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-semibold text-slate-900 uppercase tracking-wider">Funnel &amp; Efficiency (${pLabel})</h3>
+    <!-- Details Grid: Monthly Breakdown Table + Synced Campaigns -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
+        <div class="px-5 py-4 border-b border-slate-200/70 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-900">Monthly Breakdown (${pLabel})</h3>
           <span class="text-[11px] text-slate-400">${budgetYear}</span>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div class="p-3 rounded-xl bg-[#fbfcfd] border border-slate-200/70">
-            <div class="text-[11px] text-slate-500">Impressions</div>
-            <div class="text-sm font-bold tabular-nums text-slate-900 mt-0.5">${sumImp.toLocaleString()}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[#fbfcfd] border border-slate-200/70">
-            <div class="text-[11px] text-slate-500">Clicks</div>
-            <div class="text-sm font-bold tabular-nums text-slate-900 mt-0.5">${sumClk.toLocaleString()}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[#fbfcfd] border border-slate-200/70">
-            <div class="text-[11px] text-slate-500">CTR</div>
-            <div class="text-sm font-bold tabular-nums text-slate-900 mt-0.5">${avgCtr}%</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[#fbfcfd] border border-slate-200/70">
-            <div class="text-[11px] text-slate-500">Avg CPL</div>
-            <div class="text-sm font-bold tabular-nums text-slate-900 mt-0.5">${avgCpl > 0 ? `${avgCpl.toLocaleString()} ${currency}` : '—'}</div>
-          </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200/70 text-[11px] text-slate-500 bg-[#fbfcfd]">
+                <th class="py-2.5 px-4 font-medium">Month</th>
+                <th class="py-2.5 px-4 font-medium text-right">Spend</th>
+                <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
+                <th class="py-2.5 px-4 font-medium text-right">CPC</th>
+                <th class="py-2.5 px-4 font-medium text-right">Leads</th>
+                <th class="py-2.5 px-4 font-medium w-20">Share</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs">
+              ${sliceIdxs.map(i => {
+                const sp = Math.round(bRow.actual[i] || 0);
+                const cl = Math.round(mRow.clicks[i] || 0);
+                const ld = combinedLeads12[i] || 0;
+                const cpcM = cl > 0 && sp > 0 ? (sp / cl).toFixed(2) : '—';
+                const barW = Math.round((sp / maxMonthSpend) * 100);
+                return `
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="py-2.5 px-4 font-medium text-slate-900">${months[i]}</td>
+                    <td class="py-2.5 px-4 text-right font-semibold text-slate-800 tabular-nums">${sp.toLocaleString()} ${currency}</td>
+                    <td class="py-2.5 px-4 text-right text-slate-600 tabular-nums">${cl.toLocaleString()}</td>
+                    <td class="py-2.5 px-4 text-right text-slate-600 tabular-nums">${cpcM !== '—' ? `${cpcM} ${currency}` : '—'}</td>
+                    <td class="py-2.5 px-4 text-right text-slate-600 tabular-nums">${ld}</td>
+                    <td class="py-2.5 px-4"><div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-[#0f172a]" style="width:${barW}%"></div></div></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-semibold text-slate-900 uppercase tracking-wider">${campaigns.length ? 'Synced Campaigns' : 'Monthly Summary'}</h3>
-          <span class="text-[11px] text-slate-400">${campaigns.length ? `${campaigns.length} active` : `${sumConv} conversions`}</span>
+      <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <h3 class="text-sm font-semibold text-slate-900">${campaigns.length ? 'Synced Campaigns' : 'Channel Summary'}</h3>
+          <span class="text-[11px] text-slate-400">${campaigns.length ? `${campaigns.length} campaigns` : `${sumConv} conversions`}</span>
         </div>
         ${campaigns.length ? `
-          <div class="divide-y divide-slate-100 max-h-28 overflow-y-auto">
-            ${campaigns.slice(0, 5).map(c => `
-              <div class="py-1.5 flex items-center justify-between gap-2 text-xs">
-                <span class="font-medium text-slate-800 truncate">${c.name}</span>
+          <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+            ${campaigns.slice(0, 8).map(c => `
+              <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-medium text-slate-900 truncate">${c.name}</div>
+                  ${c.objective ? `<div class="text-[10px] text-slate-400 mt-0.5">${c.objective}</div>` : ''}
+                </div>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${c.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${c.status || 'UNKNOWN'}</span>
               </div>
             `).join('')}
           </div>
         ` : `
-          <div class="text-xs text-slate-500 py-2">
-            Total spend <strong class="text-slate-800">${Math.round(sumSpend).toLocaleString()} ${currency}</strong> · <strong class="text-slate-800">${sumLds}</strong> leads · <strong class="text-slate-800">${sumConv}</strong> conversions in ${pLabel}.
+          <div class="space-y-2.5 text-xs text-slate-600 py-2">
+            <div class="flex justify-between"><span>Total Impressions</span><strong class="text-slate-900 tabular-nums">${sumImp.toLocaleString()}</strong></div>
+            <div class="flex justify-between"><span>Total Clicks</span><strong class="text-slate-900 tabular-nums">${sumClk.toLocaleString()}</strong></div>
+            <div class="flex justify-between"><span>Total Leads</span><strong class="text-slate-900 tabular-nums">${sumLds.toLocaleString()}</strong></div>
+            <div class="flex justify-between"><span>Total Conversions</span><strong class="text-slate-900 tabular-nums">${sumConv.toLocaleString()}</strong></div>
           </div>
         `}
       </div>
@@ -4517,6 +4574,14 @@ function renderChannelDetailView() {
   if (leadsSub) {
     const cpl = leadCount > 0 && actualNok > 0 ? Math.round(actualNok / leadCount) : 0;
     leadsSub.textContent = cpl > 0 ? `CPL: ${cpl.toLocaleString('en-US')} ${currency}` : 'Pipeline & synced';
+  }
+  const syncedClicks = mRow && Array.isArray(mRow.clicks) ? mRow.clicks.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+  const clicksEl = document.getElementById('ch-detail-clicks');
+  if (clicksEl) clicksEl.textContent = syncedClicks.toLocaleString('en-US');
+  const cpcSubEl = document.getElementById('ch-detail-cpc-sub');
+  if (cpcSubEl) {
+    const cpcVal = syncedClicks > 0 && actualNok > 0 ? (actualNok / syncedClicks).toFixed(2) : null;
+    cpcSubEl.textContent = cpcVal ? `CPC: ${cpcVal} ${currency}` : 'CPC: —';
   }
 
   renderChannelDetailBudgetEditor(ch);
