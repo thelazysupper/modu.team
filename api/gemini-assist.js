@@ -113,5 +113,59 @@ Return ONLY a valid JSON object with:
     return res.status(200).json({ ok: true, model: result.model, fixes });
   }
 
+  if (action === 'workspace_chat') {
+    const message = String(body.message || '').trim();
+    if (!message) {
+      return res.status(400).json({ ok: false, error: 'Message is required.' });
+    }
+    const ctxJson = JSON.stringify(body.context || {}).slice(0, 8000);
+    const histText = Array.isArray(body.history)
+      ? body.history.slice(-6).map(h => `${h.role === 'user' ? 'User' : 'Assistant'}: ${String(h.text || '').slice(0, 400)}`).join('\n')
+      : '';
+
+    const prompt = `You are Modu's built-in Gemini marketing & workspace assistant.
+You can BOTH answer questions about the user's live workspace data AND make changes in the app by returning structured actions.
+
+Live Workspace Context:
+${ctxJson}
+
+${histText ? `Recent Conversation:\n${histText}\n` : ''}
+User Request: "${message}"
+
+Return ONLY a valid JSON object with this exact shape:
+{
+  "reply": "Concise, helpful answer in plain text or light markdown.",
+  "actions": []
+}
+
+Supported action objects you may include in "actions" ONLY when the user asks to change, add, or navigate to something:
+- {"type":"navigate","target":"home"|"channels"|"budget"|"leads"|"traffic"|"clarity"|"competitors"|"settings"}
+- {"type":"set_theme","dark":true|false}
+- {"type":"set_budget","amount":500000,"year":"2026"}
+- {"type":"set_currency","currency":"kr"|"EUR"|"USD"|"SEK"|"DKK"}
+- {"type":"add_channel","name":"LinkedIn Ads","category":"Paid Social"|"Paid Search"|"Organic"|"Outbound"|"Partner"|"Direct"|"Other"}
+- {"type":"add_lead","company":"Acme AS","channel":"LinkedIn Ads","value":50000}
+- {"type":"set_workspace","name":"My Company","website":"example.com"}`;
+
+    const result = await runInteraction(prompt, apiKey, false);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+
+    const parsed = extractJsonBlock(result.text);
+    if (parsed && typeof parsed.reply === 'string') {
+      return res.status(200).json({
+        ok: true,
+        model: result.model,
+        reply: parsed.reply,
+        actions: Array.isArray(parsed.actions) ? parsed.actions : []
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      model: result.model,
+      reply: result.text || 'Done.',
+      actions: []
+    });
+  }
+
   return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
 }

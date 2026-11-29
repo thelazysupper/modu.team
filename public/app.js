@@ -14453,3 +14453,213 @@ window.addEventListener('DOMContentLoaded', () => {
     }).observe(mainEl, { childList: true, subtree: true });
   }
 });
+
+let geminiChatHistory = [];
+let geminiChatBusy = false;
+
+function toggleGeminiChat(forceState) {
+  const panel = document.getElementById('gemini-chat-panel');
+  if (!panel) return;
+  const show = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !show);
+  if (show) {
+    renderGeminiChatMessages();
+    setTimeout(() => document.getElementById('gemini-chat-input')?.focus(), 50);
+  }
+}
+
+function clearGeminiChat() {
+  geminiChatHistory = [];
+  renderGeminiChatMessages();
+}
+
+function getGeminiChatApiKey() {
+  try {
+    if (Array.isArray(workspaceApis)) {
+      const found = workspaceApis.find(a => a.enabled !== false && a.key && (/gemini/i.test(a.provider || '') || /gemini/i.test(a.name || '')));
+      if (found?.key) return found.key;
+    }
+    const aeoKey = document.getElementById('aeo-gemini-api-key')?.value?.trim() || localStorage.getItem('modu_gemini_api_key') || '';
+    if (aeoKey) return aeoKey;
+  } catch {}
+  return '';
+}
+
+function buildGeminiWorkspaceContext() {
+  const yearObj = budgetData[budgetYear] || {};
+  let totalPlanned = 0, totalActual = 0;
+  Object.values(yearObj).forEach(r => {
+    for (let m = 0; m < 12; m++) {
+      totalPlanned += r.planned?.[m] || 0;
+      totalActual += r.actual?.[m] || 0;
+    }
+  });
+  const channels = (channelsList || []).map(ch => {
+    const r = yearObj[ch.name];
+    const budget = r ? r.planned.reduce((a, b) => a + b, 0) : 0;
+    const spend = r ? r.actual.reduce((a, b) => a + b, 0) : 0;
+    const chLeads = (leadEntries || []).filter(l => l.channel === ch.name);
+    return {
+      name: ch.name,
+      category: ch.type,
+      budget,
+      spend,
+      leads: chLeads.length,
+      dealValue: chLeads.reduce((a, l) => a + (Number(l.value) || 0), 0)
+    };
+  });
+  const activeTraffic = (typeof activeTrafficDomain !== 'undefined' && typeof trafficLiveCache === 'object')
+    ? trafficLiveCache[`${activeTrafficDomain}|${activeTrafficRange || '30d'}`]
+    : null;
+  return {
+    workspace: typeof workspaceSettings !== 'undefined' ? workspaceSettings : {},
+    user: typeof userAccountSettings !== 'undefined' ? userAccountSettings : {},
+    budgetYear,
+    currency,
+    annualBudget: budgetTotalByYear[budgetYear] || totalPlanned || 0,
+    totalPlanned,
+    totalActual,
+    channels,
+    totalLeads: (leadEntries || []).length,
+    pipelineValue: (leadEntries || []).reduce((a, l) => a + (Number(l.value) || 0), 0),
+    activeTrafficDomain: typeof activeTrafficDomain !== 'undefined' ? activeTrafficDomain : '',
+    trafficSummary: activeTraffic ? {
+      totalVisits: activeTraffic.totalVisits,
+      uniqueVisitors: activeTraffic.uniqueVisitors,
+      bounceRate: activeTraffic.bounceRate,
+      behavior: activeTraffic.behavior ? {
+        totalClicks: activeTraffic.behavior.totalClicks,
+        avgScrollDepth: activeTraffic.behavior.avgScrollDepth,
+        rageClicks: activeTraffic.behavior.rageClicks,
+        deadClicks: activeTraffic.behavior.deadClicks
+      } : null
+    } : null
+  };
+}
+
+function applyGeminiWorkspaceActions(actions) {
+  const applied = [];
+  (actions || []).forEach(act => {
+    if (!act || !act.type) return;
+    if (act.type === 'navigate' && act.target) {
+      if (act.target === 'home') openHome();
+      else if (act.target === 'settings') openSection('settings');
+      else openApp(act.target);
+      applied.push(`Opened ${act.target}`);
+    } else if (act.type === 'set_theme') {
+      if (typeof applyTheme === 'function') applyTheme(act.dark ? 'dark' : 'light');
+      applied.push(`Theme → ${act.dark ? 'Dark' : 'Light'}`);
+    } else if (act.type === 'set_budget' && !isNaN(Number(act.amount))) {
+      const yr = String(act.year || budgetYear);
+      budgetTotalByYear[yr] = Math.max(0, Number(act.amount));
+      if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+      if (typeof renderHomeView === 'function') renderHomeView();
+      if (typeof renderChannelsView === 'function') renderChannelsView();
+      applied.push(`Budget ${yr} → ${Math.round(Number(act.amount)).toLocaleString('en-US')} ${currency}`);
+    } else if (act.type === 'set_currency' && act.currency) {
+      currency = act.currency;
+      if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+      if (typeof renderHomeView === 'function') renderHomeView();
+      applied.push(`Currency → ${currency}`);
+    } else if (act.type === 'add_channel' && act.name) {
+      if (typeof ensureChannelExists === 'function') ensureChannelExists(act.name);
+      const ch = channelsList.find(c => c.name === act.name);
+      if (ch && act.category) ch.type = act.category;
+      if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+      if (typeof renderChannelsView === 'function') renderChannelsView();
+      applied.push(`Added channel ${act.name}`);
+    } else if (act.type === 'add_lead' && act.company) {
+      leadEntries.unshift({
+        id: Date.now(),
+        company: act.company,
+        channel: act.channel || (channelsList[0]?.name || 'Direct'),
+        value: Number(act.value) || 0,
+        stageId: leadStages[0]?.id || 'new',
+        createdAt: new Date().toISOString()
+      });
+      if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+      if (typeof renderLeadsView === 'function') renderLeadsView();
+      applied.push(`Added lead ${act.company}`);
+    } else if (act.type === 'set_workspace') {
+      if (typeof workspaceSettings === 'object') {
+        if (act.name) workspaceSettings.name = act.name;
+        if (act.website) workspaceSettings.website = act.website;
+        if (typeof persistWorkspaceSettings === 'function') persistWorkspaceSettings();
+        if (typeof applyWorkspaceBranding === 'function') applyWorkspaceBranding();
+        applied.push('Updated workspace settings');
+      }
+    }
+  });
+  return applied;
+}
+
+function renderGeminiChatMessages() {
+  const el = document.getElementById('gemini-chat-messages');
+  if (!el) return;
+  if (!geminiChatHistory.length) {
+    const prompts = [
+      'Summarize my budget & ROI',
+      'Which channel has best CPL?',
+      'Switch to dark mode',
+      'Open Clarity & Heatmaps'
+    ];
+    el.innerHTML = `
+      <div class="space-y-2.5 py-2">
+        <div class="text-slate-500 leading-relaxed">Ask me about your budgets, channels, leads, or traffic — or tell me to update settings and navigate.</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${prompts.map(p => `<button type="button" onclick="sendGeminiWorkspaceChat('${p.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 transition-colors">${p}</button>`).join('')}
+        </div>
+      </div>
+    `;
+    return;
+  }
+  el.innerHTML = geminiChatHistory.map(m => {
+    if (m.role === 'user') {
+      return `<div class="flex justify-end"><div class="max-w-[85%] rounded-2xl rounded-br-sm bg-[#0f172a] text-white px-3 py-2 leading-relaxed">${String(m.text || '').replace(/</g, '&lt;')}</div></div>`;
+    }
+    const actionsHtml = Array.isArray(m.applied) && m.applied.length
+      ? `<div class="mt-1.5 flex flex-wrap gap-1">${m.applied.map(a => `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-medium">✓ ${a}</span>`).join('')}</div>`
+      : '';
+    return `<div class="flex justify-start"><div class="max-w-[90%] rounded-2xl rounded-bl-sm bg-slate-100 text-slate-800 px-3 py-2 leading-relaxed">${String(m.text || '').replace(/</g, '&lt;').replace(/\n/g, '<br/>')}${actionsHtml}</div></div>`;
+  }).join('') + (geminiChatBusy ? `<div class="text-[11px] text-slate-400 italic">Gemini is thinking...</div>` : '');
+  el.scrollTop = el.scrollHeight;
+}
+
+async function sendGeminiWorkspaceChat(prefillText = null) {
+  if (geminiChatBusy) return;
+  const inp = document.getElementById('gemini-chat-input');
+  const text = (prefillText !== null ? prefillText : (inp?.value || '')).trim();
+  if (!text) return;
+  if (inp && prefillText === null) inp.value = '';
+
+  geminiChatHistory.push({ role: 'user', text });
+  geminiChatBusy = true;
+  renderGeminiChatMessages();
+
+  try {
+    const r = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'workspace_chat',
+        message: text,
+        history: geminiChatHistory.slice(-6),
+        context: buildGeminiWorkspaceContext(),
+        geminiApiKey: getGeminiChatApiKey()
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || !data.ok) {
+      geminiChatHistory.push({ role: 'assistant', text: data?.error || 'Could not reach Gemini. Add your Gemini API key in Settings → APIs & Keys.' });
+    } else {
+      const applied = applyGeminiWorkspaceActions(data.actions || []);
+      geminiChatHistory.push({ role: 'assistant', text: data.reply || 'Done.', applied });
+    }
+  } catch (err) {
+    geminiChatHistory.push({ role: 'assistant', text: `Request failed: ${err?.message || 'network error'}` });
+  } finally {
+    geminiChatBusy = false;
+    renderGeminiChatMessages();
+  }
+}
+
