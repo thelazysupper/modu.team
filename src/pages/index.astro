@@ -1808,16 +1808,37 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
 
             <div class="sm:col-span-2">
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Website (auto-fetches company logo)</label>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Website / Domain (auto-fetches logo &amp; Gemini insights)</label>
               <div class="flex items-center gap-2">
-                <input id="l-website" type="url" placeholder="https://company.com" onkeydown="if(event.key==='Enter'){event.preventDefault();fetchNewLeadLogo();}" class="flex-1 min-w-0 h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+                <input id="l-website" type="url" placeholder="https://company.com" onkeydown="if(event.key==='Enter'){event.preventDefault();fetchNewLeadLogo();}" onchange="if(this.value.trim()&&!document.getElementById('l-summary')?.value.trim())enrichNewLeadWithGemini(true);" class="flex-1 min-w-0 h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
                 <button id="l-fetch-logo-btn" type="button" onclick="fetchNewLeadLogo()" class="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shrink-0 transition-colors">Fetch Logo</button>
+                <button id="l-gemini-enrich-btn" type="button" onclick="enrichNewLeadWithGemini()" title="Enrich summary, country &amp; quality with Gemini" class="h-9 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium shrink-0 inline-flex items-center gap-1 transition-colors"><span>✨ Gemini</span></button>
               </div>
             </div>
 
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Logo URL (optional)</label>
               <input id="l-logo" type="url" placeholder="Auto-filled from website" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
+              <input id="l-country" type="text" placeholder="e.g. Norway" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Lead Quality</label>
+              <select id="l-quality" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-slate-400">
+                <option value="">Not rated</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Summary (Gemini / Editable)</label>
+              <textarea id="l-summary" rows="2" placeholder="Auto-generated when adding domain, or write your own..." class="w-full p-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"></textarea>
             </div>
           </div>
 
@@ -3874,6 +3895,14 @@ notify pgrst, 'reload schema';</pre>
 
           <div class="rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100">
             <div class="flex items-center justify-between gap-3 px-4 py-3">
+              <span class="text-xs text-slate-500">Lead Quality</span>
+              <span id="ld-view-quality" class="text-xs font-medium text-slate-900">—</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-4 py-3">
+              <span class="text-xs text-slate-500">Country</span>
+              <span id="ld-view-country" class="text-xs font-medium text-slate-900">—</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-4 py-3">
               <span class="text-xs text-slate-500">Channel</span>
               <span id="ld-view-channel" class="text-xs font-medium text-slate-900"></span>
             </div>
@@ -3896,6 +3925,11 @@ notify pgrst, 'reload schema';</pre>
           </div>
 
           <div class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-4 space-y-1.5">
+            <div class="text-[11px] font-semibold text-slate-700">Company Summary</div>
+            <p id="ld-view-summary" class="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed">No summary yet.</p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-4 space-y-1.5">
             <div class="text-[11px] font-semibold text-slate-700">Notes</div>
             <p id="ld-view-notes" class="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed">No notes added.</p>
           </div>
@@ -3904,7 +3938,7 @@ notify pgrst, 'reload schema';</pre>
         <div id="ld-edit-mode" class="hidden space-y-4">
           <div class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <label class="text-[11px] font-semibold text-slate-700">Website &amp; Logo</label>
+              <label class="text-[11px] font-semibold text-slate-700">Website, Logo &amp; Gemini</label>
               <span id="ld-fetch-status" class="hidden text-[10px] text-slate-500"></span>
             </div>
             <div class="flex items-center gap-2">
@@ -3916,7 +3950,8 @@ notify pgrst, 'reload schema';</pre>
                 oninput="syncLeadDrawerHeaderPreview()"
                 class="flex-1 min-w-0 h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"
               />
-              <button id="ld-fetch-logo-btn" type="button" onclick="fetchLeadWebsiteLogo()" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium shrink-0 transition-colors">Fetch Logo</button>
+              <button id="ld-fetch-logo-btn" type="button" onclick="fetchLeadWebsiteLogo()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium shrink-0 transition-colors">Fetch Logo</button>
+              <button id="ld-gemini-enrich-btn" type="button" onclick="enrichDrawerLeadWithGemini()" class="h-8 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium shrink-0 transition-colors">✨ Gemini</button>
             </div>
             <div>
               <label class="block text-[10px] font-medium text-slate-500 mb-1">Logo URL</label>
@@ -3933,6 +3968,27 @@ notify pgrst, 'reload schema';</pre>
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
             <input id="ld-company" type="text" oninput="syncLeadDrawerHeaderPreview()" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-slate-400" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
+              <input id="ld-country" type="text" placeholder="e.g. Norway" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-slate-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Lead Quality</label>
+              <select id="ld-quality" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-slate-400">
+                <option value="">Not rated</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Summary</label>
+            <textarea id="ld-summary" rows="3" placeholder="Short summary of the company..." class="w-full p-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"></textarea>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

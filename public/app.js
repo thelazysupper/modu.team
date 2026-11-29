@@ -7564,6 +7564,9 @@ function saveLead() {
   }
   const stageId = Number(document.getElementById('l-stage').value);
   const value = Math.max(0, parseFloat(document.getElementById('l-value').value) || 0);
+  const country = (document.getElementById('l-country')?.value || '').trim();
+  const quality = (document.getElementById('l-quality')?.value || '').trim().toLowerCase();
+  const summary = (document.getElementById('l-summary')?.value || '').trim();
 
   if (!company) {
     document.getElementById('l-company').focus();
@@ -7583,6 +7586,9 @@ function saveLead() {
     channel,
     stageId,
     value,
+    country,
+    quality,
+    summary,
     notes: existingLead?.notes || '',
     createdAt: existingLead?.createdAt || nowIso,
     wonAt: isWonStage(stageId) ? (existingLead?.wonAt || nowIso) : ''
@@ -7598,6 +7604,124 @@ function saveLead() {
   syncLeadsToCustomersGroup();
   toggleLeadForm(false);
   renderLeadsView();
+}
+
+function renderLeadQualityBadgeHtml(quality) {
+  const q = String(quality || '').trim().toLowerCase();
+  if (!q) return '';
+  const map = {
+    high: { cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80', dot: 'bg-emerald-500', lbl: 'High' },
+    medium: { cls: 'bg-amber-50 text-amber-700 border-amber-200/80', dot: 'bg-amber-500', lbl: 'Medium' },
+    low: { cls: 'bg-slate-100 text-slate-600 border-slate-200/80', dot: 'bg-slate-400', lbl: 'Low' }
+  };
+  const cfg = map[q];
+  if (!cfg) return '';
+  return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${cfg.cls}"><span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span>${cfg.lbl}</span>`;
+}
+
+async function runLeadGeminiEnrich({ website, company, value, channel }) {
+  const apiKey = typeof getGeminiChatApiKey === 'function' ? getGeminiChatApiKey() : '';
+  const r = await fetch('/api/gemini-assist', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'enrich_lead',
+      website,
+      company,
+      value,
+      channel,
+      geminiApiKey: apiKey
+    })
+  });
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok || !json.ok || !json.lead) {
+    throw new Error(json?.error || 'Gemini enrichment failed');
+  }
+  return json.lead;
+}
+
+async function enrichNewLeadWithGemini(silent = false) {
+  const webEl = document.getElementById('l-website');
+  const compEl = document.getElementById('l-company');
+  const countryEl = document.getElementById('l-country');
+  const qualEl = document.getElementById('l-quality');
+  const sumEl = document.getElementById('l-summary');
+  const logoEl = document.getElementById('l-logo');
+  const btn = document.getElementById('l-gemini-enrich-btn');
+  const website = (webEl?.value || '').trim();
+  const company = (compEl?.value || '').trim();
+  if (!website && !company) {
+    if (!silent) webEl?.focus();
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '✨ Enriching...';
+  }
+  try {
+    const res = await runLeadGeminiEnrich({
+      website,
+      company,
+      value: document.getElementById('l-value')?.value || '',
+      channel: document.getElementById('l-channel')?.value || ''
+    });
+    if (compEl && !compEl.value.trim() && res.company) compEl.value = res.company;
+    if (webEl && res.website && !webEl.value.trim()) webEl.value = res.website;
+    if (logoEl && !logoEl.value.trim() && (res.website || website)) logoEl.value = getLogoUrl(res.website || website);
+    if (countryEl && res.country) countryEl.value = res.country;
+    if (qualEl && res.quality) qualEl.value = res.quality;
+    if (sumEl && res.summary) sumEl.value = res.summary;
+    if (!silent && typeof showToast === 'function') showToast('Lead enriched with Gemini', 'success');
+  } catch (err) {
+    if (!silent && typeof showToast === 'function') showToast(err?.message || 'Gemini enrich failed', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>✨ Gemini</span>';
+    }
+  }
+}
+
+async function enrichDrawerLeadWithGemini() {
+  const webEl = document.getElementById('ld-website');
+  const compEl = document.getElementById('ld-company');
+  const countryEl = document.getElementById('ld-country');
+  const qualEl = document.getElementById('ld-quality');
+  const sumEl = document.getElementById('ld-summary');
+  const logoEl = document.getElementById('ld-logo');
+  const btn = document.getElementById('ld-gemini-enrich-btn');
+  const website = (webEl?.value || '').trim();
+  const company = (compEl?.value || '').trim();
+  if (!website && !company) {
+    webEl?.focus();
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '✨ Enriching...';
+  }
+  try {
+    const res = await runLeadGeminiEnrich({
+      website,
+      company,
+      value: document.getElementById('ld-value')?.value || '',
+      channel: document.getElementById('ld-channel')?.value || ''
+    });
+    if (compEl && !compEl.value.trim() && res.company) compEl.value = res.company;
+    if (logoEl && !logoEl.value.trim() && (res.website || website)) logoEl.value = getLogoUrl(res.website || website);
+    if (countryEl && res.country) countryEl.value = res.country;
+    if (qualEl && res.quality) qualEl.value = res.quality;
+    if (sumEl && res.summary) sumEl.value = res.summary;
+    syncLeadDrawerHeaderPreview();
+    if (typeof showToast === 'function') showToast('Lead enriched with Gemini', 'success');
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err?.message || 'Gemini enrich failed', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '✨ Gemini';
+    }
+  }
 }
 
 function populateLeadDrawerSelects(lead) {
@@ -7664,6 +7788,13 @@ function renderLeadDrawerViewMode(lead) {
     stEl.innerHTML = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isWon ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800'}">${stageName}</span>`;
   }
 
+  const qualEl = document.getElementById('ld-view-quality');
+  if (qualEl) {
+    qualEl.innerHTML = renderLeadQualityBadgeHtml(lead.quality) || '<span class="text-slate-400">Not rated</span>';
+  }
+  const ctryEl = document.getElementById('ld-view-country');
+  if (ctryEl) ctryEl.textContent = lead.country || '—';
+
   const chEl = document.getElementById('ld-view-channel');
   if (chEl) {
     chEl.innerHTML = lead.channel
@@ -7689,6 +7820,13 @@ function renderLeadDrawerViewMode(lead) {
     } else {
       wonRow.classList.add('hidden');
     }
+  }
+
+  const sumEl = document.getElementById('ld-view-summary');
+  if (sumEl) {
+    sumEl.textContent = (lead.summary || '').trim() || 'No summary yet.';
+    sumEl.classList.toggle('text-slate-400', !(lead.summary || '').trim());
+    sumEl.classList.toggle('text-slate-700', Boolean((lead.summary || '').trim()));
   }
 
   const notesEl = document.getElementById('ld-view-notes');
@@ -7723,6 +7861,12 @@ function openLeadDrawer(leadId, startInEdit = false) {
   document.getElementById('ld-company').value = lead.company || '';
   document.getElementById('ld-website').value = lead.website || '';
   document.getElementById('ld-logo').value = lead.logo || '';
+  const ctryInp = document.getElementById('ld-country');
+  if (ctryInp) ctryInp.value = lead.country || '';
+  const qualInp = document.getElementById('ld-quality');
+  if (qualInp) qualInp.value = lead.quality || '';
+  const sumInp = document.getElementById('ld-summary');
+  if (sumInp) sumInp.value = lead.summary || '';
   document.getElementById('ld-value').value = lead.value > 0 ? String(lead.value) : '';
   document.getElementById('ld-notes').value = lead.notes || '';
   const createdInput = document.getElementById('ld-created-date');
@@ -7809,6 +7953,9 @@ function saveLeadFromDrawer() {
   lead.erp = document.getElementById('ld-erp')?.value || '';
   lead.integration = document.getElementById('ld-integration')?.value || '';
   lead.value = Math.max(0, parseFloat(document.getElementById('ld-value')?.value) || 0);
+  lead.country = (document.getElementById('ld-country')?.value || '').trim();
+  lead.quality = (document.getElementById('ld-quality')?.value || '').trim().toLowerCase();
+  lead.summary = (document.getElementById('ld-summary')?.value || '').trim();
   lead.notes = (document.getElementById('ld-notes')?.value || '').trim();
 
   const createdVal = document.getElementById('ld-created-date')?.value;
@@ -8188,7 +8335,7 @@ function renderLeadsView() {
                  <img src="${logoUrl}" alt="${l.company}" class="w-4 h-4 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[10px] font-bold text-slate-600\\'>${initials}</span>'" />
                </div>`
             : '';
-          const domain = l.website ? getDomainFromUrl(l.website) : '';
+          const qualityBadge = renderLeadQualityBadgeHtml(l.quality);
           return `
             <div
               draggable="true"
@@ -8196,10 +8343,17 @@ function renderLeadsView() {
               onclick="openLeadDrawer(${l.id})"
               class="group rounded-xl border border-slate-200/80 bg-white p-3.5 card-shadow space-y-2.5 cursor-pointer hover:border-slate-300 transition-all"
             >
-              <div class="flex items-center gap-2.5 min-w-0">
-                ${logoHtml}
-                <div class="font-semibold text-xs text-slate-900 leading-snug truncate">${l.company}</div>
+              <div class="flex items-start justify-between gap-2 min-w-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${logoHtml}
+                  <div class="min-w-0">
+                    <div class="font-semibold text-xs text-slate-900 leading-snug truncate">${l.company}</div>
+                    ${l.country ? `<div class="text-[10px] text-slate-400 truncate">${l.country}</div>` : ''}
+                  </div>
+                </div>
+                ${qualityBadge}
               </div>
+              ${l.summary ? `<p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">${l.summary}</p>` : ''}
 
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
                 <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 truncate">
@@ -8245,6 +8399,8 @@ function renderLeadsView() {
           <thead class="sticky top-0 z-10 bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
             <tr>
               <th class="py-2.5 px-4 font-medium">Company</th>
+              <th class="py-2.5 px-4 font-medium">Quality</th>
+              <th class="py-2.5 px-4 font-medium">Country</th>
               <th class="py-2.5 px-4 font-medium">Stage</th>
               <th class="py-2.5 px-4 font-medium">Channel</th>
               <th class="py-2.5 px-4 font-medium text-right">Value</th>
@@ -8255,6 +8411,7 @@ function renderLeadsView() {
             ${sortedLeads.length ? sortedLeads.map(l => {
               const logoUrl = l.logo || (l.website ? getLogoUrl(l.website) : '');
               const initials = (l.company || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+              const qualityBadge = renderLeadQualityBadgeHtml(l.quality) || '<span class="text-slate-400">—</span>';
               return `
                 <tr onclick="if(window.getSelection&&window.getSelection().toString())return;openLeadDrawer(${l.id})" class="hover:bg-slate-50/80 cursor-pointer transition-colors">
                   <td class="py-3 px-4">
@@ -8265,10 +8422,12 @@ function renderLeadsView() {
                       }
                       <div class="min-w-0">
                         <div class="font-semibold text-slate-900 truncate">${l.company || 'Unnamed Lead'}</div>
-                        ${l.contact || l.email ? `<div class="text-[11px] text-slate-400 truncate">${[l.contact, l.email].filter(Boolean).join(' · ')}</div>` : ''}
+                        ${l.summary ? `<div class="text-[11px] text-slate-400 truncate max-w-[260px]">${l.summary}</div>` : (l.contact || l.email ? `<div class="text-[11px] text-slate-400 truncate">${[l.contact, l.email].filter(Boolean).join(' · ')}</div>` : '')}
                       </div>
                     </div>
                   </td>
+                  <td class="py-3 px-4">${qualityBadge}</td>
+                  <td class="py-3 px-4 text-slate-600">${l.country || '—'}</td>
                   <td class="py-3 px-4" onclick="event.stopPropagation()">
                     <select onchange="moveLeadStage(${l.id}, this.value)" class="h-7 px-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800">
                       ${leadStages.map(st => `<option value="${st.id}" ${String(st.id) === String(l.stageId) ? 'selected' : ''}>${st.name}</option>`).join('')}
@@ -8288,7 +8447,7 @@ function renderLeadsView() {
                   </td>
                 </tr>
               `;
-            }).join('') : `<tr><td colspan="5" class="py-10 px-4 text-center text-xs text-slate-400">No leads yet. Click + above to add one.</td></tr>`}
+            }).join('') : `<tr><td colspan="7" class="py-10 px-4 text-center text-xs text-slate-400">No leads yet. Click + above to add one.</td></tr>`}
           </tbody>
         </table>
       </div>

@@ -84,6 +84,37 @@ Keep "score" as an integer 1-10 representing competitive strength.`;
     return res.status(200).json({ ok: true, model: result.model, profile });
   }
 
+  if (action === 'enrich_lead') {
+    const query = String(body.website || body.company || '').trim();
+    if (!query) {
+      return res.status(400).json({ ok: false, error: 'Enter a domain or company name first.' });
+    }
+    const prompt = `Research this company/lead using Google Search: "${query}".
+${body.channel ? `Acquisition channel: ${body.channel}.` : ''}
+${body.value ? `Estimated deal value: ${body.value}.` : ''}
+
+Return ONLY a valid JSON object (no markdown prose outside JSON) with these exact keys:
+{
+  "company": "Official company name",
+  "website": "https://...",
+  "summary": "Concise 1-2 sentence summary of what the company does, their size/industry, and relevance as a B2B lead",
+  "country": "Headquarters country name (e.g. Norway, Sweden, Denmark, United States)",
+  "quality": "high"
+}
+Rules for "quality": must be strictly one of "low", "medium", or "high" based on B2B scale, active commercial presence, and fit.`;
+
+    const result = await runInteraction(prompt, apiKey, true);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+
+    const lead = extractJsonBlock(result.text);
+    if (!lead) {
+      return res.status(502).json({ ok: false, error: 'Could not parse lead enrichment from Gemini.' });
+    }
+    const rawQ = String(lead.quality || '').trim().toLowerCase();
+    lead.quality = ['low', 'medium', 'high'].includes(rawQ) ? rawQ : 'medium';
+    return res.status(200).json({ ok: true, model: result.model, lead });
+  }
+
   if (action === 'seo_fixes') {
     const domain = String(body.domain || '').trim();
     if (!domain) {
