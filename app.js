@@ -233,6 +233,14 @@ const apps = [
     description: 'Track competitors, positioning, pricing, strengths, weaknesses, and channel overlap synced with Channels.',
     illustration: illustrations.competitors,
     actionType: 'open'
+  },
+  {
+    id: 'clarity',
+    title: 'Clarity & Heatmaps',
+    status: 'Active',
+    description: 'Click heatmaps, scroll depth funnels, rage/dead clicks, and page friction insights.',
+    illustration: illustrations.traffic,
+    actionType: 'open'
   }
 ];
 
@@ -707,7 +715,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1288,6 +1296,167 @@ function setHomeBudgetChartOpt(key, val) {
 function toggleHomeChartOptsPopover(popId) {
   const el = document.getElementById(popId);
   if (el) el.classList.toggle('hidden');
+}
+
+const universalChartConfigs = {
+  'channels-left': { metric: 'budget', view: 'donut' },
+  'channels-right': { metric: 'leads', view: 'donut' },
+  'budget-compare': { period: 'full', view: 'bars' },
+  'budget-channel': { metric: 'planned' },
+  'leads-pie': { metric: 'count' },
+  'competitors-bar': { metric: 'both' },
+  'traffic-trend': { period: '30d', view: 'line' }
+};
+
+const UNIVERSAL_CHART_SCHEMAS = {
+  'channels-left': [
+    { key: 'metric', label: 'Metric', options: [['budget', 'Budget Share'], ['actual', 'Actual Spend']] },
+    { key: 'view', label: 'Chart Type', options: [['donut', 'Donut'], ['bar', 'Bar']] }
+  ],
+  'channels-right': [
+    { key: 'metric', label: 'Metric', options: [['leads', 'Lead Share'], ['value', 'Pipeline Value'], ['cpl', 'Cost per Lead']] },
+    { key: 'view', label: 'Chart Type', options: [['donut', 'Donut'], ['bar', 'Bar']] }
+  ],
+  'budget-compare': [
+    { key: 'period', label: 'Shown Period', options: [['full', 'Full Year'], ['h1', 'H1 (Jan–Jun)'], ['h2', 'H2 (Jul–Dec)'], ['quarterly', 'Quarterly']] },
+    { key: 'view', label: 'Chart Type', options: [['bars', 'Bars'], ['line', 'Line'], ['cumulative', 'Cumulative']] }
+  ],
+  'budget-channel': [
+    { key: 'metric', label: 'Metric', options: [['planned', 'Planned Budget'], ['actual', 'Actual Spend']] }
+  ],
+  'leads-pie': [
+    { key: 'metric', label: 'Metric', options: [['count', 'Deal Count'], ['value', 'Pipeline Value (kr)']] }
+  ],
+  'competitors-bar': [
+    { key: 'metric', label: 'Metrics', options: [['both', 'Strength & Overlap'], ['strength', 'Strength Only'], ['overlap', 'Overlap Only']] }
+  ],
+  'traffic-trend': [
+    { key: 'period', label: 'Shown Period', options: [['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['12m', '12 months']] },
+    { key: 'view', label: 'Chart Type', options: [['line', 'Line'], ['bar', 'Stacked Bar']] }
+  ]
+};
+
+let activeUniversalChartPopoverId = null;
+
+function closeUniversalChartPopover() {
+  activeUniversalChartPopoverId = null;
+  document.getElementById('universal-chart-popover')?.classList.add('hidden');
+}
+
+function setUniversalChartOpt(chartId, key, val) {
+  if (!universalChartConfigs[chartId]) universalChartConfigs[chartId] = {};
+  universalChartConfigs[chartId][key] = val;
+
+  if (chartId === 'channels-left' || chartId === 'channels-right') {
+    if (chartId === 'channels-left' && key === 'metric') channelsLeftChartMode = val;
+    if (chartId === 'channels-right' && key === 'metric') channelsRightChartMode = val;
+    renderChannelsView();
+  } else if (chartId === 'budget-compare' || chartId === 'budget-channel') {
+    if (typeof renderBudgetView === 'function') renderBudgetView();
+  } else if (chartId === 'leads-pie') {
+    if (typeof renderLeadsView === 'function') renderLeadsView();
+  } else if (chartId === 'competitors-bar') {
+    if (typeof renderCompetitorsView === 'function') renderCompetitorsView();
+  } else if (chartId === 'traffic-trend') {
+    if (key === 'period' && typeof setTrafficRange === 'function') {
+      setTrafficRange(val);
+    } else if (typeof renderTrafficView === 'function') {
+      renderTrafficView({ skipFetch: true });
+    }
+  }
+  const pop = document.getElementById('universal-chart-popover');
+  if (pop && !pop.classList.contains('hidden')) {
+    renderUniversalChartPopoverContent(chartId);
+  }
+}
+
+function renderUniversalChartPopoverContent(chartId) {
+  const pop = document.getElementById('universal-chart-popover');
+  if (!pop) return;
+  const schema = UNIVERSAL_CHART_SCHEMAS[chartId] || [];
+  const cfg = universalChartConfigs[chartId] || {};
+  pop.innerHTML = `
+    <div class="flex items-center justify-between pb-1.5 border-b border-slate-100">
+      <span class="text-[11px] font-semibold text-slate-900">Chart Options</span>
+      <button type="button" onclick="closeUniversalChartPopover()" class="text-[11px] text-slate-400 hover:text-slate-700">✕</button>
+    </div>
+    ${schema.map(group => `
+      <div class="space-y-1">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${group.label}</div>
+        <div class="grid grid-cols-2 gap-1">
+          ${group.options.map(([val, lbl]) => `
+            <button type="button" onclick="setUniversalChartOpt('${chartId}','${group.key}','${val}')" class="px-2 py-1 rounded-md text-left text-[11px] font-medium ${cfg[group.key] === val ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}">${lbl}</button>
+          `).join('')}
+        </div>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openUniversalChartPopover(btnEl, chartId) {
+  let pop = document.getElementById('universal-chart-popover');
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'universal-chart-popover';
+    pop.className = 'hidden fixed z-50 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-xl space-y-2.5 text-xs';
+    pop.addEventListener('click', e => e.stopPropagation());
+    document.body.appendChild(pop);
+    document.addEventListener('click', () => closeUniversalChartPopover());
+  }
+  if (event) event.stopPropagation();
+  if (activeUniversalChartPopoverId === chartId && !pop.classList.contains('hidden')) {
+    closeUniversalChartPopover();
+    return;
+  }
+  activeUniversalChartPopoverId = chartId;
+  if (chartId === 'traffic-trend' && typeof activeTrafficRange !== 'undefined') {
+    universalChartConfigs['traffic-trend'].period = activeTrafficRange;
+  }
+  renderUniversalChartPopoverContent(chartId);
+  pop.classList.remove('hidden');
+  const rect = btnEl.getBoundingClientRect();
+  const top = Math.min(window.innerHeight - 220, rect.bottom + 6);
+  const left = Math.min(window.innerWidth - 252, Math.max(12, rect.right - 240));
+  pop.style.top = `${top}px`;
+  pop.style.left = `${left}px`;
+}
+
+function drawHorizontalBarChart(canvasId, segments, valFormatter) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const width = 180;
+  const height = 180;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const dark = typeof isDarkTheme === 'function' && isDarkTheme();
+  const items = (segments || []).slice(0, 6);
+  if (!items.length) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('No data', width / 2, height / 2);
+    return;
+  }
+  const maxVal = Math.max(1, ...items.map(s => s.value));
+  const rowH = Math.min(26, (height - 16) / items.length);
+  items.forEach((s, i) => {
+    const y = 10 + i * rowH;
+    const barW = Math.max(4, ((s.value / maxVal) * (width - 20)));
+    ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+    ctx.font = '10px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(String(s.label || '').slice(0, 14), 8, y + 8);
+    ctx.fillStyle = dark ? 'rgba(30,41,59,0.6)' : '#f1f5f9';
+    ctx.fillRect(8, y + 11, width - 16, 7);
+    ctx.fillStyle = s.color || '#0f172a';
+    ctx.fillRect(8, y + 11, barW, 7);
+  });
 }
 
 function drawHomeBarChart(canvasId, labels, plannedArr, actualArr, opts = {}) {
@@ -2022,6 +2191,10 @@ function openApp(appId) {
     document.getElementById('view-competitors').classList.remove('hidden');
     renderCompetitorsView();
     syncRouteUrl('/competitors');
+  } else if (appId === 'clarity') {
+    document.getElementById('view-clarity')?.classList.remove('hidden');
+    if (typeof renderClarityView === 'function') renderClarityView();
+    syncRouteUrl('/clarity');
   } else {
     document.getElementById('view-app-detail').classList.remove('hidden');
     document.getElementById('active-app-breadcrumb').textContent = app.title;
@@ -3887,13 +4060,18 @@ function renderChannelsView() {
   if (budgetLbl) budgetLbl.textContent = `${Math.round(leftTotal).toLocaleString('en-US')} kr`;
 
   const budgetSegments = rows.filter(r => r[leftValKey] > 0).sort((a, b) => b[leftValKey] - a[leftValKey]).map(r => ({ label: r.name, value: r[leftValKey], color: r.color }));
-  drawChannelDonut(
-    'channelShareChart',
-    budgetSegments,
-    leftTotal > 0 ? `${Math.round(leftTotal).toLocaleString()}` : '0 kr',
-    leftTotal > 0 ? 'kr' : (leftIsActual ? 'No spend' : 'No budget'),
-    v => `${Math.round(v).toLocaleString('en-US')} kr`
-  );
+  const leftView = universalChartConfigs['channels-left']?.view || 'donut';
+  if (leftView === 'bar') {
+    drawHorizontalBarChart('channelShareChart', budgetSegments);
+  } else {
+    drawChannelDonut(
+      'channelShareChart',
+      budgetSegments,
+      leftTotal > 0 ? `${Math.round(leftTotal).toLocaleString()}` : '0 kr',
+      leftTotal > 0 ? 'kr' : (leftIsActual ? 'No spend' : 'No budget'),
+      v => `${Math.round(v).toLocaleString('en-US')} kr`
+    );
+  }
 
   const budgetLegendEl = document.getElementById('channel-share-legend');
   if (budgetLegendEl) {
@@ -3926,12 +4104,14 @@ function renderChannelsView() {
   const rightTitle = document.getElementById('ch-right-chart-title');
   const rightSub = document.getElementById('ch-right-chart-sub');
   const leadsLbl = document.getElementById('channels-leads-total-label');
+  const rightView = universalChartConfigs['channels-right']?.view || 'donut';
   if (channelsRightChartMode === 'value') {
     if (rightTitle) rightTitle.textContent = 'Pipeline Value Share';
     if (rightSub) rightSub.textContent = 'Deal value generated per channel';
     if (leadsLbl) leadsLbl.textContent = `${Math.round(totalDealAmt).toLocaleString('en-US')} kr`;
     const valSegs = rows.filter(r => r.dealAmount > 0).sort((a, b) => b.dealAmount - a.dealAmount).map(r => ({ label: r.name, value: r.dealAmount, color: r.color }));
-    drawChannelDonut('channelLeadShareChart', valSegs, totalDealAmt > 0 ? `${Math.round(totalDealAmt).toLocaleString()}` : '0 kr', 'kr pipeline', v => `${Math.round(v).toLocaleString('en-US')} kr`);
+    if (rightView === 'bar') drawHorizontalBarChart('channelLeadShareChart', valSegs);
+    else drawChannelDonut('channelLeadShareChart', valSegs, totalDealAmt > 0 ? `${Math.round(totalDealAmt).toLocaleString()}` : '0 kr', 'kr pipeline', v => `${Math.round(v).toLocaleString('en-US')} kr`);
     const leadLegendEl = document.getElementById('channel-lead-share-legend');
     if (leadLegendEl) {
       leadLegendEl.innerHTML = valSegs.length ? rows.filter(r => r.dealAmount > 0).sort((a, b) => b.dealAmount - a.dealAmount).map(r => {
@@ -3947,7 +4127,8 @@ function renderChannelsView() {
     if (leadsLbl) leadsLbl.textContent = avgCplAll > 0 ? `Avg ${avgCplAll.toLocaleString('en-US')} kr` : '—';
     const cplRows = rows.filter(r => r.cpl > 0).sort((a, b) => a.cpl - b.cpl);
     const cplSegs = cplRows.map(r => ({ label: r.name, value: r.cpl, color: r.color }));
-    drawChannelDonut('channelLeadShareChart', cplSegs, avgCplAll > 0 ? `${avgCplAll.toLocaleString()}` : '0 kr', 'Avg CPL (kr)', v => `${Math.round(v).toLocaleString('en-US')} kr/lead`);
+    if (rightView === 'bar') drawHorizontalBarChart('channelLeadShareChart', cplSegs);
+    else drawChannelDonut('channelLeadShareChart', cplSegs, avgCplAll > 0 ? `${avgCplAll.toLocaleString()}` : '0 kr', 'Avg CPL (kr)', v => `${Math.round(v).toLocaleString('en-US')} kr/lead`);
     const leadLegendEl = document.getElementById('channel-lead-share-legend');
     if (leadLegendEl) {
       leadLegendEl.innerHTML = cplRows.length ? cplRows.map(r => {
@@ -3960,13 +4141,17 @@ function renderChannelsView() {
     if (rightSub) rightSub.textContent = 'Inbound leads share per channel';
     if (leadsLbl) leadsLbl.textContent = `${totalLeads} lead${totalLeads === 1 ? '' : 's'}`;
     const leadSegments = rows.filter(r => r.leadCount > 0).sort((a, b) => b.leadCount - a.leadCount).map(r => ({ label: r.name, value: r.leadCount, color: r.color }));
-    drawChannelDonut(
-      'channelLeadShareChart',
-      leadSegments,
-      String(totalLeads),
-      totalLeads === 1 ? 'Total lead' : 'Total leads',
-      v => `${v} lead${v === 1 ? '' : 's'}`
-    );
+    if (rightView === 'bar') {
+      drawHorizontalBarChart('channelLeadShareChart', leadSegments);
+    } else {
+      drawChannelDonut(
+        'channelLeadShareChart',
+        leadSegments,
+        String(totalLeads),
+        totalLeads === 1 ? 'Total lead' : 'Total leads',
+        v => `${v} lead${v === 1 ? '' : 's'}`
+      );
+    }
 
     const leadLegendEl = document.getElementById('channel-lead-share-legend');
     if (leadLegendEl) {
@@ -5093,6 +5278,26 @@ function renderBudgetVariance(channels, yearObj) {
 }
 
 function drawBudgetChart(monthlyPlanned, monthlyActual) {
+  const cfg = universalChartConfigs['budget-compare'] || { period: 'full', view: 'bars' };
+  if (cfg.period !== 'full' || cfg.view !== 'bars') {
+    let lbls = monthNames.slice();
+    let pArr = monthlyPlanned.slice();
+    let aArr = monthlyActual.slice();
+    if (cfg.period === 'h1') {
+      lbls = monthNames.slice(0, 6);
+      pArr = monthlyPlanned.slice(0, 6);
+      aArr = monthlyActual.slice(0, 6);
+    } else if (cfg.period === 'h2') {
+      lbls = monthNames.slice(6, 12);
+      pArr = monthlyPlanned.slice(6, 12);
+      aArr = monthlyActual.slice(6, 12);
+    }
+    drawHomeBarChart('budgetCompareChart', lbls, pArr, aArr, {
+      mode: cfg.view === 'bars' ? 'bars' : cfg.view,
+      granularity: cfg.period === 'quarterly' ? 'quarterly' : 'monthly'
+    });
+    return;
+  }
   const canvas = document.getElementById('budgetCompareChart');
   if (!canvas) return;
   const totalYearPlanned = monthlyPlanned.reduce((a, b) => a + b, 0);
@@ -6994,12 +7199,18 @@ function renderLeadsView() {
   if (kpiCountSubEl) kpiCountSubEl.textContent = `Across ${leadStages.length} stage${leadStages.length === 1 ? '' : 's'}`;
   if (pieMetaEl) pieMetaEl.textContent = `${totalDeals} deal${totalDeals === 1 ? '' : 's'}`;
 
+  const leadsPieMetric = universalChartConfigs['leads-pie']?.metric || 'count';
+  const leadsPieTitleEl = document.getElementById('leads-pie-title');
+  const leadsPieSubEl = document.getElementById('leads-pie-sub');
+  if (leadsPieTitleEl) leadsPieTitleEl.textContent = leadsPieMetric === 'value' ? 'Pipeline Value by Stage' : 'Pipeline Distribution';
+  if (leadsPieSubEl) leadsPieSubEl.textContent = leadsPieMetric === 'value' ? 'Total deal value (kr) breakdown by Kanban stage' : 'Deals and kr value breakdown by Kanban stage';
+
   const pieSegments = leadStages.map((s, idx) => {
     const stageLeads = leadEntries.filter(l => l.stageId === s.id);
     const stageVal = stageLeads.reduce((acc, l) => acc + (l.value || 0), 0);
     return {
       label: s.name,
-      value: stageLeads.length,
+      value: leadsPieMetric === 'value' ? stageVal : stageLeads.length,
       stageVal,
       color: shadeHex[idx % shadeHex.length]
     };
@@ -9638,6 +9849,9 @@ async function fetchTrafficForActiveDomain(opts = {}) {
       if (!document.getElementById('view-traffic')?.classList.contains('hidden')) {
         renderTrafficView({ skipFetch: true });
       }
+      if (!document.getElementById('view-clarity')?.classList.contains('hidden') && typeof renderClarityView === 'function') {
+        renderClarityView({ skipFetch: true });
+      }
       if (opts.manual && typeof showToast === 'function') {
         showToast(`Traffic refreshed for ${domain} (${resolvedData.totalVisits || 0} visits)`, 'success');
       }
@@ -9992,6 +10206,155 @@ function drawTrafficPageHeatmap(pageObj) {
     tip.innerHTML = `<div class="font-semibold">${kind} · ${hit.x}%, ${hit.y}%</div><div class="font-mono text-[10px] text-slate-300 truncate">${hit.selector || 'element'}</div>`;
   };
   canvas.onmouseleave = () => document.getElementById('tp-heatmap-tooltip')?.classList.add('hidden');
+}
+
+let clarityState = {
+  domain: '',
+  range: '30d',
+  device: 'all',
+  pagePath: '/'
+};
+
+function openClarityForCurrentPage() {
+  clarityState.domain = activeTrafficDomain || '';
+  clarityState.range = activeTrafficRange || '30d';
+  clarityState.pagePath = activeTrafficPagePath || '/';
+  openApp('clarity');
+}
+
+function setClarityDomain(dom) {
+  clarityState.domain = dom;
+  activeTrafficDomain = dom;
+  renderClarityView();
+}
+
+function setClarityRange(r) {
+  clarityState.range = r || '30d';
+  activeTrafficRange = clarityState.range;
+  renderClarityView();
+}
+
+function setClarityDevice(dev) {
+  clarityState.device = dev || 'all';
+  renderClarityView({ skipFetch: true });
+}
+
+function setClarityPage(p) {
+  clarityState.pagePath = p || '/';
+  renderClarityView({ skipFetch: true });
+}
+
+function setClarityHeatmapMode(mode) {
+  activeTrafficHeatmapMode = ['clicks', 'frustration', 'scroll'].includes(mode) ? mode : 'clicks';
+  document.querySelectorAll('[data-clarity-hm-mode]').forEach(btn => {
+    const isActive = btn.getAttribute('data-clarity-hm-mode') === activeTrafficHeatmapMode;
+    btn.className = isActive
+      ? 'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+      : 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+  });
+  const legendEl = document.getElementById('tp-heatmap-legend');
+  if (legendEl) {
+    if (activeTrafficHeatmapMode === 'clicks') {
+      legendEl.innerHTML = '<span>Low density</span><div class="flex items-center gap-1.5"><span class="w-24 h-2 rounded-full" style="background:linear-gradient(90deg,#3b82f6,#10b981,#f59e0b,#ef4444)"></span><span>High click density</span></div>';
+    } else if (activeTrafficHeatmapMode === 'frustration') {
+      legendEl.innerHTML = '<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Rage click (≥3 rapid clicks)</span><span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Dead click (unresponsive)</span>';
+    } else {
+      legendEl.innerHTML = '<span>Top of page (100% reach)</span><span>Bottom of page (scroll drop-off)</span>';
+    }
+  }
+  if (activeTrafficPageObjRef) drawTrafficPageHeatmap(activeTrafficPageObjRef);
+}
+
+function refreshClarityData() {
+  if (typeof fetchTrafficForActiveDomain === 'function') {
+    fetchTrafficForActiveDomain({ force: true, manual: true });
+  }
+}
+
+function renderClarityView(opts = {}) {
+  if (typeof ensureTrafficDomainsInitialized === 'function') ensureTrafficDomainsInitialized();
+  const dom = clarityState.domain || activeTrafficDomain || (typeof trafficDomains !== 'undefined' && trafficDomains[0]) || 'modu.team';
+  clarityState.domain = dom;
+  activeTrafficDomain = dom;
+  const range = clarityState.range || activeTrafficRange || '30d';
+  activeTrafficRange = range;
+
+  const domSel = document.getElementById('clarity-domain-select');
+  if (domSel && typeof trafficDomains !== 'undefined') {
+    domSel.innerHTML = trafficDomains.map(d => `<option value="${d}" ${d === dom ? 'selected' : ''}>${d}</option>`).join('');
+  }
+  const rngSel = document.getElementById('clarity-range-select');
+  if (rngSel) rngSel.value = range;
+  const devSel = document.getElementById('clarity-device-select');
+  if (devSel) devSel.value = clarityState.device || 'all';
+
+  const cacheKey = `${dom}|${range}`;
+  const cached = trafficLiveCache[cacheKey];
+  if (!opts.skipFetch && !cached && typeof fetchTrafficForActiveDomain === 'function') {
+    fetchTrafficForActiveDomain();
+  }
+  const rec = cached || (typeof buildEmptyTrafficRecord === 'function' ? buildEmptyTrafficRecord() : { topPages: [], behavior: {} });
+  const siteBeh = rec.behavior || { totalClicks: 0, avgScrollDepth: 0, rageClicks: 0, deadClicks: 0 };
+  const frictionRate = siteBeh.totalClicks > 0
+    ? Math.round((((siteBeh.rageClicks || 0) + (siteBeh.deadClicks || 0)) / siteBeh.totalClicks) * 100)
+    : 0;
+
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('clarity-kpi-clicks', formatTrafficCompact(siteBeh.totalClicks || 0));
+  setTxt('clarity-kpi-scroll', `${siteBeh.avgScrollDepth || 0}%`);
+  setTxt('clarity-kpi-rage', formatTrafficCompact(siteBeh.rageClicks || 0));
+  setTxt('clarity-kpi-dead', formatTrafficCompact(siteBeh.deadClicks || 0));
+  setTxt('clarity-kpi-friction', `${frictionRate}%`);
+
+  const pages = rec.topPages || [];
+  const pageSel = document.getElementById('clarity-page-select');
+  if (pageSel) {
+    const optsList = pages.length ? pages.map(p => p.path) : ['/'];
+    if (!optsList.includes(clarityState.pagePath)) clarityState.pagePath = optsList[0];
+    pageSel.innerHTML = optsList.map(p => `<option value="${p}" ${p === clarityState.pagePath ? 'selected' : ''}>${p}</option>`).join('');
+  }
+
+  let pageObj = pages.find(p => p.path === clarityState.pagePath) || pages[0] || {
+    path: clarityState.pagePath || '/',
+    behavior: { totalClicks: 0, rageClicks: 0, deadClicks: 0, avgScrollDepth: 0, scrollFunnel: { p25: 0, p50: 0, p75: 0, p100: 0 }, clickPoints: [], topElements: [] }
+  };
+
+  renderTrafficPageBehavior(pageObj);
+
+  const fricEl = document.getElementById('clarity-friction-pages');
+  if (fricEl) {
+    const ranked = [...pages]
+      .map(p => ({
+        path: p.path,
+        clicks: p.behavior?.totalClicks || 0,
+        friction: (p.behavior?.rageClicks || 0) + (p.behavior?.deadClicks || 0),
+        scroll: p.behavior?.avgScrollDepth || 0
+      }))
+      .sort((a, b) => (b.friction - a.friction) || (b.clicks - a.clicks))
+      .slice(0, 6);
+    fricEl.innerHTML = ranked.length ? ranked.map(r => `
+      <button type="button" onclick="setClarityPage('${r.path}')" class="w-full text-left rounded-lg border ${r.path === clarityState.pagePath ? 'border-slate-900 bg-slate-50' : 'border-slate-200/70 bg-white hover:bg-slate-50'} px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors">
+        <span class="font-mono text-[11px] font-medium text-slate-800 truncate">${r.path}</span>
+        <span class="flex items-center gap-2 shrink-0 tabular-nums text-[11px]">
+          <span class="text-slate-500">${r.scroll}% scroll</span>
+          ${r.friction > 0 ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">${r.friction} issues</span>` : `<span class="text-slate-400">${r.clicks} clicks</span>`}
+        </span>
+      </button>
+    `).join('') : '<div class="text-xs text-slate-400">No pages recorded yet.</div>';
+  }
+}
+
+function seedSampleHeatmapForClarity() {
+  if (!activeTrafficPageObjRef) {
+    activeTrafficPageObjRef = { path: clarityState.pagePath || '/', behavior: {} };
+  }
+  seedSampleHeatmapForPage();
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('clarity-kpi-clicks', '48');
+  setTxt('clarity-kpi-scroll', '68%');
+  setTxt('clarity-kpi-rage', '4');
+  setTxt('clarity-kpi-dead', '9');
+  setTxt('clarity-kpi-friction', '27%');
 }
 
 function seedSampleHeatmapForPage() {
