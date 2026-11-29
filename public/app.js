@@ -1426,23 +1426,48 @@ function renderHomeView() {
 
     let bodyHtml = '';
     if (w.type === 'workspace-kpis') {
+      const utilPct = annualBudget > 0 ? Math.round((totalActual / annualBudget) * 100) : 0;
       bodyHtml = `
-        <div class="p-5 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          <div onclick="openApp('budget')" class="cursor-pointer rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 hover:border-slate-300 transition-colors">
-            <div class="text-[11px] text-slate-500">Total Budget</div>
-            <div class="text-lg font-bold text-slate-900 tabular-nums mt-1">${Math.round(annualBudget).toLocaleString()} NOK</div>
+        <div class="${homeEditMode ? 'p-4' : ''} grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div onclick="openApp('budget')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500">Total Budget</div>
+              <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(annualBudget).toLocaleString()} NOK</div>
+              <div class="text-[11px] text-slate-400 mt-2">Planned ${budgetYear}</div>
+            </div>
+            <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+              <path d="M2 28 C14 24, 22 18, 34 15 C44 12, 52 9, 62 7" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           </div>
-          <div onclick="openApp('budget')" class="cursor-pointer rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 hover:border-slate-300 transition-colors">
-            <div class="text-[11px] text-slate-500">Actual Spend</div>
-            <div class="text-lg font-bold text-slate-900 tabular-nums mt-1">${Math.round(totalActual).toLocaleString()} NOK</div>
+          <div onclick="openApp('budget')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500">Actual Spend</div>
+              <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(totalActual).toLocaleString()} NOK</div>
+              <div class="text-[11px] font-medium text-blue-600 tabular-nums mt-2">${utilPct}% utilized</div>
+            </div>
+            <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+              <path d="M2 26 C14 25, 22 18, 34 19 C44 20, 52 11, 62 9" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           </div>
-          <div onclick="openApp('leads')" class="cursor-pointer rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 hover:border-slate-300 transition-colors">
-            <div class="text-[11px] text-slate-500">Total Leads</div>
-            <div class="text-lg font-bold text-[#7c3aed] tabular-nums mt-1">${totalLeads}</div>
+          <div onclick="openApp('leads')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500">Total Leads</div>
+              <div class="text-2xl font-bold text-[#7c3aed] tabular-nums tracking-tight mt-1.5">${totalLeads}</div>
+              <div class="text-[11px] text-slate-400 mt-2">Active pipeline</div>
+            </div>
+            <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+              <path d="M2 26 C14 20, 22 22, 34 14 C44 8, 52 12, 62 6" stroke="#7c3aed" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           </div>
-          <div onclick="openApp('leads')" class="cursor-pointer rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 hover:border-slate-300 transition-colors">
-            <div class="text-[11px] text-slate-500">Pipeline Value</div>
-            <div class="text-lg font-bold text-[#059669] tabular-nums mt-1">${Math.round(totalPipelineVal).toLocaleString()} NOK</div>
+          <div onclick="openApp('leads')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500">Pipeline Value</div>
+              <div class="text-2xl font-bold text-[#059669] tabular-nums tracking-tight mt-1.5">${Math.round(totalPipelineVal).toLocaleString()} NOK</div>
+              <div class="text-[11px] font-medium text-emerald-600 mt-2">Open deals</div>
+            </div>
+            <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
+              <path d="M2 28 C12 24, 18 14, 28 18 C38 22, 46 8, 62 6" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           </div>
         </div>
       `;
@@ -1629,15 +1654,16 @@ function renderHomeView() {
       `;
     }
 
+    const isTransparentKpiStrip = w.type === 'workspace-kpis' && !homeEditMode;
     return `
       <div
         data-home-widget="${w.id}"
         draggable="${homeEditMode ? 'true' : 'false'}"
         ${homeEditMode ? `ondragstart="onHomeWidgetDragStart(event, '${w.id}')" ondragover="onHomeWidgetDragOver(event, '${w.id}')" ondragleave="onHomeWidgetDragLeave(event, '${w.id}')" ondrop="onHomeWidgetDrop(event, '${w.id}')"` : ''}
-        class="group home-widget-card ${spanCls} ${heightCls} rounded-2xl border ${homeEditMode ? 'border-slate-300 ring-1 ring-slate-200/80 overflow-visible' : 'border-slate-200/80 overflow-hidden'} bg-white card-shadow flex flex-col"
+        class="group home-widget-card ${spanCls} ${heightCls} ${isTransparentKpiStrip ? 'bg-transparent border-0 shadow-none overflow-visible' : `rounded-2xl border ${homeEditMode ? 'border-slate-300 ring-1 ring-slate-200/80 overflow-visible' : 'border-slate-200/80 overflow-hidden'} bg-white card-shadow`} flex flex-col"
       >
         ${editBarHtml}
-        <div class="flex-1 rounded-2xl overflow-hidden">${bodyHtml}</div>
+        <div class="flex-1 ${isTransparentKpiStrip ? '' : 'rounded-2xl overflow-hidden'}">${bodyHtml}</div>
       </div>
     `;
   }).join('');
@@ -5261,29 +5287,43 @@ function drawIntegrationsPieChart(segments, canvasId = 'integrationsPieChart') {
 
   const renderPie = (hoverIdx = -1) => {
     ctx.clearRect(0, 0, size, size);
-    if (total <= 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fill();
-      return;
+    const ringR = 54;
+    const strokeW = 18;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+
+    if (total > 0) {
+      const gapAngle = slices.length > 1 ? 0.06 : 0;
+      slices.forEach(s => {
+        const isHovered = s.idx === hoverIdx;
+        const span = s.end - s.start;
+        const pad = span > gapAngle * 2 ? gapAngle : 0;
+        ctx.save();
+        ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.45 : 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, isHovered ? ringR + 2 : ringR, s.start + pad, s.end - pad);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = isHovered ? strokeW + 3 : strokeW;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      });
     }
-    slices.forEach(s => {
-      const isHovered = s.idx === hoverIdx;
-      const radius = isHovered ? r + 4 : r;
-      ctx.save();
-      ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.55 : 1;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, radius, s.start, s.end);
-      ctx.closePath();
-      ctx.fillStyle = s.color;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.restore();
-    });
+
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = active || total > 0 ? '#0f172a' : '#94a3b8';
+    ctx.font = `700 13px ${uiFont}`;
+    ctx.fillText(active ? `${((active.value / total) * 100).toFixed(0)}%` : String(Math.round(total)), cx, cy - 6);
+    ctx.fillStyle = '#64748b';
+    ctx.font = `500 9.5px ${uiFont}`;
+    ctx.fillText(active ? active.label.slice(0, 12) : 'Total', cx, cy + 9);
   };
 
   canvas._pieMeta = { slices, total, hoverIdx: -1, render: renderPie };
