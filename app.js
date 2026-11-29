@@ -4254,6 +4254,72 @@ function buildSmoothSvgPath(pts) {
   return d;
 }
 
+function handleChDetailChartHover(evt) {
+  const d = window._chDetailHoverData;
+  const wrap = document.getElementById('ch-detail-chart-wrap');
+  const svg = document.getElementById('ch-detail-chart-svg');
+  const cross = document.getElementById('ch-detail-crosshair');
+  const dot = document.getElementById('ch-detail-hover-dot');
+  const tip = document.getElementById('ch-detail-chart-tooltip');
+  if (!d || !wrap || !svg || !tip) return;
+  const rect = svg.getBoundingClientRect();
+  if (!rect.width) return;
+  const svgX = ((evt.clientX - rect.left) / rect.width) * d.W;
+  let idx = Math.floor((svgX - d.padL) / d.stepX);
+  idx = Math.max(0, Math.min(d.labels.length - 1, idx));
+  const cx = d.padL + idx * d.stepX + d.stepX / 2;
+  const val = d.values[idx] || 0;
+  const cy = d.padT + d.plotH - (val / d.maxVal) * d.plotH;
+
+  if (cross) {
+    cross.setAttribute('x1', cx.toFixed(1));
+    cross.setAttribute('x2', cx.toFixed(1));
+    cross.classList.remove('hidden');
+  }
+  if (dot) {
+    dot.setAttribute('cx', cx.toFixed(1));
+    dot.setAttribute('cy', cy.toFixed(1));
+    dot.classList.remove('hidden');
+  }
+
+  const fmtVal = (v) => {
+    if (d.unit === '%' || d.unit === 'x' || d.metricKey === 'cpc') return `${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}${d.unit ? ` ${d.unit}` : ''}`;
+    return `${Math.round(v).toLocaleString('en-US')}${d.unit ? ` ${d.unit}` : ''}`;
+  };
+
+  let rowsHtml = `
+    <div class="flex items-center justify-between gap-4">
+      <span class="inline-flex items-center gap-1.5 text-slate-600"><span class="w-2 h-2 rounded-full" style="background:${d.color}"></span>${d.metricKey === 'spend_budget' ? 'Actual' : d.metricLabel}</span>
+      <strong class="tabular-nums text-slate-900">${fmtVal(val)}</strong>
+    </div>
+  `;
+  if (d.metricKey === 'spend_budget') {
+    const pv = d.plannedValues[idx] || 0;
+    rowsHtml += `
+      <div class="flex items-center justify-between gap-4 mt-1">
+        <span class="inline-flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-slate-300"></span>Planned</span>
+        <span class="tabular-nums text-slate-700 font-medium">${fmtVal(pv)}</span>
+      </div>
+    `;
+  }
+  tip.innerHTML = `<div class="font-semibold text-slate-900 mb-1">${d.labels[idx]}</div>${rowsHtml}`;
+  tip.classList.remove('hidden');
+
+  const wrapRect = wrap.getBoundingClientRect();
+  const relX = (cx / d.W) * rect.width;
+  const relY = Math.max(8, (cy / d.H) * rect.height - 12);
+  const flipLeft = relX > wrapRect.width * 0.65;
+  tip.style.left = flipLeft ? 'auto' : `${Math.round(relX + 12)}px`;
+  tip.style.right = flipLeft ? `${Math.round(wrapRect.width - relX + 12)}px` : 'auto';
+  tip.style.top = `${Math.round(relY)}px`;
+}
+
+function hideChDetailChartHover() {
+  document.getElementById('ch-detail-crosshair')?.classList.add('hidden');
+  document.getElementById('ch-detail-hover-dot')?.classList.add('hidden');
+  document.getElementById('ch-detail-chart-tooltip')?.classList.add('hidden');
+}
+
 function renderChannelDetailAnalytics(ch) {
   const container = document.getElementById('ch-detail-analytics');
   if (!container || !ch?.name) return;
@@ -4423,6 +4489,23 @@ function renderChannelDetailAnalytics(ch) {
   const campaigns = matchedApi?.lastSyncData?.campaigns || [];
   const maxMonthSpend = Math.max(1, ...sliceIdxs.map(i => bRow.actual[i] || 0));
 
+  window._chDetailHoverData = {
+    labels,
+    values,
+    plannedValues,
+    unit: activeMetric.unit,
+    metricKey,
+    metricLabel: activeMetric.label,
+    color: activeMetric.color,
+    padL,
+    padT,
+    plotH,
+    W,
+    H,
+    maxVal,
+    stepX
+  };
+
   container.innerHTML = `
     <!-- Hero Card: Traffic-style 12-col Trend + Efficiency Breakdown -->
     <div class="rounded-2xl border border-slate-200/80 bg-white p-6 card-shadow">
@@ -4437,11 +4520,16 @@ function renderChannelDetailAnalytics(ch) {
               </button>
             </div>
           </div>
-          <svg viewBox="0 0 ${W} ${H}" class="w-full h-56 select-none">
-            ${yTicks}
-            ${seriesSvg}
-            ${xLabels}
-          </svg>
+          <div id="ch-detail-chart-wrap" class="relative cursor-crosshair" onmousemove="handleChDetailChartHover(event)" onmouseleave="hideChDetailChartHover()">
+            <svg id="ch-detail-chart-svg" viewBox="0 0 ${W} ${H}" class="w-full h-56 select-none">
+              ${yTicks}
+              <line id="ch-detail-crosshair" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 3" class="hidden" />
+              ${seriesSvg}
+              <circle id="ch-detail-hover-dot" cx="0" cy="0" r="5" fill="${activeMetric.color}" stroke="#ffffff" stroke-width="2" class="hidden" />
+              ${xLabels}
+            </svg>
+            <div id="ch-detail-chart-tooltip" class="hidden pointer-events-none absolute z-20 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs shadow-lg px-3 py-2 text-xs text-slate-800 whitespace-nowrap"></div>
+          </div>
           <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-slate-600">
             <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${activeMetric.color}"></span>${activeMetric.label}</span>
             ${metricKey === 'spend_budget' ? `<span class="inline-flex items-center gap-1.5 text-slate-400"><span class="w-3 border-t-2 border-dashed border-slate-300"></span>Planned Budget</span>` : ''}
