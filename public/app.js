@@ -2553,7 +2553,7 @@ function drawChannelDonut(canvasId, segments, centerTop, centerSub, unitFormatte
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
-    ctx.fillStyle = active || total > 0 ? '#0f172a' : '#94a3b8';
+    ctx.fillStyle = active || total > 0 ? (isDarkTheme() ? '#f1f5f9' : '#0f172a') : '#94a3b8';
     ctx.font = `700 14px ${uiFont}`;
     ctx.fillText(active ? `${active.pct.toFixed(1)}%` : centerTop, cx, cy - 7);
     ctx.fillStyle = '#64748b';
@@ -3761,7 +3761,7 @@ function drawBudgetChannelPie(segments) {
     const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = active || total > 0 ? '#0f172a' : '#94a3b8';
+    ctx.fillStyle = active || total > 0 ? (isDarkTheme() ? '#f1f5f9' : '#0f172a') : '#94a3b8';
     ctx.font = `700 13px ${uiFont}`;
     const mainTxt = active
       ? `${((active.value / total) * 100).toFixed(0)}%`
@@ -5318,7 +5318,7 @@ function drawIntegrationsPieChart(segments, canvasId = 'integrationsPieChart') {
     const active = hoverIdx !== -1 ? slices[hoverIdx] : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = active || total > 0 ? '#0f172a' : '#94a3b8';
+    ctx.fillStyle = active || total > 0 ? (isDarkTheme() ? '#f1f5f9' : '#0f172a') : '#94a3b8';
     ctx.font = `700 13px ${uiFont}`;
     ctx.fillText(active ? `${((active.value / total) * 100).toFixed(0)}%` : String(Math.round(total)), cx, cy - 6);
     ctx.fillStyle = '#64748b';
@@ -12054,6 +12054,11 @@ function applyTheme(mode) {
   if (!document.getElementById('view-traffic')?.classList.contains('hidden') && typeof renderTrafficView === 'function') renderTrafficView({ skipFetch: true });
   if (!document.getElementById('view-budget')?.classList.contains('hidden') && typeof renderBudgetView === 'function') renderBudgetView();
   if (!document.getElementById('view-channels')?.classList.contains('hidden') && typeof renderChannelsView === 'function') renderChannelsView();
+  if (!document.getElementById('view-competitors')?.classList.contains('hidden') && typeof renderCompetitorsView === 'function') renderCompetitorsView();
+  if (!document.getElementById('view-aeo-seo')?.classList.contains('hidden') && typeof renderAeoSeoView === 'function') renderAeoSeoView();
+  if (!document.getElementById('view-leads')?.classList.contains('hidden') && typeof renderLeadsView === 'function') renderLeadsView();
+  if (!document.getElementById('view-integrations')?.classList.contains('hidden') && typeof renderIntegrationsView === 'function') renderIntegrationsView();
+  if (!document.getElementById('view-marketing-reports')?.classList.contains('hidden') && typeof renderReportsView === 'function') renderReportsView();
 }
 
 function toggleDarkMode() {
