@@ -515,6 +515,19 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </button>
 
             <button
+              id="ch-budget-toggle-btn"
+              type="button"
+              onclick="toggleChannelsQuickBudget()"
+              title="Budget & Cost Control"
+              aria-label="Budget & Cost Control"
+              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </button>
+
+            <button
               id="ch-add-btn"
               onclick="toggleChannelForm(true)"
               title="Add Channel"
@@ -529,17 +542,54 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
 
         <div id="channels-overview" class="space-y-6">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Channels</h2>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900">Channels</h2>
+          </div>
+
+          <!-- MINIMAL QUICK BUDGET & COST CONTROL BAR (hidden until icon clicked) -->
+          <div id="channels-quick-budget-bar" class="hidden rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-4 flex flex-wrap items-center justify-between gap-4 animate-fade">
+            <div class="flex flex-wrap items-center gap-4 text-xs">
+              <div>
+                <div class="text-[11px] text-slate-500">Annual Budget (<span id="ch-qb-year">2026</span>)</div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <input id="ch-qb-input" type="number" min="0" step="1000" class="w-28 h-7 px-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold tabular-nums text-slate-900 focus:outline-none focus:border-slate-400" />
+                  <button type="button" onclick="applyChannelsQuickBudget()" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium transition-colors">Save</button>
+                </div>
+              </div>
+              <div class="h-8 w-px bg-slate-200/80 hidden sm:block"></div>
+              <div>
+                <div class="text-[11px] text-slate-500">Spend vs Budget</div>
+                <div id="ch-qb-pacing" class="text-sm font-bold text-slate-900 tabular-nums mt-0.5">0 kr / 0 kr</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-500">Avg. CPL</div>
+                <div id="ch-qb-cpl" class="text-sm font-bold text-slate-900 tabular-nums mt-0.5">—</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-500">Pipeline ROI</div>
+                <div id="ch-qb-roi" class="text-sm font-bold text-emerald-600 tabular-nums mt-0.5">—</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="openApp('budget')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">Monthly Grid →</button>
+              <button type="button" onclick="toggleChannelsQuickBudget(false)" title="Close" class="h-7 w-7 rounded-lg hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 inline-flex items-center justify-center">✕</button>
+            </div>
+          </div>
 
           <!-- TWO CHARTS ON TOP: CHANNEL SHARE & CHANNEL LEAD SHARE -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
               <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70">
                 <div>
-                  <h3 class="text-sm font-semibold text-slate-900">Channel Share</h3>
-                  <p class="text-[11px] text-slate-500">Budget allocation share per channel</p>
+                  <h3 id="ch-left-chart-title" class="text-sm font-semibold text-slate-900">Channel Share</h3>
+                  <p id="ch-left-chart-sub" class="text-[11px] text-slate-500">Budget allocation share per channel</p>
                 </div>
-                <span id="channels-budget-total-label" class="text-[11px] tabular-nums text-slate-400">0 kr</span>
+                <div class="flex items-center gap-2">
+                  <span id="channels-budget-total-label" class="text-[11px] tabular-nums text-slate-400">0 kr</span>
+                  <button type="button" onclick="cycleChannelsLeftChartMode()" title="Switch chart view" aria-label="Switch chart view" class="h-7 w-7 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7h11m0 0l-3-3m3 3l-3 3m8 7H9m0 0l3 3m-3-3l3-3"/></svg>
+                  </button>
+                </div>
               </div>
               <div id="channel-share-chart-body" class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                 <div class="sm:col-span-5 flex items-center justify-center">
@@ -552,10 +602,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
               <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70">
                 <div>
-                  <h3 class="text-sm font-semibold text-slate-900">Channel Lead Share</h3>
-                  <p class="text-[11px] text-slate-500">Inbound leads share per channel</p>
+                  <h3 id="ch-right-chart-title" class="text-sm font-semibold text-slate-900">Channel Lead Share</h3>
+                  <p id="ch-right-chart-sub" class="text-[11px] text-slate-500">Inbound leads share per channel</p>
                 </div>
-                <span id="channels-leads-total-label" class="text-[11px] tabular-nums text-slate-400">0 leads</span>
+                <div class="flex items-center gap-2">
+                  <span id="channels-leads-total-label" class="text-[11px] tabular-nums text-slate-400">0 leads</span>
+                  <button type="button" onclick="cycleChannelsRightChartMode()" title="Switch chart view" aria-label="Switch chart view" class="h-7 w-7 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7h11m0 0l-3-3m3 3l-3 3m8 7H9m0 0l3 3m-3-3l3-3"/></svg>
+                  </button>
+                </div>
               </div>
               <div id="channel-lead-chart-body" class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                 <div class="sm:col-span-5 flex items-center justify-center">

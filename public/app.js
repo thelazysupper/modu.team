@@ -1273,7 +1273,24 @@ function resetHomeDashboard() {
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
-function drawHomeBarChart(canvasId, labels, plannedArr, actualArr) {
+let homeBudgetChartOpts = {
+  mode: 'bars', // 'bars' | 'line' | 'combo' | 'cumulative'
+  granularity: 'monthly', // 'monthly' | 'quarterly'
+  showLeads: false,
+  showTarget: false
+};
+
+function setHomeBudgetChartOpt(key, val) {
+  homeBudgetChartOpts[key] = val;
+  renderHomeView();
+}
+
+function toggleHomeChartOptsPopover(popId) {
+  const el = document.getElementById(popId);
+  if (el) el.classList.toggle('hidden');
+}
+
+function drawHomeBarChart(canvasId, labels, plannedArr, actualArr, opts = {}) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -1285,19 +1302,48 @@ function drawHomeBarChart(canvasId, labels, plannedArr, actualArr) {
   canvas.height = height * dpr;
   canvas.style.width = width + 'px';
   canvas.style.height = height + 'px';
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const padL = 48, padR = 12, padT = 14, padB = 26;
+  const mode = opts.mode || homeBudgetChartOpts.mode || 'bars';
+  const gran = opts.granularity || homeBudgetChartOpts.granularity || 'monthly';
+  const showLeads = opts.showLeads ?? homeBudgetChartOpts.showLeads;
+  const showTarget = opts.showTarget ?? homeBudgetChartOpts.showTarget;
+  const leadsArrRaw = Array.isArray(opts.leadsArr) ? opts.leadsArr : Array(labels.length).fill(0);
+  const annualBudgetVal = Number(opts.annualBudget) || plannedArr.reduce((a, b) => a + b, 0);
+
+  let xLabels = labels.slice();
+  let pData = plannedArr.slice();
+  let aData = actualArr.slice();
+  let lData = leadsArrRaw.slice();
+
+  if (gran === 'quarterly' && labels.length === 12) {
+    xLabels = ['Q1', 'Q2', 'Q3', 'Q4'];
+    pData = [0, 1, 2, 3].map(q => plannedArr.slice(q * 3, q * 3 + 3).reduce((a, b) => a + b, 0));
+    aData = [0, 1, 2, 3].map(q => actualArr.slice(q * 3, q * 3 + 3).reduce((a, b) => a + b, 0));
+    lData = [0, 1, 2, 3].map(q => leadsArrRaw.slice(q * 3, q * 3 + 3).reduce((a, b) => a + b, 0));
+  }
+
+  if (mode === 'cumulative') {
+    let cp = 0, ca = 0, cl = 0;
+    pData = pData.map(v => (cp += v));
+    aData = aData.map(v => (ca += v));
+    lData = lData.map(v => (cl += v));
+  }
+
+  const dark = typeof isDarkTheme === 'function' && isDarkTheme();
+  const padL = 48, padR = (mode === 'combo' || showLeads) ? 36 : 12, padT = 14, padB = 26;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
-  const maxVal = Math.max(1000, ...plannedArr, ...actualArr);
+  const targetPerSlot = mode === 'cumulative' ? annualBudgetVal : (annualBudgetVal / Math.max(1, xLabels.length));
+  const maxVal = Math.max(1000, ...pData, ...aData, showTarget ? targetPerSlot : 0);
+  const maxLeads = Math.max(1, ...lData);
 
   ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
+  ctx.strokeStyle = dark ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   ctx.font = '10px Inter, system-ui, sans-serif';
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = dark ? '#94a3b8' : '#94a3b8';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
 
@@ -1308,45 +1354,139 @@ function drawHomeBarChart(canvasId, labels, plannedArr, actualArr) {
     ctx.moveTo(padL, y);
     ctx.lineTo(width - padR, y);
     ctx.stroke();
-    const lbl = val >= 1000 ? `${Math.round(val / 1000)}k` : String(Math.round(val));
+    const lbl = val >= 1000000 ? `${(val / 1000000).toFixed(1)}M` : val >= 1000 ? `${Math.round(val / 1000)}k` : String(Math.round(val));
     ctx.fillText(lbl, padL - 6, y);
   }
   ctx.setLineDash([]);
 
-  const n = labels.length;
-  const slotW = plotW / n;
-  const barW = Math.max(5, Math.min(13, slotW * 0.28));
+  const n = xLabels.length;
+  const slotW = plotW / Math.max(1, n);
+  const barW = Math.max(5, Math.min(16, slotW * 0.28));
   const pillR = Math.min(5, barW / 2);
+
+  if (mode === 'line' || mode === 'cumulative') {
+    const drawSeriesLine = (arr, color, fillAlpha) => {
+      const pts = arr.map((v, i) => ({
+        x: padL + i * slotW + slotW / 2,
+        y: padT + plotH - (v / maxVal) * plotH
+      }));
+      ctx.beginPath();
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      if (fillAlpha) {
+        ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
+        ctx.lineTo(pts[0].x, padT + plotH);
+        ctx.closePath();
+        ctx.fillStyle = fillAlpha;
+        ctx.fill();
+      }
+      pts.forEach(pt => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+    drawSeriesLine(pData, dark ? '#64748b' : '#cbd5e1', null);
+    drawSeriesLine(aData, dark ? '#60a5fa' : '#0f172a', dark ? 'rgba(96,165,250,0.12)' : 'rgba(15,23,42,0.06)');
+  } else {
+    for (let i = 0; i < n; i++) {
+      const cx = padL + i * slotW + slotW / 2;
+      const pH = (pData[i] / maxVal) * plotH;
+      const aH = (aData[i] / maxVal) * plotH;
+
+      ctx.fillStyle = dark ? 'rgba(30,41,59,0.55)' : '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(cx - barW - 2, padT, barW * 2 + 4, plotH, 6);
+      ctx.fill();
+
+      if (pH > 0) {
+        ctx.fillStyle = dark ? '#475569' : '#cbd5e1';
+        ctx.beginPath();
+        ctx.roundRect(cx - barW - 1, padT + plotH - pH, barW, pH, [pillR, pillR, pillR, pillR]);
+        ctx.fill();
+      }
+      if (aH > 0) {
+        ctx.fillStyle = dark ? '#60a5fa' : '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(cx + 1, padT + plotH - aH, barW, aH, [pillR, pillR, pillR, pillR]);
+        ctx.fill();
+      }
+    }
+  }
+
+  if (showTarget && targetPerSlot > 0) {
+    const ty = padT + plotH - Math.min(1, targetPerSlot / maxVal) * plotH;
+    ctx.save();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(padL, ty);
+    ctx.lineTo(width - padR, ty);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (mode === 'combo' || showLeads) {
+    const lPts = lData.map((v, i) => ({
+      x: padL + i * slotW + slotW / 2,
+      y: padT + plotH - (v / maxLeads) * plotH
+    }));
+    ctx.beginPath();
+    lPts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.strokeStyle = '#7c3aed';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    lPts.forEach(pt => {
+      ctx.fillStyle = '#7c3aed';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = '#7c3aed';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(maxLeads), width - padR + 6, padT + 4);
+    ctx.fillText('0', width - padR + 6, padT + plotH);
+  }
 
   for (let i = 0; i < n; i++) {
     const cx = padL + i * slotW + slotW / 2;
-    const pH = (plannedArr[i] / maxVal) * plotH;
-    const aH = (actualArr[i] / maxVal) * plotH;
-
-    // Subtle capsule track behind each pair
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.roundRect(cx - barW - 2, padT, barW * 2 + 4, plotH, 6);
-    ctx.fill();
-
-    if (pH > 0) {
-      ctx.fillStyle = '#cbd5e1';
-      ctx.beginPath();
-      ctx.roundRect(cx - barW - 1, padT + plotH - pH, barW, pH, [pillR, pillR, pillR, pillR]);
-      ctx.fill();
-    }
-    if (aH > 0) {
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(cx + 1, padT + plotH - aH, barW, aH, [pillR, pillR, pillR, pillR]);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText(labels[i], cx, padT + plotH + 6);
+    ctx.fillText(xLabels[i], cx, padT + plotH + 6);
   }
+
+  // Interactive hover tooltip
+  let tip = canvas.parentElement?.querySelector('.home-chart-tip');
+  if (!tip && canvas.parentElement) {
+    canvas.parentElement.style.position = 'relative';
+    tip = document.createElement('div');
+    tip.className = 'home-chart-tip hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg tabular-nums';
+    canvas.parentElement.appendChild(tip);
+  }
+  canvas.onmousemove = (ev) => {
+    if (!tip) return;
+    const r = canvas.getBoundingClientRect();
+    const mx = ev.clientX - r.left;
+    const idx = Math.floor((mx - padL) / slotW);
+    if (idx < 0 || idx >= n) {
+      tip.classList.add('hidden');
+      return;
+    }
+    const pv = Math.round(pData[idx] || 0);
+    const av = Math.round(aData[idx] || 0);
+    const lv = lData[idx] || 0;
+    tip.classList.remove('hidden');
+    tip.style.left = `${Math.min(width - 150, Math.max(8, mx + 10))}px`;
+    tip.style.top = '36px';
+    tip.innerHTML = `<div class="font-semibold mb-0.5">${xLabels[idx]}</div><div>Planned: ${pv.toLocaleString('en-US')} kr</div><div>Actual: ${av.toLocaleString('en-US')} kr</div>${(mode === 'combo' || showLeads) ? `<div class="text-violet-300">Leads: ${lv}</div>` : ''}`;
+  };
+  canvas.onmouseleave = () => tip?.classList.add('hidden');
 }
 
 function renderHomeView() {
@@ -1387,9 +1527,21 @@ function renderHomeView() {
       monthlyActual[m] += row.actual[m] || 0;
     }
   });
+  const monthlyLeads = Array(12).fill(0);
+  leadEntries.forEach(l => {
+    const dt = l.createdAt ? new Date(l.createdAt) : null;
+    if (dt && !isNaN(dt.getTime()) && String(dt.getFullYear()) === String(budgetYear)) {
+      monthlyLeads[dt.getMonth()] += 1;
+    }
+  });
   const annualBudget = budgetTotalByYear[budgetYear] || totalPlanned || 0;
   const totalLeads = leadEntries.length;
   const totalPipelineVal = leadEntries.reduce((a, l) => a + (l.value || 0), 0);
+  const wonLeads = leadEntries.filter(l => /won/i.test(String(l.stageId || '') + ' ' + String((leadStages.find(s => s.id === l.stageId)?.name) || '')));
+  const wonVal = wonLeads.reduce((a, l) => a + (l.value || 0), 0);
+  const avgCpl = totalLeads > 0 && totalActual > 0 ? Math.round(totalActual / totalLeads) : 0;
+  const remainingBudget = Math.max(0, Math.round(annualBudget - totalActual));
+  const roiPct = totalActual > 0 ? Math.round(((totalPipelineVal - totalActual) / totalActual) * 100) : 0;
 
   const spanClsMap = { 1: 'lg:col-span-1', 2: 'lg:col-span-2', 3: cols === 2 ? 'lg:col-span-2' : 'lg:col-span-3' };
   const heightClsMap = { compact: 'min-h-[210px]', medium: 'min-h-[310px]', tall: 'min-h-[430px]' };
@@ -1425,17 +1577,17 @@ function renderHomeView() {
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-500">Total Budget</div>
               <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(annualBudget).toLocaleString('en-US')} kr</div>
-              <div class="text-[11px] text-slate-400 mt-2">Planned ${budgetYear}</div>
+              <div class="text-[11px] text-slate-400 mt-2">${remainingBudget.toLocaleString('en-US')} kr left</div>
             </div>
             <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
               <path d="M2 28 C14 24, 22 18, 34 15 C44 12, 52 9, 62 7" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
             </svg>
           </div>
-          <div onclick="openApp('budget')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+          <div onclick="openApp('channels')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-500">Actual Spend</div>
               <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(totalActual).toLocaleString('en-US')} kr</div>
-              <div class="text-[11px] font-medium text-blue-600 tabular-nums mt-2">${utilPct}% utilized</div>
+              <div class="text-[11px] font-medium text-blue-600 tabular-nums mt-2">${utilPct}% used${avgCpl ? ` · ${avgCpl.toLocaleString('en-US')} kr/lead` : ''}</div>
             </div>
             <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
               <path d="M2 26 C14 25, 22 18, 34 19 C44 20, 52 11, 62 9" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
@@ -1445,7 +1597,7 @@ function renderHomeView() {
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-500">Total Leads</div>
               <div class="text-2xl font-bold text-[#7c3aed] tabular-nums tracking-tight mt-1.5">${totalLeads}</div>
-              <div class="text-[11px] text-slate-400 mt-2">Active pipeline</div>
+              <div class="text-[11px] text-slate-400 mt-2">${channelsList.length} channels${wonLeads.length ? ` · ${wonLeads.length} won` : ''}</div>
             </div>
             <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
               <path d="M2 26 C14 20, 22 22, 34 14 C44 8, 52 12, 62 6" stroke="#7c3aed" stroke-width="2" stroke-linecap="round"/>
@@ -1455,7 +1607,7 @@ function renderHomeView() {
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-500">Pipeline Value</div>
               <div class="text-2xl font-bold text-[#059669] tabular-nums tracking-tight mt-1.5">${Math.round(totalPipelineVal).toLocaleString('en-US')} kr</div>
-              <div class="text-[11px] font-medium text-emerald-600 mt-2">Open deals</div>
+              <div class="text-[11px] font-medium text-emerald-600 mt-2">${totalActual > 0 ? `${roiPct >= 0 ? '+' : ''}${roiPct}% ROI` : 'Open deals'}${wonVal > 0 ? ` · ${Math.round(wonVal).toLocaleString('en-US')} kr won` : ''}</div>
             </div>
             <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
               <path d="M2 28 C12 24, 18 14, 28 18 C38 22, 46 8, 62 6" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
@@ -1464,19 +1616,47 @@ function renderHomeView() {
         </div>
       `;
     } else if (w.type === 'budget-monthly-bar') {
+      const popId = `home-chart-pop-${w.id}`;
       bodyHtml = `
-        <div class="p-5 space-y-3">
+        <div class="p-5 space-y-3 relative">
           <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70">
             <h3 class="text-sm font-semibold text-slate-900">${def.title}</h3>
-            <div class="flex items-center gap-3 text-[11px] text-slate-500 pr-8">
-              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#cbd5e1]"></span>Planned</span>
-              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#0f172a]"></span>Actual</span>
+            <div class="flex items-center gap-2.5 text-[11px] text-slate-500">
+              <span class="hidden sm:inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#cbd5e1]"></span>Planned</span>
+              <span class="hidden sm:inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#0f172a]"></span>Actual</span>
+              <button type="button" onclick="toggleHomeChartOptsPopover('${popId}')" title="Chart Options" aria-label="Chart Options" class="h-7 w-7 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="${popId}" class="hidden absolute right-5 top-14 z-30 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-xl space-y-2.5 text-xs">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Chart View</div>
+            <div class="grid grid-cols-2 gap-1">
+              ${[['bars','Bars'],['line','Line'],['combo','Combo'],['cumulative','Cumulative']].map(([m,lbl]) => `
+                <button type="button" onclick="setHomeBudgetChartOpt('mode','${m}')" class="px-2 py-1 rounded-md text-left font-medium ${homeBudgetChartOpts.mode === m ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}">${lbl}</button>
+              `).join('')}
+            </div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 pt-1">Period</div>
+            <div class="grid grid-cols-2 gap-1">
+              ${[['monthly','Monthly'],['quarterly','Quarterly']].map(([g,lbl]) => `
+                <button type="button" onclick="setHomeBudgetChartOpt('granularity','${g}')" class="px-2 py-1 rounded-md text-left font-medium ${homeBudgetChartOpts.granularity === g ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}">${lbl}</button>
+              `).join('')}
+            </div>
+            <div class="pt-1 border-t border-slate-100 space-y-1.5">
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-slate-700">Overlay Leads</span>
+                <input type="checkbox" ${homeBudgetChartOpts.showLeads ? 'checked' : ''} onchange="setHomeBudgetChartOpt('showLeads', this.checked)" class="rounded border-slate-300" />
+              </label>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-slate-700">Budget Target Line</span>
+                <input type="checkbox" ${homeBudgetChartOpts.showTarget ? 'checked' : ''} onchange="setHomeBudgetChartOpt('showTarget', this.checked)" class="rounded border-slate-300" />
+              </label>
             </div>
           </div>
           <canvas id="${canvasId}" height="210" class="w-full"></canvas>
         </div>
       `;
-      postRenderTasks.push(() => drawHomeBarChart(canvasId, monthNames, monthlyPlanned, monthlyActual));
+      postRenderTasks.push(() => drawHomeBarChart(canvasId, monthNames, monthlyPlanned, monthlyActual, { leadsArr: monthlyLeads, annualBudget }));
     } else if (w.type === 'budget-channel-pie' || w.type === 'channels-budget-donut' || w.type === 'channels-leads-donut' || w.type === 'leads-pipeline-pie' || w.type === 'integrations-dist-pie' || w.type === 'integrations-lead-pie') {
       let segments = [];
       let totalLbl = '';
@@ -3015,6 +3195,39 @@ function renderChannelDetailView() {
   }).join('');
 }
 
+let channelsLeftChartMode = 'budget'; // 'budget' | 'actual'
+let channelsRightChartMode = 'leads'; // 'leads' | 'value' | 'cpl'
+
+function cycleChannelsLeftChartMode() {
+  channelsLeftChartMode = channelsLeftChartMode === 'budget' ? 'actual' : 'budget';
+  renderChannelsView();
+}
+
+function cycleChannelsRightChartMode() {
+  const order = ['leads', 'value', 'cpl'];
+  channelsRightChartMode = order[(order.indexOf(channelsRightChartMode) + 1) % order.length];
+  renderChannelsView();
+}
+
+function toggleChannelsQuickBudget(forceState) {
+  const bar = document.getElementById('channels-quick-budget-bar');
+  if (!bar) return;
+  const show = typeof forceState === 'boolean' ? forceState : bar.classList.contains('hidden');
+  bar.classList.toggle('hidden', !show);
+  if (show) renderChannelsView();
+}
+
+function applyChannelsQuickBudget() {
+  const inp = document.getElementById('ch-qb-input');
+  if (!inp) return;
+  const val = Math.max(0, Number(inp.value) || 0);
+  budgetTotalByYear[budgetYear] = val;
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderChannelsView();
+  if (typeof renderHomeView === 'function') renderHomeView();
+  if (typeof showToast === 'function') showToast(`Saved ${budgetYear} budget: ${Math.round(val).toLocaleString('en-US')} kr`, 'success');
+}
+
 function renderChannelsView() {
   const yearSel = document.getElementById('channels-year');
   if (yearSel) yearSel.value = budgetYear;
@@ -3048,37 +3261,70 @@ function renderChannelsView() {
     const chLeads = leadEntries.filter(l => l.channel === ch.name);
     const leadCount = chLeads.length;
     const dealAmount = chLeads.reduce((acc, l) => acc + (Number(l.value) || 0), 0);
-    return { ...ch, color: ch.color || CHANNEL_PALETTE[idx % CHANNEL_PALETTE.length], budgetNok, spendNok, leadCount, dealAmount };
+    const cpl = leadCount > 0 && spendNok > 0 ? Math.round(spendNok / leadCount) : 0;
+    return { ...ch, color: ch.color || CHANNEL_PALETTE[idx % CHANNEL_PALETTE.length], budgetNok, spendNok, leadCount, dealAmount, cpl };
   }).sort((a, b) => (b.budgetNok - a.budgetNok) || (b.spendNok - a.spendNok) || (b.dealAmount - a.dealAmount) || (b.leadCount - a.leadCount));
 
   const totalChannelBudget = rows.reduce((a, r) => a + r.budgetNok, 0);
+  const totalChannelSpend = rows.reduce((a, r) => a + r.spendNok, 0);
   const totalLeads = rows.reduce((a, r) => a + r.leadCount, 0);
+  const totalDealAmt = rows.reduce((a, r) => a + r.dealAmount, 0);
 
+  // Update Quick Budget & Cost Control bar
+  const qbYearEl = document.getElementById('ch-qb-year');
+  if (qbYearEl) qbYearEl.textContent = budgetYear;
+  const qbInp = document.getElementById('ch-qb-input');
+  const annualTarget = budgetTotalByYear[budgetYear] || totalChannelBudget || 0;
+  if (qbInp && document.activeElement !== qbInp) qbInp.value = Math.round(annualTarget);
+  const qbPacing = document.getElementById('ch-qb-pacing');
+  if (qbPacing) {
+    const pct = annualTarget > 0 ? Math.round((totalChannelSpend / annualTarget) * 100) : 0;
+    qbPacing.textContent = `${Math.round(totalChannelSpend).toLocaleString('en-US')} / ${Math.round(annualTarget).toLocaleString('en-US')} kr (${pct}%)`;
+  }
+  const qbCpl = document.getElementById('ch-qb-cpl');
+  if (qbCpl) qbCpl.textContent = totalLeads > 0 && totalChannelSpend > 0 ? `${Math.round(totalChannelSpend / totalLeads).toLocaleString('en-US')} kr` : '—';
+  const qbRoi = document.getElementById('ch-qb-roi');
+  if (qbRoi) {
+    if (totalChannelSpend > 0 && totalDealAmt > 0) {
+      const roi = Math.round(((totalDealAmt - totalChannelSpend) / totalChannelSpend) * 100);
+      qbRoi.textContent = `${roi >= 0 ? '+' : ''}${roi}%`;
+      qbRoi.className = `text-sm font-bold tabular-nums mt-0.5 ${roi >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+    } else {
+      qbRoi.textContent = '—';
+    }
+  }
+
+  // Left Chart: Budget Share vs Actual Spend Share
+  const leftIsActual = channelsLeftChartMode === 'actual';
+  const leftTitle = document.getElementById('ch-left-chart-title');
+  const leftSub = document.getElementById('ch-left-chart-sub');
+  if (leftTitle) leftTitle.textContent = leftIsActual ? 'Actual Spend Share' : 'Channel Share';
+  if (leftSub) leftSub.textContent = leftIsActual ? 'Actual spend share per channel' : 'Budget allocation share per channel';
+
+  const leftValKey = leftIsActual ? 'spendNok' : 'budgetNok';
+  const leftTotal = leftIsActual ? totalChannelSpend : totalChannelBudget;
   const budgetLbl = document.getElementById('channels-budget-total-label');
-  if (budgetLbl) budgetLbl.textContent = `${Math.round(totalChannelBudget).toLocaleString('en-US')} kr`;
+  if (budgetLbl) budgetLbl.textContent = `${Math.round(leftTotal).toLocaleString('en-US')} kr`;
 
-  const leadsLbl = document.getElementById('channels-leads-total-label');
-  if (leadsLbl) leadsLbl.textContent = `${totalLeads} lead${totalLeads === 1 ? '' : 's'}`;
-
-  const budgetSegments = rows.filter(r => r.budgetNok > 0).sort((a, b) => b.budgetNok - a.budgetNok).map(r => ({ label: r.name, value: r.budgetNok, color: r.color }));
+  const budgetSegments = rows.filter(r => r[leftValKey] > 0).sort((a, b) => b[leftValKey] - a[leftValKey]).map(r => ({ label: r.name, value: r[leftValKey], color: r.color }));
   drawChannelDonut(
     'channelShareChart',
     budgetSegments,
-    totalChannelBudget > 0 ? `${Math.round(totalChannelBudget).toLocaleString()}` : '0 kr',
-    totalChannelBudget > 0 ? 'kr' : 'No budget',
+    leftTotal > 0 ? `${Math.round(leftTotal).toLocaleString()}` : '0 kr',
+    leftTotal > 0 ? 'kr' : (leftIsActual ? 'No spend' : 'No budget'),
     v => `${Math.round(v).toLocaleString('en-US')} kr`
   );
 
   const budgetLegendEl = document.getElementById('channel-share-legend');
   if (budgetLegendEl) {
     if (budgetSegments.length === 0) {
-      budgetLegendEl.innerHTML = `<p class="text-xs text-slate-400">No channel budgets allocated for ${budgetYear} yet. Allocate in the Budget app to see channel share.</p>`;
+      budgetLegendEl.innerHTML = `<p class="text-xs text-slate-400">No channel ${leftIsActual ? 'spend' : 'budgets'} recorded for ${budgetYear} yet.</p>`;
     } else {
       budgetLegendEl.innerHTML = [...rows]
-        .filter(r => r.budgetNok > 0)
-        .sort((a, b) => b.budgetNok - a.budgetNok)
+        .filter(r => r[leftValKey] > 0)
+        .sort((a, b) => b[leftValKey] - a[leftValKey])
         .map(r => {
-          const pct = totalChannelBudget > 0 ? (r.budgetNok / totalChannelBudget) * 100 : 0;
+          const pct = leftTotal > 0 ? (r[leftValKey] / leftTotal) * 100 : 0;
           const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           return `
             <div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5 transition-colors">
@@ -3087,7 +3333,7 @@ function renderChannelsView() {
                 <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
               </div>
               <div class="flex items-center gap-2 tabular-nums shrink-0">
-                <span class="text-slate-500">${Math.round(r.budgetNok).toLocaleString('en-US')} kr</span>
+                <span class="text-slate-500">${Math.round(r[leftValKey]).toLocaleString('en-US')} kr</span>
                 <span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span>
               </div>
             </div>
@@ -3096,39 +3342,77 @@ function renderChannelsView() {
     }
   }
 
-  const leadSegments = rows.filter(r => r.leadCount > 0).sort((a, b) => b.leadCount - a.leadCount).map(r => ({ label: r.name, value: r.leadCount, color: r.color }));
-  drawChannelDonut(
-    'channelLeadShareChart',
-    leadSegments,
-    String(totalLeads),
-    totalLeads === 1 ? 'Total lead' : 'Total leads',
-    v => `${v} lead${v === 1 ? '' : 's'}`
-  );
+  // Right Chart: Lead Share | Pipeline Value Share | Cost per Lead
+  const rightTitle = document.getElementById('ch-right-chart-title');
+  const rightSub = document.getElementById('ch-right-chart-sub');
+  const leadsLbl = document.getElementById('channels-leads-total-label');
+  if (channelsRightChartMode === 'value') {
+    if (rightTitle) rightTitle.textContent = 'Pipeline Value Share';
+    if (rightSub) rightSub.textContent = 'Deal value generated per channel';
+    if (leadsLbl) leadsLbl.textContent = `${Math.round(totalDealAmt).toLocaleString('en-US')} kr`;
+    const valSegs = rows.filter(r => r.dealAmount > 0).sort((a, b) => b.dealAmount - a.dealAmount).map(r => ({ label: r.name, value: r.dealAmount, color: r.color }));
+    drawChannelDonut('channelLeadShareChart', valSegs, totalDealAmt > 0 ? `${Math.round(totalDealAmt).toLocaleString()}` : '0 kr', 'kr pipeline', v => `${Math.round(v).toLocaleString('en-US')} kr`);
+    const leadLegendEl = document.getElementById('channel-lead-share-legend');
+    if (leadLegendEl) {
+      leadLegendEl.innerHTML = valSegs.length ? rows.filter(r => r.dealAmount > 0).sort((a, b) => b.dealAmount - a.dealAmount).map(r => {
+        const pct = totalDealAmt > 0 ? (r.dealAmount / totalDealAmt) * 100 : 0;
+        const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `<div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5"><div class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span><span class="font-medium text-slate-800 truncate">${r.name}</span></div><div class="flex items-center gap-2 tabular-nums shrink-0"><span class="text-slate-500">${Math.round(r.dealAmount).toLocaleString('en-US')} kr</span><span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span></div></div>`;
+      }).join('') : `<p class="text-xs text-slate-400">No deal amounts recorded in Leads yet.</p>`;
+    }
+  } else if (channelsRightChartMode === 'cpl') {
+    if (rightTitle) rightTitle.textContent = 'Cost per Lead (CPL)';
+    if (rightSub) rightSub.textContent = 'Spend efficiency per channel (lower is better)';
+    const avgCplAll = totalLeads > 0 && totalChannelSpend > 0 ? Math.round(totalChannelSpend / totalLeads) : 0;
+    if (leadsLbl) leadsLbl.textContent = avgCplAll > 0 ? `Avg ${avgCplAll.toLocaleString('en-US')} kr` : '—';
+    const cplRows = rows.filter(r => r.cpl > 0).sort((a, b) => a.cpl - b.cpl);
+    const cplSegs = cplRows.map(r => ({ label: r.name, value: r.cpl, color: r.color }));
+    drawChannelDonut('channelLeadShareChart', cplSegs, avgCplAll > 0 ? `${avgCplAll.toLocaleString()}` : '0 kr', 'Avg CPL (kr)', v => `${Math.round(v).toLocaleString('en-US')} kr/lead`);
+    const leadLegendEl = document.getElementById('channel-lead-share-legend');
+    if (leadLegendEl) {
+      leadLegendEl.innerHTML = cplRows.length ? cplRows.map(r => {
+        const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `<div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5"><div class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span><span class="font-medium text-slate-800 truncate">${r.name}</span></div><div class="flex items-center gap-2 tabular-nums shrink-0"><span class="text-slate-500">${r.leadCount} leads</span><span class="font-semibold text-slate-900">${r.cpl.toLocaleString('en-US')} kr</span></div></div>`;
+      }).join('') : `<p class="text-xs text-slate-400">Add spend & leads to compare Cost per Lead across channels.</p>`;
+    }
+  } else {
+    if (rightTitle) rightTitle.textContent = 'Channel Lead Share';
+    if (rightSub) rightSub.textContent = 'Inbound leads share per channel';
+    if (leadsLbl) leadsLbl.textContent = `${totalLeads} lead${totalLeads === 1 ? '' : 's'}`;
+    const leadSegments = rows.filter(r => r.leadCount > 0).sort((a, b) => b.leadCount - a.leadCount).map(r => ({ label: r.name, value: r.leadCount, color: r.color }));
+    drawChannelDonut(
+      'channelLeadShareChart',
+      leadSegments,
+      String(totalLeads),
+      totalLeads === 1 ? 'Total lead' : 'Total leads',
+      v => `${v} lead${v === 1 ? '' : 's'}`
+    );
 
-  const leadLegendEl = document.getElementById('channel-lead-share-legend');
-  if (leadLegendEl) {
-    if (leadSegments.length === 0) {
-      leadLegendEl.innerHTML = `<p class="text-xs text-slate-400">No leads registered yet. Add leads in the Leads app to see lead share per channel.</p>`;
-    } else {
-      leadLegendEl.innerHTML = [...rows]
-        .filter(r => r.leadCount > 0)
-        .sort((a, b) => b.leadCount - a.leadCount)
-        .map(r => {
-          const pct = totalLeads > 0 ? (r.leadCount / totalLeads) * 100 : 0;
-          const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-          return `
-            <div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5 transition-colors">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span>
-                <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
+    const leadLegendEl = document.getElementById('channel-lead-share-legend');
+    if (leadLegendEl) {
+      if (leadSegments.length === 0) {
+        leadLegendEl.innerHTML = `<p class="text-xs text-slate-400">No leads registered yet. Add leads in the Leads app to see lead share per channel.</p>`;
+      } else {
+        leadLegendEl.innerHTML = [...rows]
+          .filter(r => r.leadCount > 0)
+          .sort((a, b) => b.leadCount - a.leadCount)
+          .map(r => {
+            const pct = totalLeads > 0 ? (r.leadCount / totalLeads) * 100 : 0;
+            const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
+              <div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5 transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span>
+                  <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
+                </div>
+                <div class="flex items-center gap-2 tabular-nums shrink-0">
+                  <span class="text-slate-500">${r.leadCount} lead${r.leadCount === 1 ? '' : 's'}${r.dealAmount > 0 ? ` · ${Math.round(r.dealAmount).toLocaleString('en-US')} kr` : ''}</span>
+                  <span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span>
+                </div>
               </div>
-              <div class="flex items-center gap-2 tabular-nums shrink-0">
-                <span class="text-slate-500">${r.leadCount} lead${r.leadCount === 1 ? '' : 's'}${r.dealAmount > 0 ? ` · ${Math.round(r.dealAmount).toLocaleString('en-US')} kr` : ''}</span>
-                <span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span>
-              </div>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
+      }
     }
   }
 
@@ -3198,8 +3482,9 @@ function renderChannelsView() {
             <span class="tabular-nums font-medium text-slate-700">${leadShare.toFixed(1)}%</span>
           </div>
         </td>
-        <td class="py-3 px-4 text-right tabular-nums font-semibold text-slate-900">
-          ${r.dealAmount > 0 ? `${Math.round(r.dealAmount).toLocaleString('en-US')} kr` : '—'}
+        <td class="py-3 px-4 text-right tabular-nums">
+          <div class="font-semibold text-slate-900">${r.dealAmount > 0 ? `${Math.round(r.dealAmount).toLocaleString('en-US')} kr` : '—'}</div>
+          ${r.cpl > 0 ? `<div class="text-[10px] text-slate-400">CPL ${r.cpl.toLocaleString('en-US')} kr</div>` : ''}
         </td>
         <td class="py-3 px-4 text-right" onclick="event.stopPropagation()">
           ${renderActionMenuHtml(`toggleChannelForm(true, ${r.id})`, `deleteChannel(${r.id})`)}
