@@ -10139,7 +10139,7 @@ function drawTrafficPageHeatmap(pageObj) {
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
   const width = Math.max(320, canvas.parentElement?.clientWidth || 560);
-  const height = 360;
+  const height = Math.max(360, canvas.parentElement?.clientHeight || 640);
   canvas.width = width * dpr;
   canvas.height = height * dpr;
   canvas.style.width = `${width}px`;
@@ -10279,14 +10279,86 @@ let clarityState = {
   range: '30d',
   device: 'all',
   pagePath: '/',
-  bgMode: 'wireframe' // 'wireframe' | 'live'
+  tab: 'overview', // 'overview' | 'insights' | 'events'
+  heatmapOpen: false,
+  interactMode: false,
+  viewport: 'desktop', // 'desktop' | 'mobile'
+  bgMode: 'live', // 'live' | 'wireframe'
+  drawerOpen: false
 };
 
 function openClarityForCurrentPage() {
   clarityState.domain = activeTrafficDomain || '';
   clarityState.range = activeTrafficRange || '30d';
   clarityState.pagePath = activeTrafficPagePath || '/';
+  clarityState.heatmapOpen = true;
   openApp('clarity');
+}
+
+function switchClarityTab(tab) {
+  clarityState.tab = ['overview', 'insights', 'events'].includes(tab) ? tab : 'overview';
+  document.querySelectorAll('[data-clarity-tab]').forEach(btn => {
+    const isActive = btn.getAttribute('data-clarity-tab') === clarityState.tab;
+    btn.className = isActive
+      ? 'px-3.5 py-1.5 rounded-lg font-medium bg-[#0f172a] text-white'
+      : 'px-3.5 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900';
+  });
+  ['overview', 'insights', 'events'].forEach(t => {
+    document.getElementById(`clarity-sec-${t}`)?.classList.toggle('hidden', t !== clarityState.tab);
+  });
+}
+
+function openClarityHeatmapPage(pagePath = null) {
+  if (pagePath) clarityState.pagePath = pagePath;
+  clarityState.heatmapOpen = true;
+  renderClarityView({ skipFetch: true });
+}
+
+function closeClarityHeatmapPage() {
+  clarityState.heatmapOpen = false;
+  clarityState.interactMode = false;
+  renderClarityView({ skipFetch: true });
+}
+
+function setClarityInteractMode(interact) {
+  clarityState.interactMode = Boolean(interact);
+  document.querySelectorAll('[data-clarity-interact]').forEach(btn => {
+    const isActive = (btn.getAttribute('data-clarity-interact') === 'live') === clarityState.interactMode;
+    btn.className = isActive
+      ? 'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+      : 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+  });
+  const canvas = document.getElementById('tp-heatmap-canvas');
+  if (canvas) {
+    canvas.classList.toggle('pointer-events-none', clarityState.interactMode);
+    canvas.classList.toggle('opacity-20', clarityState.interactMode);
+  }
+}
+
+function setClarityViewport(vp) {
+  clarityState.viewport = vp === 'mobile' ? 'mobile' : 'desktop';
+  document.querySelectorAll('[data-clarity-vp]').forEach(btn => {
+    const isActive = btn.getAttribute('data-clarity-vp') === clarityState.viewport;
+    btn.className = isActive
+      ? 'px-2 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+      : 'px-2 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+  });
+  const frame = document.getElementById('clarity-heatmap-frame');
+  if (frame) {
+    frame.style.maxWidth = clarityState.viewport === 'mobile' ? '390px' : '100%';
+  }
+  if (activeTrafficPageObjRef) setTimeout(() => drawTrafficPageHeatmap(activeTrafficPageObjRef), 220);
+}
+
+function toggleClarityElementsDrawer(force) {
+  clarityState.drawerOpen = typeof force === 'boolean' ? force : !clarityState.drawerOpen;
+  const drawer = document.getElementById('clarity-elements-drawer');
+  const stage = document.getElementById('clarity-heatmap-stage-col');
+  if (drawer && stage) {
+    drawer.classList.toggle('hidden', !clarityState.drawerOpen);
+    stage.className = clarityState.drawerOpen ? 'lg:col-span-8 space-y-2' : 'lg:col-span-12 space-y-2';
+    if (activeTrafficPageObjRef) setTimeout(() => drawTrafficPageHeatmap(activeTrafficPageObjRef), 50);
+  }
 }
 
 function setClarityDomain(dom) {
@@ -10312,12 +10384,12 @@ function setClarityPage(p) {
 }
 
 function setClarityBgMode(mode) {
-  clarityState.bgMode = mode === 'live' ? 'live' : 'wireframe';
+  clarityState.bgMode = mode === 'wireframe' ? 'wireframe' : 'live';
   document.querySelectorAll('[data-clarity-bg-mode]').forEach(btn => {
     const isActive = btn.getAttribute('data-clarity-bg-mode') === clarityState.bgMode;
     btn.className = isActive
-      ? 'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
-      : 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+      ? 'px-2 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+      : 'px-2 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
   });
   syncClarityLiveIframe();
   if (activeTrafficPageObjRef) drawTrafficPageHeatmap(activeTrafficPageObjRef);
@@ -10325,9 +10397,8 @@ function setClarityBgMode(mode) {
 
 function syncClarityLiveIframe() {
   const iframe = document.getElementById('clarity-live-iframe');
-  const note = document.getElementById('clarity-live-note');
   if (!iframe) return;
-  if (clarityState.bgMode === 'live' && clarityState.domain) {
+  if (clarityState.heatmapOpen && clarityState.bgMode === 'live' && clarityState.domain) {
     const p = clarityState.pagePath && clarityState.pagePath.startsWith('/') ? clarityState.pagePath : `/${clarityState.pagePath || ''}`;
     const targetUrl = `https://${clarityState.domain}${p === '/' ? '' : p}`;
     if (iframe.getAttribute('data-loaded-url') !== targetUrl) {
@@ -10335,10 +10406,8 @@ function syncClarityLiveIframe() {
       iframe.setAttribute('data-loaded-url', targetUrl);
     }
     iframe.classList.remove('hidden');
-    note?.classList.remove('hidden');
   } else {
     iframe.classList.add('hidden');
-    note?.classList.add('hidden');
   }
 }
 
@@ -10558,30 +10627,61 @@ function renderClarityView(opts = {}) {
     behavior: { totalClicks: 0, rageClicks: 0, deadClicks: 0, avgScrollDepth: 0, scrollFunnel: { p25: 0, p50: 0, p75: 0, p100: 0 }, clickPoints: [], topElements: [], deviceBehavior: [], recentEvents: [] }
   };
 
+  const mainWrap = document.getElementById('clarity-main-wrap');
+  const hmPage = document.getElementById('clarity-heatmap-page');
+  if (mainWrap && hmPage) {
+    mainWrap.classList.toggle('hidden', clarityState.heatmapOpen);
+    hmPage.classList.toggle('hidden', !clarityState.heatmapOpen);
+  }
+  switchClarityTab(clarityState.tab);
+  setClarityInteractMode(clarityState.interactMode);
+
   syncClarityLiveIframe();
   renderTrafficPageBehavior(pageObj);
   renderClarityInsightsAndDetails(rec, pageObj);
 
-  const fricEl = document.getElementById('clarity-friction-pages');
-  if (fricEl) {
-    const ranked = [...pages]
-      .map(p => ({
-        path: p.path,
-        clicks: p.behavior?.totalClicks || 0,
-        friction: (p.behavior?.rageClicks || 0) + (p.behavior?.deadClicks || 0),
-        scroll: p.behavior?.avgScrollDepth || 0
-      }))
-      .sort((a, b) => (b.friction - a.friction) || (b.clicks - a.clicks))
-      .slice(0, 6);
-    fricEl.innerHTML = ranked.length ? ranked.map(r => `
-      <button type="button" onclick="setClarityPage('${r.path}')" class="w-full text-left rounded-lg border ${r.path === clarityState.pagePath ? 'border-slate-900 bg-slate-50' : 'border-slate-200/70 bg-white hover:bg-slate-50'} px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors">
-        <span class="font-mono text-[11px] font-medium text-slate-800 truncate">${r.path}</span>
-        <span class="flex items-center gap-2 shrink-0 tabular-nums text-[11px]">
-          <span class="text-slate-500">${r.scroll}% scroll</span>
-          ${r.friction > 0 ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">${r.friction} issues</span>` : `<span class="text-slate-400">${r.clicks} clicks</span>`}
-        </span>
-      </button>
-    `).join('') : '<div class="text-xs text-slate-400">No pages recorded yet.</div>';
+  const previewEl = document.getElementById('clarity-top-insight-preview');
+  const firstInsight = document.querySelector('#clarity-insights-list > div');
+  if (previewEl) {
+    previewEl.innerHTML = firstInsight ? firstInsight.outerHTML : '<div class="text-xs text-slate-400">No insights yet.</div>';
+  }
+
+  const globalElsEl = document.getElementById('clarity-global-elements');
+  if (globalElsEl) {
+    const els = siteBeh.topElements || pageObj?.behavior?.topElements || [];
+    globalElsEl.innerHTML = els.length ? els.map(el => `
+      <div class="rounded-lg border border-slate-200/70 bg-slate-50/50 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="font-mono text-[11px] font-medium text-slate-800 truncate">${el.selector || 'element'}</div>
+          ${el.label ? `<div class="text-[11px] text-slate-500 truncate">"${el.label}"</div>` : ''}
+        </div>
+        <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-900 tabular-nums">${el.clicks}</span>
+      </div>
+    `).join('') : '<div class="text-xs text-slate-400">No clicked elements yet.</div>';
+  }
+
+  const pagesBody = document.getElementById('clarity-pages-table-body');
+  if (pagesBody) {
+    const ranked = [...pages].map(p => ({
+      path: p.path,
+      clicks: p.behavior?.totalClicks || 0,
+      scroll: p.behavior?.avgScrollDepth || 0,
+      rage: p.behavior?.rageClicks || 0,
+      dead: p.behavior?.deadClicks || 0
+    })).sort((a, b) => ((b.rage + b.dead) - (a.rage + a.dead)) || (b.clicks - a.clicks));
+    pagesBody.innerHTML = ranked.length ? ranked.map(r => `
+      <tr onclick="openClarityHeatmapPage('${r.path}')" class="cursor-pointer hover:bg-slate-50/80 transition-colors">
+        <td class="py-3 px-4 font-mono font-medium text-slate-900">${r.path}</td>
+        <td class="py-3 px-4 text-right tabular-nums text-slate-700">${r.clicks}</td>
+        <td class="py-3 px-4 text-right tabular-nums text-slate-700">${r.scroll}%</td>
+        <td class="py-3 px-4 text-right tabular-nums">
+          ${(r.rage + r.dead) > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-semibold">${r.rage} rage · ${r.dead} dead</span>` : '<span class="text-slate-400">0</span>'}
+        </td>
+        <td class="py-3 px-4 text-right">
+          <span class="text-[11px] font-medium text-slate-600 hover:text-slate-900">Heatmap →</span>
+        </td>
+      </tr>
+    `).join('') : `<tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">No pages recorded yet. Click Sample to preview.</td></tr>`;
   }
 }
 

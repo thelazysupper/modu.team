@@ -2999,119 +2999,188 @@ notify pgrst, 'reload schema';</pre>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-            <div class="text-xs font-medium text-slate-500">Tracked Clicks</div>
-            <div id="clarity-kpi-clicks" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</div>
-          </div>
-          <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-            <div class="text-xs font-medium text-slate-500">Avg. Scroll Depth</div>
-            <div id="clarity-kpi-scroll" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0%</div>
-          </div>
-          <div class="rounded-2xl border border-rose-200/70 bg-rose-50/40 p-4 card-shadow">
-            <div class="text-xs font-medium text-rose-700">Rage Clicks</div>
-            <div id="clarity-kpi-rage" class="text-2xl font-bold text-rose-700 tabular-nums mt-1">0</div>
-          </div>
-          <div class="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-4 card-shadow">
-            <div class="text-xs font-medium text-amber-700">Dead Clicks</div>
-            <div id="clarity-kpi-dead" class="text-2xl font-bold text-amber-700 tabular-nums mt-1">0</div>
-          </div>
-          <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-            <div class="text-xs font-medium text-slate-500">Friction Rate</div>
-            <div id="clarity-kpi-friction" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0%</div>
-          </div>
-        </div>
-
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 card-shadow space-y-5">
+        <!-- MAIN CLARITY SECTIONS WRAP -->
+        <div id="clarity-main-wrap" class="space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <h3 class="text-sm font-semibold text-slate-900">Page Heatmap</h3>
-              <select id="clarity-page-select" onchange="setClarityPage(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 max-w-xs"></select>
+            <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs card-shadow">
+              <button type="button" data-clarity-tab="overview" onclick="switchClarityTab('overview')" class="px-3.5 py-1.5 rounded-lg font-medium bg-[#0f172a] text-white">Overview &amp; Pages</button>
+              <button type="button" data-clarity-tab="insights" onclick="switchClarityTab('insights')" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900">Insights &amp; Funnel</button>
+              <button type="button" data-clarity-tab="events" onclick="switchClarityTab('events')" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900">Events Feed</button>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-                <button type="button" data-clarity-bg-mode="wireframe" onclick="setClarityBgMode('wireframe')" class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm">Wireframe</button>
-                <button type="button" data-clarity-bg-mode="live" onclick="setClarityBgMode('live')" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Live Page</button>
-              </div>
-              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-                <button type="button" data-clarity-hm-mode="clicks" onclick="setClarityHeatmapMode('clicks')" class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm">Click Heatmap</button>
-                <button type="button" data-clarity-hm-mode="frustration" onclick="setClarityHeatmapMode('frustration')" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Rage &amp; Dead</button>
-                <button type="button" data-clarity-hm-mode="scroll" onclick="setClarityHeatmapMode('scroll')" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Scroll Funnel</button>
-              </div>
-            </div>
+            <button type="button" onclick="openClarityHeatmapPage()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+              <span>Open Live Heatmap →</span>
+            </button>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div class="lg:col-span-7 space-y-2">
-              <div class="relative rounded-xl border border-slate-200/80 bg-slate-50/70 overflow-hidden" style="height:360px;">
-                <iframe id="clarity-live-iframe" src="about:blank" sandbox="allow-scripts allow-same-origin" class="hidden absolute inset-0 w-full h-full border-0 bg-white pointer-events-none"></iframe>
-                <canvas id="tp-heatmap-canvas" height="360" class="relative z-10 w-full h-full block cursor-crosshair"></canvas>
-                <div id="tp-heatmap-tooltip" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg max-w-[220px]"></div>
+          <!-- SECTION 1: OVERVIEW & PAGES -->
+          <div id="clarity-sec-overview" class="space-y-6 animate-fade">
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+                <div class="text-xs font-medium text-slate-500">Tracked Clicks</div>
+                <div id="clarity-kpi-clicks" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</div>
               </div>
-              <div id="clarity-live-note" class="hidden text-[11px] text-slate-500 px-1">
-                Showing live page behind heatmap. If the target site blocks iframe embedding (<code class="font-mono">X-Frame-Options</code>), switch back to Wireframe.
+              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+                <div class="text-xs font-medium text-slate-500">Avg. Scroll Depth</div>
+                <div id="clarity-kpi-scroll" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0%</div>
               </div>
-              <div id="tp-heatmap-legend" class="flex items-center justify-between text-[11px] text-slate-500 px-1">
-                <span>Low density</span>
-                <div class="flex items-center gap-1.5">
-                  <span class="w-24 h-2 rounded-full" style="background:linear-gradient(90deg,#3b82f6,#10b981,#f59e0b,#ef4444)"></span>
-                  <span>High click density</span>
+              <div class="rounded-2xl border border-rose-200/70 bg-rose-50/40 p-4 card-shadow">
+                <div class="text-xs font-medium text-rose-700">Rage Clicks</div>
+                <div id="clarity-kpi-rage" class="text-2xl font-bold text-rose-700 tabular-nums mt-1">0</div>
+              </div>
+              <div class="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-4 card-shadow">
+                <div class="text-xs font-medium text-amber-700">Dead Clicks</div>
+                <div id="clarity-kpi-dead" class="text-2xl font-bold text-amber-700 tabular-nums mt-1">0</div>
+              </div>
+              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+                <div class="text-xs font-medium text-slate-500">Friction Rate</div>
+                <div id="clarity-kpi-friction" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0%</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-8 rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
+                <div class="px-5 py-4 border-b border-slate-200/70 flex items-center justify-between">
+                  <div>
+                    <h3 class="text-sm font-semibold text-slate-900">Pages &amp; Friction</h3>
+                    <p class="text-[11px] text-slate-500">Click any page to open its interactive Live Heatmap</p>
+                  </div>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="border-b border-slate-200/70 text-[11px] text-slate-500 bg-[#fbfcfd]">
+                        <th class="py-2.5 px-4 font-medium">Page URL</th>
+                        <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
+                        <th class="py-2.5 px-4 font-medium text-right">Avg. Scroll</th>
+                        <th class="py-2.5 px-4 font-medium text-right">Rage / Dead</th>
+                        <th class="py-2.5 px-4 font-medium text-right"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="clarity-pages-table-body" class="divide-y divide-slate-200/60"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="lg:col-span-4 space-y-5">
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
+                  <h3 class="text-sm font-semibold text-slate-900">Device Behavior</h3>
+                  <div id="clarity-device-behavior" class="space-y-2.5"></div>
+                </div>
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-slate-900">Top Insight</h3>
+                    <button type="button" onclick="switchClarityTab('insights')" class="text-[11px] font-medium text-slate-500 hover:text-slate-900">View all →</button>
+                  </div>
+                  <div id="clarity-top-insight-preview"></div>
                 </div>
               </div>
             </div>
-            <div class="lg:col-span-5 space-y-4">
-              <div>
-                <h4 class="text-xs font-semibold text-slate-900 uppercase tracking-wider mb-2">Top Clicked Elements</h4>
-                <div id="tp-elements-list" class="space-y-2 max-h-[190px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- SECTION 2: INSIGHTS & FUNNEL -->
+          <div id="clarity-sec-insights" class="hidden space-y-6 animate-fade">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-semibold text-slate-900">UX Insights &amp; Improvements</h3>
+                  <span class="text-[11px] text-slate-400">Auto-detected</span>
+                </div>
+                <div id="clarity-insights-list" class="space-y-2.5"></div>
               </div>
-              <div>
-                <h4 class="text-xs font-semibold text-slate-900 uppercase tracking-wider mb-2">Highest Friction Pages</h4>
-                <div id="clarity-friction-pages" class="space-y-1.5 max-h-[150px] overflow-y-auto pr-1"></div>
+              <div class="lg:col-span-5 space-y-5">
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
+                  <h3 class="text-sm font-semibold text-slate-900">Scroll Reach Funnel</h3>
+                  <div id="clarity-scroll-funnel" class="space-y-2.5"></div>
+                </div>
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+                  <h3 class="text-sm font-semibold text-slate-900">Top Clicked Elements</h3>
+                  <div id="clarity-global-elements" class="space-y-2 max-h-[260px] overflow-y-auto pr-1"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 3: EVENTS FEED -->
+          <div id="clarity-sec-events" class="hidden space-y-6 animate-fade">
+            <div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
+              <div class="px-5 py-3.5 border-b border-slate-200/70 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-slate-900">Recent Behavior Events</h3>
+                <span class="text-[11px] text-slate-400">Latest clicks, rage/dead signals &amp; scroll exits</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200/70 text-[11px] text-slate-500 bg-[#fbfcfd]">
+                      <th class="py-2.5 px-4 font-medium">Signal</th>
+                      <th class="py-2.5 px-4 font-medium">Page</th>
+                      <th class="py-2.5 px-4 font-medium">Element / Depth</th>
+                      <th class="py-2.5 px-4 font-medium">Device</th>
+                      <th class="py-2.5 px-4 font-medium text-right">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody id="clarity-recent-events" class="divide-y divide-slate-200/60"></tbody>
+                </table>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- UX Insights & Scroll/Device Analytics -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-slate-900">UX Insights &amp; Improvements</h3>
-              <span class="text-[11px] text-slate-400">Auto-detected</span>
+        <!-- DEDICATED FULL-HEIGHT INTERACTIVE HEATMAP UNDERPAGE -->
+        <div id="clarity-heatmap-page" class="hidden space-y-4 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 card-shadow">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" onclick="closeClarityHeatmapPage()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+                <span>← Back</span>
+              </button>
+              <select id="clarity-page-select" onchange="setClarityPage(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 max-w-xs"></select>
             </div>
-            <div id="clarity-insights-list" class="space-y-2.5"></div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button type="button" data-clarity-interact="overlay" onclick="setClarityInteractMode(false)" class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm">Heatmap</button>
+                <button type="button" data-clarity-interact="live" onclick="setClarityInteractMode(true)" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Interact with Page</button>
+              </div>
+              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button type="button" data-clarity-hm-mode="clicks" onclick="setClarityHeatmapMode('clicks')" class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm">Clicks</button>
+                <button type="button" data-clarity-hm-mode="frustration" onclick="setClarityHeatmapMode('frustration')" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Rage &amp; Dead</button>
+                <button type="button" data-clarity-hm-mode="scroll" onclick="setClarityHeatmapMode('scroll')" class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Scroll</button>
+              </div>
+              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button type="button" data-clarity-vp="desktop" onclick="setClarityViewport('desktop')" class="px-2 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm" title="Desktop width">Desktop</button>
+                <button type="button" data-clarity-vp="mobile" onclick="setClarityViewport('mobile')" class="px-2 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900" title="Mobile width">Mobile</button>
+              </div>
+              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button type="button" data-clarity-bg-mode="live" onclick="setClarityBgMode('live')" class="px-2 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm">Live</button>
+                <button type="button" data-clarity-bg-mode="wireframe" onclick="setClarityBgMode('wireframe')" class="px-2 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Wireframe</button>
+              </div>
+              <button type="button" onclick="toggleClarityElementsDrawer()" title="Page Elements & Insights" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Elements</button>
+            </div>
           </div>
 
-          <div class="lg:col-span-3 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
-            <h3 class="text-sm font-semibold text-slate-900">Scroll Reach Funnel</h3>
-            <div id="clarity-scroll-funnel" class="space-y-2.5"></div>
-          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div id="clarity-heatmap-stage-col" class="lg:col-span-12 space-y-2">
+              <div id="clarity-heatmap-frame" class="relative mx-auto w-full rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow transition-all duration-200" style="height:640px;">
+                <iframe id="clarity-live-iframe" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" class="absolute inset-0 w-full h-full border-0 bg-white"></iframe>
+                <canvas id="tp-heatmap-canvas" height="640" class="relative z-10 w-full h-full block cursor-crosshair"></canvas>
+                <div id="tp-heatmap-tooltip" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg max-w-[220px]"></div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-1">
+                <span id="clarity-interact-hint">Tip: Switch to <strong>Interact with Page</strong> to accept cookies or scroll the live site, then switch back to <strong>Heatmap</strong>.</span>
+                <div id="tp-heatmap-legend" class="flex items-center gap-2">
+                  <span>Low</span>
+                  <span class="w-20 h-2 rounded-full" style="background:linear-gradient(90deg,#3b82f6,#10b981,#f59e0b,#ef4444)"></span>
+                  <span>High</span>
+                </div>
+              </div>
+            </div>
 
-          <div class="lg:col-span-3 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
-            <h3 class="text-sm font-semibold text-slate-900">Device Behavior</h3>
-            <div id="clarity-device-behavior" class="space-y-2.5"></div>
-          </div>
-        </div>
-
-        <!-- Recent Behavior Events -->
-        <div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
-          <div class="px-5 py-3.5 border-b border-slate-200/70 flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-slate-900">Recent Behavior Events</h3>
-            <span class="text-[11px] text-slate-400">Latest clicks, rage/dead signals &amp; scroll exits</span>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-200/70 text-[11px] text-slate-500 bg-[#fbfcfd]">
-                  <th class="py-2.5 px-4 font-medium">Signal</th>
-                  <th class="py-2.5 px-4 font-medium">Page</th>
-                  <th class="py-2.5 px-4 font-medium">Element / Depth</th>
-                  <th class="py-2.5 px-4 font-medium">Device</th>
-                  <th class="py-2.5 px-4 font-medium text-right">Time</th>
-                </tr>
-              </thead>
-              <tbody id="clarity-recent-events" class="divide-y divide-slate-200/60"></tbody>
-            </table>
+            <div id="clarity-elements-drawer" class="hidden lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h3 class="text-sm font-semibold text-slate-900">Clicked Elements</h3>
+                <button type="button" onclick="toggleClarityElementsDrawer(false)" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+              </div>
+              <div id="tp-elements-list" class="space-y-2 max-h-[540px] overflow-y-auto pr-1"></div>
+            </div>
           </div>
         </div>
       </section>
