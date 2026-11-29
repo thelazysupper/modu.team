@@ -8045,19 +8045,70 @@ function drawLeadsStageChart() {
   }
 }
 
+let leadsViewMode = 'board'; // 'board' | 'list'
+let leadsBoardExpanded = false;
+
+function setLeadsViewMode(mode) {
+  leadsViewMode = mode === 'list' ? 'list' : 'board';
+  renderLeadsView();
+}
+
+function toggleLeadsBoardExpand(forceState) {
+  leadsBoardExpanded = typeof forceState === 'boolean' ? forceState : !leadsBoardExpanded;
+  renderLeadsView();
+}
+
+function moveLeadStage(leadId, newStageId) {
+  const lead = leadEntries.find(l => String(l.id) === String(leadId));
+  if (!lead) return;
+  lead.stageId = isNaN(Number(newStageId)) ? newStageId : Number(newStageId);
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderLeadsView();
+}
+
 function renderLeadsView() {
   const emptyEl = document.getElementById('leads-empty-state');
   const boardEl = document.getElementById('leads-kanban-board');
+  const listEl = document.getElementById('leads-list-view');
   const summaryEl = document.getElementById('leads-pipeline-summary');
+  const boardBtn = document.getElementById('leads-view-board-btn');
+  const listBtn = document.getElementById('leads-view-list-btn');
+  const expandBtn = document.getElementById('leads-expand-btn');
+
+  if (boardBtn && listBtn) {
+    const isList = leadsViewMode === 'list';
+    boardBtn.className = `h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${!isList ? 'bg-[#0f172a] text-white' : 'text-slate-600 hover:text-slate-900'}`;
+    listBtn.className = `h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${isList ? 'bg-[#0f172a] text-white' : 'text-slate-600 hover:text-slate-900'}`;
+  }
+  if (expandBtn) {
+    expandBtn.innerHTML = leadsBoardExpanded
+      ? `<svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 15l7-7 7 7"/></svg><span>Collapse</span>`
+      : `<svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 9l-7 7-7-7"/></svg><span>Expand</span>`;
+  }
+
   if (leadStages.length === 0) {
     emptyEl.classList.remove('hidden');
-    boardEl.classList.add('hidden');
+    boardEl?.classList.add('hidden');
+    listEl?.classList.add('hidden');
     summaryEl?.classList.add('hidden');
     return;
   }
   emptyEl.classList.add('hidden');
-  boardEl.classList.remove('hidden');
   summaryEl?.classList.remove('hidden');
+
+  [boardEl, listEl].forEach(el => {
+    if (!el) return;
+    el.classList.toggle('max-h-[540px]', !leadsBoardExpanded);
+    el.classList.toggle('overflow-y-auto', !leadsBoardExpanded);
+  });
+
+  if (leadsViewMode === 'list') {
+    boardEl?.classList.add('hidden');
+    listEl?.classList.remove('hidden');
+  } else {
+    listEl?.classList.add('hidden');
+    boardEl?.classList.remove('hidden');
+  }
 
   const shades = ['bg-[#7c3aed]', 'bg-[#10b981]', 'bg-[#0ea5e9]', 'bg-[#f59e0b]', 'bg-[#f43f5e]'];
   const shadeHex = ['#7c3aed', '#10b981', '#0ea5e9', '#f59e0b', '#f43f5e'];
@@ -8185,6 +8236,64 @@ function renderLeadsView() {
       </div>
     `;
   }).join('');
+
+  if (listEl) {
+    const sortedLeads = [...leadEntries].sort((a, b) => (b.value || 0) - (a.value || 0));
+    listEl.innerHTML = `
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 z-10 bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+            <tr>
+              <th class="py-2.5 px-4 font-medium">Company</th>
+              <th class="py-2.5 px-4 font-medium">Stage</th>
+              <th class="py-2.5 px-4 font-medium">Channel</th>
+              <th class="py-2.5 px-4 font-medium text-right">Value</th>
+              <th class="py-2.5 px-4 font-medium text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            ${sortedLeads.length ? sortedLeads.map(l => {
+              const logoUrl = l.logo || (l.website ? getLogoUrl(l.website) : '');
+              const initials = (l.company || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+              return `
+                <tr onclick="if(window.getSelection&&window.getSelection().toString())return;openLeadDrawer(${l.id})" class="hover:bg-slate-50/80 cursor-pointer transition-colors">
+                  <td class="py-3 px-4">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      ${logoUrl
+                        ? `<div class="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0"><img src="${logoUrl}" alt="${l.company}" class="w-4 h-4 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[10px] font-bold text-slate-600\\'>${initials}</span>'" /></div>`
+                        : `<div class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 flex items-center justify-center text-[10px] font-bold shrink-0">${initials}</div>`
+                      }
+                      <div class="min-w-0">
+                        <div class="font-semibold text-slate-900 truncate">${l.company || 'Unnamed Lead'}</div>
+                        ${l.contact || l.email ? `<div class="text-[11px] text-slate-400 truncate">${[l.contact, l.email].filter(Boolean).join(' · ')}</div>` : ''}
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4" onclick="event.stopPropagation()">
+                    <select onchange="moveLeadStage(${l.id}, this.value)" class="h-7 px-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800">
+                      ${leadStages.map(st => `<option value="${st.id}" ${String(st.id) === String(l.stageId) ? 'selected' : ''}>${st.name}</option>`).join('')}
+                    </select>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span class="inline-flex items-center gap-1.5 text-slate-700">
+                      ${renderChannelIconHtml(l.channel, 'w-3.5 h-3.5')}
+                      <span>${l.channel || '—'}</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                    ${l.value > 0 ? `${Math.round(l.value).toLocaleString('en-US')} ${currency}` : '—'}
+                  </td>
+                  <td class="py-3 px-4 text-right" onclick="event.stopPropagation()">
+                    <button type="button" onclick="openLeadDrawer(${l.id})" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Open</button>
+                  </td>
+                </tr>
+              `;
+            }).join('') : `<tr><td colspan="5" class="py-10 px-4 text-center text-xs text-slate-400">No leads yet. Click + above to add one.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
 }
 
 let competitorsList = [];
