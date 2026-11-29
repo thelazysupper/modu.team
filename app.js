@@ -2469,19 +2469,32 @@ function renderWishlistView() {
 let activeSettingsCategory = null;
 const WORKSPACE_SETTINGS_KEY = 'modu_workspace_settings';
 const WORKSPACE_APIS_KEY = 'modu_workspace_apis';
+const USER_ACCOUNT_KEY = 'modu_user_account';
 
 let workspaceSettings = (() => {
   try {
     const raw = JSON.parse(localStorage.getItem(WORKSPACE_SETTINGS_KEY) || '{}');
     return {
       name: raw.name || 'Modu',
-      badge: raw.badge || 'Workspace',
       logoUrl: raw.logoUrl || '',
       website: raw.website || '',
       description: raw.description || ''
     };
   } catch {
-    return { name: 'Modu', badge: 'Workspace', logoUrl: '', website: '', description: '' };
+    return { name: 'Modu', logoUrl: '', website: '', description: '' };
+  }
+})();
+
+let userAccountSettings = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(USER_ACCOUNT_KEY) || '{}');
+    return {
+      displayName: raw.displayName || '',
+      role: raw.role || '',
+      email: raw.email || ''
+    };
+  } catch {
+    return { displayName: '', role: '', email: '' };
   }
 })();
 
@@ -2502,6 +2515,11 @@ function persistWorkspaceSettings() {
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
+function persistUserAccount() {
+  try { localStorage.setItem(USER_ACCOUNT_KEY, JSON.stringify(userAccountSettings)); } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
 function persistWorkspaceApis() {
   try { localStorage.setItem(WORKSPACE_APIS_KEY, JSON.stringify(workspaceApis)); } catch {}
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
@@ -2510,9 +2528,9 @@ function persistWorkspaceApis() {
 function applyWorkspaceBranding() {
   const logoWrap = document.getElementById('sidebar-brand-logo-wrap');
   const nameEl = document.getElementById('sidebar-brand-name');
-  const badgeEl = document.getElementById('sidebar-brand-badge');
+  const userEl = document.getElementById('sidebar-user-name');
   if (nameEl) nameEl.textContent = workspaceSettings.name || 'Modu';
-  if (badgeEl) badgeEl.textContent = workspaceSettings.badge || 'Workspace';
+  if (userEl) userEl.textContent = userAccountSettings.displayName || userAccountSettings.email || 'Account';
   if (logoWrap) {
     if (workspaceSettings.logoUrl) {
       logoWrap.innerHTML = `<img src="${workspaceSettings.logoUrl}" alt="${workspaceSettings.name || 'Logo'}" class="w-full h-full object-cover" onerror="this.style.display='none'" />`;
@@ -2580,9 +2598,9 @@ function getSettingsCategories() {
     },
     {
       id: 'account',
-      title: 'Account & Session',
-      desc: 'Workspace sync status and session controls',
-      summary: 'Active',
+      title: 'Account & Profile',
+      desc: 'Your name, role, email, and session controls',
+      summary: userAccountSettings.displayName || 'Set Name',
       icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>'
     }
   ];
@@ -2604,15 +2622,25 @@ function closeSettingsCategory() {
   syncRouteUrl('/settings');
 }
 
+function saveSettingsAccount() {
+  const displayName = (document.getElementById('set-acc-name')?.value || '').trim();
+  const role = (document.getElementById('set-acc-role')?.value || '').trim();
+  const email = (document.getElementById('set-acc-email')?.value || '').trim();
+  userAccountSettings = { ...userAccountSettings, displayName, role, email };
+  persistUserAccount();
+  applyWorkspaceBranding();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast('Account profile saved', 'success');
+}
+
 function saveSettingsWorkspace() {
   const name = (document.getElementById('set-ws-name')?.value || '').trim() || 'Modu';
-  const badge = (document.getElementById('set-ws-badge')?.value || '').trim() || 'Workspace';
   const logoUrl = (document.getElementById('set-ws-logo')?.value || '').trim();
   const desc = (document.getElementById('set-ws-desc')?.value || '').trim();
   const yr = document.getElementById('set-ws-year')?.value;
   const dom = (document.getElementById('set-ws-domain')?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
 
-  workspaceSettings = { ...workspaceSettings, name, badge, logoUrl, website: dom, description: desc };
+  workspaceSettings = { ...workspaceSettings, name, logoUrl, website: dom, description: desc };
   persistWorkspaceSettings();
   applyWorkspaceBranding();
 
@@ -2850,10 +2878,6 @@ function renderSettingsView() {
             <input id="set-ws-name" type="text" value="${workspaceSettings.name || 'Modu'}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
           </div>
           <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Badge Label</label>
-            <input id="set-ws-badge" type="text" value="${workspaceSettings.badge || 'Workspace'}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
-          </div>
-          <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Website Domain</label>
             <input id="set-ws-domain" type="text" value="${dom}" placeholder="example.com" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
           </div>
@@ -3029,12 +3053,25 @@ function renderSettingsView() {
     `;
   } else {
     subBody.innerHTML = `
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex items-center justify-between gap-4">
-        <div>
-          <div class="text-sm font-medium text-slate-900">${workspaceSettings.name || 'Modu'} Workspace Session</div>
-          <div class="text-xs text-slate-500 mt-0.5">Signed in and syncing workspace preferences</div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Your Name</label>
+            <input id="set-acc-name" type="text" value="${userAccountSettings.displayName || ''}" placeholder="e.g. Ola Nordmann" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Role / Title</label>
+            <input id="set-acc-role" type="text" value="${userAccountSettings.role || ''}" placeholder="e.g. Marketing Lead" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Email</label>
+            <input id="set-acc-email" type="email" value="${userAccountSettings.email || ''}" placeholder="name@company.com" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
         </div>
-        <button type="button" onclick="handleLogout()" class="h-8 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium">Sign Out</button>
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+          <button type="button" onclick="handleLogout()" class="h-8 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium">Sign Out</button>
+          <button type="button" onclick="saveSettingsAccount()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Account</button>
+        </div>
       </div>
     `;
   }

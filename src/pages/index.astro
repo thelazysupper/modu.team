@@ -129,7 +129,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <span id="sidebar-brand-name" class="sidebar-label text-sm font-semibold tracking-tight text-slate-900 truncate">Modu</span>
           </button>
           <div class="flex items-center gap-1.5 shrink-0">
-            <span id="sidebar-brand-badge" class="sidebar-label text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/60">Workspace</span>
             <button
               id="sidebar-toggle-btn"
               onclick="toggleSidebar()"
@@ -199,7 +198,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <div class="p-3 border-t border-slate-200/70">
         <div id="sidebar-footer-row" class="px-2.5 py-1.5 text-[11px] text-slate-400 flex items-center justify-between gap-2">
-          <span class="sidebar-label truncate">Modu Workspace</span>
+          <button type="button" id="sidebar-user-name" onclick="openSection('settings', 'account')" title="Account Settings" class="sidebar-label truncate text-left hover:text-slate-700 transition-colors">Account</button>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="theme-toggle-btn" type="button" onclick="toggleDarkMode()" title="Toggle dark mode" aria-label="Toggle dark mode" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors">
               <svg id="theme-toggle-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
