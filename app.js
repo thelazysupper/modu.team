@@ -15859,6 +15859,24 @@ function buildGeminiWorkspaceContext() {
     channels,
     totalLeads: (leadEntries || []).length,
     pipelineValue: (leadEntries || []).reduce((a, l) => a + (Number(l.value) || 0), 0),
+    leads: (leadEntries || []).slice(0, 40).map(l => ({
+      id: l.id,
+      company: l.company,
+      website: l.website || '',
+      country: l.country || '',
+      quality: l.quality || '',
+      summary: l.summary || '',
+      value: Number(l.value) || 0,
+      channel: l.channel || '',
+      stageId: l.stageId || ''
+    })),
+    leadStages: (leadStages || []).map(s => ({ id: s.id, name: s.name })),
+    competitors: (typeof competitorsList !== 'undefined' && Array.isArray(competitorsList) ? competitorsList : []).slice(0, 20).map(c => ({
+      id: c.id,
+      name: c.name,
+      website: c.website || c.url || '',
+      summary: c.summary || c.description || ''
+    })),
     activeTrafficDomain: typeof activeTrafficDomain !== 'undefined' ? activeTrafficDomain : '',
     trafficSummary: activeTraffic ? {
       totalVisits: activeTraffic.totalVisits,
@@ -15874,10 +15892,20 @@ function buildGeminiWorkspaceContext() {
   };
 }
 
-function applyGeminiWorkspaceActions(actions) {
+async function applyGeminiWorkspaceActions(actions) {
   const applied = [];
-  (actions || []).forEach(act => {
-    if (!act || !act.type) return;
+  const findLead = (act) => {
+    const compNeedle = String(act.company || '').trim().toLowerCase();
+    const webNeedle = String(act.website || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    return (leadEntries || []).find(l => {
+      if (act.id && String(l.id) === String(act.id)) return true;
+      if (compNeedle && String(l.company || '').trim().toLowerCase() === compNeedle) return true;
+      if (webNeedle && String(l.website || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') === webNeedle) return true;
+      return false;
+    });
+  };
+  for (const act of (actions || [])) {
+    if (!act || !act.type) continue;
     if (act.type === 'navigate' && act.target) {
       if (act.target === 'home') openHome();
       else if (act.target === 'settings') openSection('settings');
@@ -15893,6 +15921,22 @@ function applyGeminiWorkspaceActions(actions) {
       if (typeof renderHomeView === 'function') renderHomeView();
       if (typeof renderChannelsView === 'function') renderChannelsView();
       applied.push(`Budget ${yr} → ${Math.round(Number(act.amount)).toLocaleString('en-US')} ${currency}`);
+    } else if (act.type === 'set_channel_budget' && act.channel && !isNaN(Number(act.amount))) {
+      const yr = String(act.year || budgetYear);
+      if (typeof ensureChannelExists === 'function') ensureChannelExists(act.channel);
+      const ch = (channelsList || []).find(c => String(c.name || '').toLowerCase() === String(act.channel).trim().toLowerCase());
+      const chName = ch ? ch.name : act.channel.trim();
+      if (typeof ensureReportsBudgetRow === 'function') {
+        const row = ensureReportsBudgetRow(yr, chName);
+        const total = Math.max(0, Math.round(Number(act.amount)));
+        const base = Math.floor(total / 12);
+        const rem = total - base * 12;
+        row.planned = Array.from({ length: 12 }, (_, idx) => base + (idx < rem ? 1 : 0));
+      }
+      if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+      if (typeof renderHomeView === 'function') renderHomeView();
+      if (typeof renderChannelsView === 'function') renderChannelsView();
+      applied.push(`${chName} (${yr}) → ${Math.round(Number(act.amount)).toLocaleString('en-US')} ${currency}`);
     } else if (act.type === 'set_currency' && act.currency) {
       currency = act.currency;
       if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
@@ -15904,11 +15948,44 @@ function applyGeminiWorkspaceActions(actions) {
       if (ch && act.category) ch.type = act.category;
       if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
       if (typeof renderChannelsView === 'function') renderChannelsView();
+      if (typeof renderSettingsChannelsSection === 'function') renderSettingsChannelsSection();
       applied.push(`Added channel ${act.name}`);
+    } else if (act.type === 'rename_channel' && act.oldName && act.newName) {
+      const oldNeedle = String(act.oldName).trim().toLowerCase();
+      const ch = (channelsList || []).find(c => String(c.name || '').trim().toLowerCase() === oldNeedle);
+      if (ch) {
+        const prev = ch.name;
+        const next = String(act.newName).trim();
+        ch.name = next;
+        (leadEntries || []).forEach(l => { if (l.channel === prev) l.channel = next; });
+        Object.keys(budgetData || {}).forEach(yr => {
+          if (budgetData[yr] && budgetData[yr][prev]) {
+            budgetData[yr][next] = budgetData[yr][prev];
+            delete budgetData[yr][prev];
+          }
+        });
+        if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+        if (typeof renderChannelsView === 'function') renderChannelsView();
+        if (typeof renderSettingsChannelsSection === 'function') renderSettingsChannelsSection();
+        applied.push(`Renamed ${prev} → ${next}`);
+      }
+    } else if (act.type === 'delete_channel' && act.name) {
+      const needle = String(act.name).trim().toLowerCase();
+      const ch = (channelsList || []).find(c => String(c.name || '').trim().toLowerCase() === needle);
+      if (ch && typeof deleteSettingsChannel === 'function') {
+        deleteSettingsChannel(ch.id);
+        applied.push(`Deleted channel ${ch.name}`);
+      }
     } else if (act.type === 'add_lead' && act.company) {
+      const site = act.website ? (typeof normalizeWebsiteUrl === 'function' ? normalizeWebsiteUrl(act.website) : act.website) : '';
+      const q = ['high', 'medium', 'low'].includes(String(act.quality || '').toLowerCase()) ? String(act.quality).toLowerCase() : '';
       leadEntries.unshift({
         id: Date.now(),
         company: act.company,
+        website: site,
+        country: act.country || '',
+        quality: q,
+        summary: act.summary || '',
         channel: act.channel || (channelsList[0]?.name || 'Direct'),
         value: Number(act.value) || 0,
         stageId: leadStages[0]?.id || 'new',
@@ -15917,6 +15994,113 @@ function applyGeminiWorkspaceActions(actions) {
       if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
       if (typeof renderLeadsView === 'function') renderLeadsView();
       applied.push(`Added lead ${act.company}`);
+    } else if (act.type === 'update_lead') {
+      const lead = findLead(act);
+      if (lead) {
+        if (act.website) lead.website = typeof normalizeWebsiteUrl === 'function' ? normalizeWebsiteUrl(act.website) : act.website;
+        if (act.country !== undefined) lead.country = String(act.country || '').trim();
+        if (act.summary !== undefined) lead.summary = String(act.summary || '').trim();
+        if (act.quality && ['high', 'medium', 'low'].includes(String(act.quality).toLowerCase())) {
+          lead.quality = String(act.quality).toLowerCase();
+        }
+        if (act.value !== undefined && !isNaN(Number(act.value))) lead.value = Number(act.value);
+        if (act.stage) {
+          const stNeedle = String(act.stage).trim().toLowerCase();
+          const st = (leadStages || []).find(s => String(s.id).toLowerCase() === stNeedle || String(s.name || '').trim().toLowerCase() === stNeedle);
+          if (st) lead.stageId = st.id;
+        }
+        if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+        if (typeof renderLeadsView === 'function') renderLeadsView();
+        applied.push(`Updated ${lead.company}`);
+      }
+    } else if (act.type === 'enrich_lead') {
+      const lead = findLead(act);
+      if (lead && typeof runLeadGeminiEnrich === 'function') {
+        try {
+          const enriched = await runLeadGeminiEnrich({
+            website: lead.website || act.website || '',
+            company: lead.company || act.company || '',
+            value: lead.value || 0,
+            channel: lead.channel || ''
+          });
+          if (enriched) {
+            if (enriched.company) lead.company = enriched.company;
+            if (enriched.website) lead.website = enriched.website;
+            if (enriched.summary) lead.summary = enriched.summary;
+            if (enriched.country) lead.country = enriched.country;
+            if (enriched.quality) lead.quality = enriched.quality;
+            if (lead.website && typeof getLogoUrl === 'function') lead.logoUrl = getLogoUrl(lead.website);
+            if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+            if (typeof renderLeadsView === 'function') renderLeadsView();
+            applied.push(`Enriched ${lead.company}`);
+          }
+        } catch (err) {
+          console.warn('enrich_lead action failed:', err);
+        }
+      }
+    } else if (act.type === 'enrich_all_leads') {
+      if (typeof runLeadGeminiEnrich === 'function') {
+        const onlyMissing = act.onlyMissing !== false;
+        const targets = (leadEntries || [])
+          .filter(l => !onlyMissing || !l.summary || !l.country || !l.quality)
+          .slice(0, 10);
+        let count = 0;
+        for (const lead of targets) {
+          try {
+            const enriched = await runLeadGeminiEnrich({
+              website: lead.website || '',
+              company: lead.company || '',
+              value: lead.value || 0,
+              channel: lead.channel || ''
+            });
+            if (enriched) {
+              if (enriched.company) lead.company = enriched.company;
+              if (enriched.website) lead.website = enriched.website;
+              if (enriched.summary) lead.summary = enriched.summary;
+              if (enriched.country) lead.country = enriched.country;
+              if (enriched.quality) lead.quality = enriched.quality;
+              if (lead.website && typeof getLogoUrl === 'function') lead.logoUrl = getLogoUrl(lead.website);
+              count++;
+            }
+          } catch (err) {
+            console.warn('enrich_all_leads item failed:', err);
+          }
+        }
+        if (count > 0) {
+          if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+          if (typeof renderLeadsView === 'function') renderLeadsView();
+          applied.push(`Enriched ${count} lead${count === 1 ? '' : 's'}`);
+        }
+      }
+    } else if (act.type === 'enrich_competitor' && (act.name || act.website)) {
+      const list = typeof competitorsList !== 'undefined' && Array.isArray(competitorsList) ? competitorsList : [];
+      const needle = String(act.name || '').trim().toLowerCase();
+      const webNeedle = String(act.website || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      const comp = list.find(c =>
+        (needle && String(c.name || '').trim().toLowerCase() === needle) ||
+        (webNeedle && String(c.website || c.url || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') === webNeedle)
+      );
+      try {
+        const r = await fetch('/api/gemini-assist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'enrich_competitor',
+            name: comp?.name || act.name || '',
+            website: comp?.website || comp?.url || act.website || '',
+            geminiApiKey: getGeminiChatApiKey()
+          })
+        });
+        const data = await r.json();
+        if (r.ok && data?.ok && data.competitor && comp) {
+          Object.assign(comp, data.competitor);
+          if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+          if (typeof renderCompetitorsView === 'function') renderCompetitorsView();
+          applied.push(`Enriched ${comp.name || act.name}`);
+        }
+      } catch (err) {
+        console.warn('enrich_competitor action failed:', err);
+      }
     } else if (act.type === 'set_workspace') {
       if (typeof workspaceSettings === 'object') {
         if (act.name) workspaceSettings.name = act.name;
@@ -15926,7 +16110,7 @@ function applyGeminiWorkspaceActions(actions) {
         applied.push('Updated workspace settings');
       }
     }
-  });
+  }
   return applied;
 }
 
@@ -15935,14 +16119,14 @@ function renderGeminiChatMessages() {
   if (!el) return;
   if (!geminiChatHistory.length) {
     const prompts = [
+      'Enrich my leads with Gemini',
       'Summarize my budget & ROI',
       'Which channel has best CPL?',
-      'Switch to dark mode',
       'Open Clarity & Heatmaps'
     ];
     el.innerHTML = `
       <div class="space-y-2.5 py-2">
-        <div class="text-slate-500 leading-relaxed">Ask me about your budgets, channels, leads, or traffic — or tell me to update settings and navigate.</div>
+        <div class="text-slate-500 leading-relaxed">Ask me about your budgets, channels, leads, or traffic — or tell me to enrich records, update settings, and navigate.</div>
         <div class="flex flex-wrap gap-1.5">
           ${prompts.map(p => `<button type="button" onclick="sendGeminiWorkspaceChat('${p.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 transition-colors">${p}</button>`).join('')}
         </div>
@@ -15989,7 +16173,7 @@ async function sendGeminiWorkspaceChat(prefillText = null) {
     if (!r.ok || !data.ok) {
       geminiChatHistory.push({ role: 'assistant', text: data?.error || 'Could not reach Gemini. Add your Gemini API key in Settings → APIs & Keys.' });
     } else {
-      const applied = applyGeminiWorkspaceActions(data.actions || []);
+      const applied = await applyGeminiWorkspaceActions(data.actions || []);
       geminiChatHistory.push({ role: 'assistant', text: data.reply || 'Done.', applied });
     }
   } catch (err) {

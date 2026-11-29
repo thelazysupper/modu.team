@@ -169,13 +169,20 @@ Return ONLY a valid JSON object with this exact shape:
   "actions": []
 }
 
-Supported action objects you may include in "actions" ONLY when the user asks to change, add, or navigate to something:
-- {"type":"navigate","target":"home"|"channels"|"budget"|"leads"|"traffic"|"clarity"|"competitors"|"settings"}
+Supported action objects you may include in "actions" ONLY when the user asks to change, enrich, add, delete, or navigate to something:
+- {"type":"navigate","target":"home"|"channels"|"budget"|"leads"|"intent"|"contacts"|"integrations"|"traffic"|"clarity"|"competitors"|"settings"}
 - {"type":"set_theme","dark":true|false}
 - {"type":"set_budget","amount":500000,"year":"2026"}
+- {"type":"set_channel_budget","channel":"Meta Ads","amount":120000,"year":"2026"}
 - {"type":"set_currency","currency":"kr"|"EUR"|"USD"|"SEK"|"DKK"}
 - {"type":"add_channel","name":"LinkedIn Ads","category":"Paid Social"|"Paid Search"|"Organic"|"Outbound"|"Partner"|"Direct"|"Other"}
-- {"type":"add_lead","company":"Acme AS","channel":"LinkedIn Ads","value":50000}
+- {"type":"rename_channel","oldName":"Old Name","newName":"New Name"}
+- {"type":"delete_channel","name":"Channel Name"}
+- {"type":"add_lead","company":"Acme AS","website":"https://acme.no","channel":"LinkedIn Ads","value":50000,"country":"Norway","quality":"high"|"medium"|"low","summary":"Optional short summary"}
+- {"type":"update_lead","company":"Acme AS","website":"https://acme.no","country":"Norway","quality":"high"|"medium"|"low","summary":"...","value":50000,"stage":"Qualified"}
+- {"type":"enrich_lead","company":"Acme AS","website":"https://acme.no"}
+- {"type":"enrich_all_leads","onlyMissing":true}
+- {"type":"enrich_competitor","name":"Competitor Name","website":"https://competitor.com"}
 - {"type":"set_workspace","name":"My Company","website":"example.com"}`;
 
     const result = await runInteraction(prompt, apiKey, false);
