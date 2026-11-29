@@ -3567,6 +3567,34 @@ notify pgrst, 'reload schema';</pre>
         <div id="wishlist-grid" class="space-y-3"></div>
       </section>
 
+      <!-- VIEW 3B: SETTINGS (Categorized List + Underpages) -->
+      <section id="view-settings" class="hidden max-w-3xl mx-auto space-y-6 animate-fade">
+        <div id="settings-list-view" class="space-y-5">
+          <div class="pb-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-bold tracking-tight text-slate-900">Settings</h1>
+              <p class="text-xs text-slate-500 mt-0.5">Choose a category to configure</p>
+            </div>
+          </div>
+          <div id="settings-category-list" class="rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-200/70 overflow-hidden card-shadow"></div>
+        </div>
+
+        <div id="settings-subpage-view" class="hidden space-y-5 animate-fade">
+          <div class="pb-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <button type="button" onclick="closeSettingsCategory()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors shrink-0">
+                <span>← Settings</span>
+              </button>
+              <div class="min-w-0">
+                <h1 id="settings-subpage-title" class="text-lg font-bold tracking-tight text-slate-900 truncate"></h1>
+                <p id="settings-subpage-desc" class="text-xs text-slate-500 truncate"></p>
+              </div>
+            </div>
+          </div>
+          <div id="settings-subpage-body" class="space-y-4"></div>
+        </div>
+      </section>
+
       <!-- VIEW 4: GENERIC SECTION -->
       <section id="view-generic-section" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div class="space-y-1">

@@ -707,7 +707,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -900,7 +900,7 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       return;
     }
     if (head === 'wishlist' || head === 'settings') {
-      openSection(head);
+      openSection(head, segs[1] || null);
       return;
     }
     openHub();
@@ -2293,11 +2293,293 @@ function renderWishlistView() {
   `).join('');
 }
 
-function openSection(sec) {
+let activeSettingsCategory = null;
+
+function getSettingsCategories() {
+  const dark = typeof isDarkTheme === 'function' && isDarkTheme();
+  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : 'modu.team';
+  const curBudget = Math.round(budgetTotalByYear[budgetYear] || 0).toLocaleString('en-US');
+  return [
+    {
+      id: 'workspace',
+      title: 'Workspace & Fiscal Year',
+      desc: 'Default year, primary domain, and workspace identity',
+      summary: `${budgetYear} · ${dom}`,
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>'
+    },
+    {
+      id: 'appearance',
+      title: 'Appearance & Layout',
+      desc: 'Light or dark theme and sidebar preferences',
+      summary: dark ? 'Dark' : 'Light',
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>'
+    },
+    {
+      id: 'currency',
+      title: 'Budget & Currency',
+      desc: 'Display currency and annual budget target',
+      summary: `${currency} · ${curBudget} ${currency}`,
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'
+    },
+    {
+      id: 'tracking',
+      title: 'Tracking & Clarity',
+      desc: 'Install script, tracked domains, and heatmap collection',
+      summary: dom,
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>'
+    },
+    {
+      id: 'data',
+      title: 'Data & Exports',
+      desc: 'Workspace backup, report export, and local cache',
+      summary: 'JSON / Report',
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>'
+    },
+    {
+      id: 'account',
+      title: 'Account & Session',
+      desc: 'Workspace sync status and session controls',
+      summary: 'Active',
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>'
+    }
+  ];
+}
+
+function openSettingsCategory(catId) {
+  activeSettingsCategory = catId || null;
+  renderSettingsView();
+  syncRouteUrl(activeSettingsCategory ? `/settings/${activeSettingsCategory}` : '/settings');
+}
+
+function closeSettingsCategory() {
+  activeSettingsCategory = null;
+  renderSettingsView();
+  syncRouteUrl('/settings');
+}
+
+function saveSettingsWorkspace() {
+  const yr = document.getElementById('set-ws-year')?.value;
+  const dom = (document.getElementById('set-ws-domain')?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+  if (yr && yr !== budgetYear) {
+    budgetYear = yr;
+    try { localStorage.setItem(WORKSPACE_YEAR_STORAGE_KEY, yr); } catch {}
+  }
+  if (dom && typeof trafficDomains !== 'undefined') {
+    if (!trafficDomains.includes(dom)) trafficDomains.unshift(dom);
+    activeTrafficDomain = dom;
+  }
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast('Workspace settings saved', 'success');
+}
+
+function saveSettingsCurrency() {
+  const cur = document.getElementById('set-cur-select')?.value;
+  const bud = Number(document.getElementById('set-cur-budget')?.value);
+  if (cur) currency = cur;
+  if (!isNaN(bud) && bud >= 0) budgetTotalByYear[budgetYear] = bud;
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast('Budget & currency settings saved', 'success');
+}
+
+function exportWorkspaceJsonBackup() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    budgetYear,
+    currency,
+    budgetTotalByYear,
+    budgetData,
+    channelsList,
+    leadEntries,
+    integrationsList
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `modu-workspace-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (typeof showToast === 'function') showToast('Workspace backup downloaded', 'success');
+}
+
+function clearLocalTrafficCache() {
+  if (typeof trafficLiveCache === 'object' && trafficLiveCache) {
+    Object.keys(trafficLiveCache).forEach(k => delete trafficLiveCache[k]);
+  }
+  if (typeof showToast === 'function') showToast('Traffic cache cleared', 'success');
+}
+
+function renderSettingsView() {
+  const listWrap = document.getElementById('settings-list-view');
+  const subWrap = document.getElementById('settings-subpage-view');
+  const listEl = document.getElementById('settings-category-list');
+  const subTitle = document.getElementById('settings-subpage-title');
+  const subDesc = document.getElementById('settings-subpage-desc');
+  const subBody = document.getElementById('settings-subpage-body');
+  if (!listWrap || !subWrap || !listEl || !subBody) return;
+
+  const cats = getSettingsCategories();
+  if (!activeSettingsCategory) {
+    listWrap.classList.remove('hidden');
+    subWrap.classList.add('hidden');
+    listEl.innerHTML = cats.map(c => `
+      <button type="button" onclick="openSettingsCategory('${c.id}')" class="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50/80 transition-colors group">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/70 text-slate-600 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">${c.icon}</svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-slate-900 group-hover:underline underline-offset-2">${c.title}</div>
+            <div class="text-xs text-slate-500 truncate mt-0.5">${c.desc}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-medium text-slate-600">${c.summary}</span>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5l7 7-7 7"/></svg>
+        </div>
+      </button>
+    `).join('');
+    return;
+  }
+
+  const cat = cats.find(c => c.id === activeSettingsCategory) || cats[0];
+  listWrap.classList.add('hidden');
+  subWrap.classList.remove('hidden');
+  if (subTitle) subTitle.textContent = cat.title;
+  if (subDesc) subDesc.textContent = cat.desc;
+
+  const dark = typeof isDarkTheme === 'function' && isDarkTheme();
+  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : 'modu.team';
+
+  if (cat.id === 'workspace') {
+    subBody.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Default Fiscal Year</label>
+            <select id="set-ws-year" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">
+              ${['2025', '2026', '2027'].map(y => `<option value="${y}" ${budgetYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Website Domain</label>
+            <input id="set-ws-domain" type="text" value="${dom}" placeholder="example.com" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+        </div>
+        <div class="flex justify-end pt-2 border-t border-slate-100">
+          <button type="button" onclick="saveSettingsWorkspace()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Changes</button>
+        </div>
+      </div>
+    `;
+  } else if (cat.id === 'appearance') {
+    subBody.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow divide-y divide-slate-100">
+        <div class="py-3 first:pt-0 flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium text-slate-900">Theme</div>
+            <div class="text-xs text-slate-500">Switch between Light and Dark mode</div>
+          </div>
+          <button type="button" onclick="toggleDarkMode(); renderSettingsView();" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800">${dark ? 'Switch to Light' : 'Switch to Dark'}</button>
+        </div>
+        <div class="py-3 last:pb-0 flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium text-slate-900">Sidebar</div>
+            <div class="text-xs text-slate-500">Collapse or expand the left navigation rail</div>
+          </div>
+          <button type="button" onclick="toggleSidebar(); renderSettingsView();" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800">${sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}</button>
+        </div>
+      </div>
+    `;
+  } else if (cat.id === 'currency') {
+    subBody.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Display Currency</label>
+            <select id="set-cur-select" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900">
+              ${['kr', 'EUR', 'USD', 'SEK', 'DKK'].map(c => `<option value="${c}" ${currency === c ? 'selected' : ''}>${c}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Annual Budget Target (${budgetYear})</label>
+            <input id="set-cur-budget" type="number" min="0" step="1000" value="${Math.round(budgetTotalByYear[budgetYear] || 0)}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 tabular-nums" />
+          </div>
+        </div>
+        <div class="flex justify-end pt-2 border-t border-slate-100">
+          <button type="button" onclick="saveSettingsCurrency()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Budget & Currency</button>
+        </div>
+      </div>
+    `;
+  } else if (cat.id === 'tracking') {
+    const snippet = typeof getTrafficSnippetHtml === 'function' ? getTrafficSnippetHtml(dom) : '';
+    subBody.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div>
+          <div class="text-sm font-medium text-slate-900">Install Script (${dom})</div>
+          <p class="text-xs text-slate-500 mt-0.5">Includes pageviews, scroll depth, click heatmaps, rage clicks, and dead clicks.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <code class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-800 overflow-x-auto whitespace-nowrap">${snippet.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code>
+          <button type="button" onclick="copyTrafficSnippet(this)" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium shrink-0">Copy Script</button>
+        </div>
+        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+          <span class="text-xs text-slate-500">Manage tracked domains in Traffic</span>
+          <button type="button" onclick="openApp('traffic')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Open Traffic →</button>
+        </div>
+      </div>
+    `;
+  } else if (cat.id === 'data') {
+    subBody.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow divide-y divide-slate-100">
+        <div class="py-3 first:pt-0 flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium text-slate-900">Export Workspace Backup</div>
+            <div class="text-xs text-slate-500">Download all budgets, channels, leads, and integrations as JSON</div>
+          </div>
+          <button type="button" onclick="exportWorkspaceJsonBackup()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Download JSON</button>
+        </div>
+        <div class="py-3 flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium text-slate-900">Custom Report Builder</div>
+            <div class="text-xs text-slate-500">Generate formatted reports of selected metrics</div>
+          </div>
+          <button type="button" onclick="openCustomReportModal()" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800">Open Export →</button>
+        </div>
+        <div class="py-3 last:pb-0 flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium text-slate-900">Clear Traffic Cache</div>
+            <div class="text-xs text-slate-500">Force fresh fetch from Supabase on next Traffic load</div>
+          </div>
+          <button type="button" onclick="clearLocalTrafficCache()" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800">Clear Cache</button>
+        </div>
+      </div>
+    `;
+  } else {
+    subBody.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex items-center justify-between gap-4">
+        <div>
+          <div class="text-sm font-medium text-slate-900">Modu Workspace Session</div>
+          <div class="text-xs text-slate-500 mt-0.5">Signed in and syncing workspace preferences</div>
+        </div>
+        <button type="button" onclick="handleLogout()" class="h-8 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium">Sign Out</button>
+      </div>
+    `;
+  }
+}
+
+function openSection(sec, subCat = null) {
   hideAllViews();
   if (sec === 'wishlist') {
     document.getElementById('view-wishlist').classList.remove('hidden');
     renderWishlistView();
+    syncRouteUrl('/wishlist');
+  } else if (sec === 'settings') {
+    activeSettingsCategory = subCat || null;
+    document.getElementById('view-settings').classList.remove('hidden');
+    renderSettingsView();
+    syncRouteUrl(activeSettingsCategory ? `/settings/${activeSettingsCategory}` : '/settings');
   } else {
     document.getElementById('view-generic-section').classList.remove('hidden');
     const titles = {
@@ -2306,9 +2588,9 @@ function openSection(sec) {
     };
     document.getElementById('generic-section-title').textContent = titles[sec].t;
     document.getElementById('generic-section-desc').textContent = titles[sec].d;
+    syncRouteUrl(`/${sec}`);
   }
   setActiveNavHighlight(`nav-${sec}`);
-  syncRouteUrl(`/${sec}`);
 }
 
 function formatCurrency(amount) {
