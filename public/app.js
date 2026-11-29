@@ -233,14 +233,6 @@ const apps = [
     description: 'Track competitors, positioning, pricing, strengths, weaknesses, and channel overlap synced with Channels.',
     illustration: illustrations.competitors,
     actionType: 'open'
-  },
-  {
-    id: 'ai-assistant',
-    title: 'AI Marketing Assistant',
-    status: 'Planned',
-    description: 'Unified AI assistant for automating repetitive marketing workflows and tasks.',
-    illustration: illustrations.assistant,
-    actionType: 'open'
   }
 ];
 
@@ -8754,7 +8746,7 @@ async function fetchTrafficForActiveDomain(opts = {}) {
           .select('event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,meta,created_at')
           .eq('domain', domain)
           .gte('created_at', sinceIso)
-          .order('created_at', { ascending: true })
+          .order('created_at', { ascending: false })
           .limit(5000);
         if (sbErr && /meta/i.test(sbErr.message || '')) {
           ({ data: sbRows, error: sbErr } = await client
@@ -8762,7 +8754,7 @@ async function fetchTrafficForActiveDomain(opts = {}) {
             .select('event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at')
             .eq('domain', domain)
             .gte('created_at', sinceIso)
-            .order('created_at', { ascending: true })
+            .order('created_at', { ascending: false })
             .limit(5000));
         }
         if (sbErr) {
@@ -8771,7 +8763,7 @@ async function fetchTrafficForActiveDomain(opts = {}) {
             showToast(`Supabase error: ${sbErr.message}`, 'error');
           }
         } else if (Array.isArray(sbRows)) {
-          resolvedData = aggregateTrafficRowsClient(sbRows, range);
+          resolvedData = aggregateTrafficRowsClient(sbRows.slice().reverse(), range);
         }
       }
     }

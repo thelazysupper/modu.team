@@ -336,14 +336,14 @@ export default async function handler(req, res) {
   if (url && key) {
     try {
       const baseCols = 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at';
-      const qMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols},meta&order=created_at.asc&limit=5000`;
+      const qMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols},meta&order=created_at.desc&limit=5000`;
       let r = await fetch(qMeta, {
         headers: { apikey: key, Authorization: `Bearer ${key}` }
       });
       if (!r.ok) {
         const errTxt = await r.text();
         if (/meta/i.test(errTxt)) {
-          const qNoMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols}&order=created_at.asc&limit=5000`;
+          const qNoMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols}&order=created_at.desc&limit=5000`;
           r = await fetch(qNoMeta, {
             headers: { apikey: key, Authorization: `Bearer ${key}` }
           });
@@ -354,7 +354,8 @@ export default async function handler(req, res) {
         }
       }
       if (r.ok) {
-        rows = await r.json();
+        const fetched = await r.json();
+        rows = Array.isArray(fetched) ? fetched.reverse() : [];
       } else if (!setupRequired) {
         setupRequired = true;
         storage = 'memory';
