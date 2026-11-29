@@ -3071,52 +3071,64 @@ notify pgrst, 'reload schema';</pre>
               </div>
             </div>
 
-            <div id="mr-filter-panel" class="hidden rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 flex flex-wrap items-center gap-2.5 animate-fade">
-              <select id="mr-view-mode" onchange="handleReportsViewModeChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                <option value="monthly" selected>Monthly (12 mo)</option>
-                <option value="quarterly">Quarterly (Q1–Q4)</option>
-                <option value="month_channels">Single Month (by Channel)</option>
-                <option value="channels">By Channel (Full Year)</option>
-              </select>
-              <select id="mr-month-select" onchange="handleReportsMonthChange()" class="hidden h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                <option value="0">Jan</option><option value="1">Feb</option><option value="2">Mar</option>
-                <option value="3">Apr</option><option value="4">May</option><option value="5">Jun</option>
-                <option value="6">Jul</option><option value="7">Aug</option><option value="8">Sep</option>
-                <option value="9">Oct</option><option value="10">Nov</option><option value="11">Dec</option>
-              </select>
-              <select id="mr-chart-metric" onchange="handleReportsMetricChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                <option value="cost" selected>Cost (NOK)</option>
-                <option value="leads">Leads</option>
-                <option value="pipeline">Pipeline Value (NOK)</option>
-                <option value="cpl">CPL (NOK / Lead)</option>
-                <option value="ctr">CTR (%)</option>
-                <option value="engagement_rate">Engagement Rate (%)</option>
-                <option value="clicks">Clicks</option>
-                <option value="impressions">Impressions</option>
-                <option value="conversions">Conversions</option>
-                <option value="roas">ROAS (x)</option>
-              </select>
-              <select id="mr-compare-mode" onchange="handleReportsCompareModeChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                <option value="" selected>Compare: Default</option>
-                <option value="year">Compare: Year vs Year</option>
-                <option value="metric">Compare: Cost vs Result / Metric</option>
-              </select>
-              <select id="mr-compare-year" onchange="handleReportsCompareYearChange()" class="hidden h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                <option value="">Select Year...</option>
-                <option value="2025">vs 2025</option>
-                <option value="2026">vs 2026</option>
-                <option value="2027">vs 2027</option>
-              </select>
-              <select id="mr-compare-metric" onchange="handleReportsCompareMetricChange()" class="hidden h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                <option value="pipeline" selected>vs Pipeline Value (NOK)</option>
-                <option value="leads">vs Leads</option>
-                <option value="conversions">vs Conversions</option>
-                <option value="clicks">vs Clicks</option>
-                <option value="impressions">vs Impressions</option>
-                <option value="cpl">vs CPL (NOK)</option>
-                <option value="roas">vs ROAS (x)</option>
-                <option value="cost">vs Cost (NOK)</option>
-              </select>
+            <div id="mr-filter-panel" class="hidden rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-4 space-y-3 animate-fade">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] font-medium text-slate-400 mr-1">Quick Compare:</span>
+                  <button type="button" onclick="applyReportsPreset('planned_actual')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors">Planned vs Actual</button>
+                  <button type="button" onclick="applyReportsPreset('cost_pipeline')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors">Cost vs Pipeline</button>
+                  <button type="button" onclick="applyReportsPreset('cost_leads')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors">Cost vs Leads</button>
+                  <button type="button" onclick="applyReportsPreset('year_vs_year')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors">Year vs Year</button>
+                </div>
+                <button type="button" onclick="toggleReportsFilterPanel(false)" class="text-[11px] text-slate-400 hover:text-slate-700">✕</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <select id="mr-view-mode" onchange="handleReportsViewModeChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
+                  <option value="monthly" selected>Monthly (12 mo)</option>
+                  <option value="quarterly">Quarterly (Q1–Q4)</option>
+                  <option value="month_channels">Single Month (by Channel)</option>
+                  <option value="channels">By Channel (Full Year)</option>
+                </select>
+                <select id="mr-month-select" onchange="handleReportsMonthChange()" class="hidden h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
+                  <option value="0">Jan</option><option value="1">Feb</option><option value="2">Mar</option>
+                  <option value="3">Apr</option><option value="4">May</option><option value="5">Jun</option>
+                  <option value="6">Jul</option><option value="7">Aug</option><option value="8">Sep</option>
+                  <option value="9">Oct</option><option value="10">Nov</option><option value="11">Dec</option>
+                </select>
+                <select id="mr-chart-metric" onchange="handleReportsMetricChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
+                  <option value="cost" selected>Cost (NOK)</option>
+                  <option value="leads">Leads</option>
+                  <option value="pipeline">Pipeline Value (NOK)</option>
+                  <option value="cpl">CPL (NOK / Lead)</option>
+                  <option value="ctr">CTR (%)</option>
+                  <option value="engagement_rate">Engagement Rate (%)</option>
+                  <option value="clicks">Clicks</option>
+                  <option value="impressions">Impressions</option>
+                  <option value="conversions">Conversions</option>
+                  <option value="roas">ROAS (x)</option>
+                </select>
+                <select id="mr-compare-mode" onchange="handleReportsCompareModeChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
+                  <option value="" selected>Compare: Default</option>
+                  <option value="year">Compare: Year vs Year</option>
+                  <option value="metric">Compare: Metric vs Metric</option>
+                </select>
+                <select id="mr-compare-year" onchange="handleReportsCompareYearChange()" class="hidden h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
+                  <option value="">Select Year...</option>
+                  <option value="2025">vs 2025</option>
+                  <option value="2026">vs 2026</option>
+                  <option value="2027">vs 2027</option>
+                </select>
+                <select id="mr-compare-metric" onchange="handleReportsCompareMetricChange()" class="hidden h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
+                  <option value="pipeline" selected>vs Pipeline Value (NOK)</option>
+                  <option value="leads">vs Leads</option>
+                  <option value="conversions">vs Conversions</option>
+                  <option value="clicks">vs Clicks</option>
+                  <option value="impressions">vs Impressions</option>
+                  <option value="cpl">vs CPL (NOK)</option>
+                  <option value="roas">vs ROAS (x)</option>
+                  <option value="cost">vs Cost (NOK)</option>
+                </select>
+              </div>
             </div>
             <div class="w-full pt-1">
               <canvas id="marketingReportsChart" height="220" class="w-full"></canvas>

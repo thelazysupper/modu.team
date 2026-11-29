@@ -7444,12 +7444,14 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
     ctx.textAlign = 'left';
   };
 
+  canvas._activeChartKind = 'line';
   canvas._renderLines = renderLines;
   renderLines(-1);
 
   if (!canvas._hasLineHover) {
     canvas._hasLineHover = true;
     canvas.addEventListener('mousemove', e => {
+      if (canvas._activeChartKind !== 'line') return;
       const meta = canvas._lineMeta;
       if (!meta || !meta.labels?.length) return;
       const rect = canvas.getBoundingClientRect();
@@ -7467,11 +7469,12 @@ function drawMultiLineChart(canvasId, labels, seriesList, opts = {}) {
       let html = `<div class="font-semibold text-slate-900 mb-1">${meta.labels[idx]}</div>`;
       meta.seriesList.forEach(s => {
         const v = s.values?.[idx] ?? 0;
-        html += `<div class="flex items-center justify-between gap-4"><span style="color:${s.color}">${s.label}</span><span class="tabular-nums font-medium">${Math.round(v)}${meta.suffix}</span></div>`;
+        html += `<div class="flex items-center justify-between gap-4"><span style="color:${s.color}">${s.label}</span><span class="tabular-nums font-medium">${Math.round(v).toLocaleString()}${meta.suffix}</span></div>`;
       });
       showChartTooltip(e.clientX, e.clientY, html);
     });
     canvas.addEventListener('mouseleave', () => {
+      if (canvas._activeChartKind !== 'line') return;
       if (canvas._lineMeta && canvas._lineMeta.hoverIdx !== -1) {
         canvas._lineMeta.hoverIdx = -1;
         canvas._renderLines?.(-1);
@@ -9418,6 +9421,40 @@ function handleReportsCompareMetricChange() {
   renderMarketingReportsView();
 }
 
+function applyReportsPreset(preset) {
+  const metricSel = document.getElementById('mr-chart-metric');
+  const modeSel = document.getElementById('mr-compare-mode');
+  const cmpMetricSel = document.getElementById('mr-compare-metric');
+  const cmpYearSel = document.getElementById('mr-compare-year');
+
+  if (preset === 'planned_actual') {
+    reportsMetric = 'cost';
+    reportsCompareMode = '';
+    reportsCompareYear = '';
+  } else if (preset === 'cost_pipeline') {
+    reportsMetric = 'cost';
+    reportsCompareMode = 'metric';
+    reportsCompareMetric = 'pipeline';
+  } else if (preset === 'cost_leads') {
+    reportsMetric = 'cost';
+    reportsCompareMode = 'metric';
+    reportsCompareMetric = 'leads';
+  } else if (preset === 'year_vs_year') {
+    reportsCompareMode = 'year';
+    if (!reportsCompareYear || reportsCompareYear === reportsYear) {
+      reportsCompareYear = reportsYear === '2026' ? '2025' : '2026';
+    }
+  }
+
+  if (metricSel) metricSel.value = reportsMetric;
+  if (modeSel) modeSel.value = reportsCompareMode;
+  if (cmpMetricSel) cmpMetricSel.value = reportsCompareMetric;
+  if (cmpYearSel) cmpYearSel.value = reportsCompareYear;
+  document.getElementById('mr-compare-year')?.classList.toggle('hidden', reportsCompareMode !== 'year');
+  document.getElementById('mr-compare-metric')?.classList.toggle('hidden', reportsCompareMode !== 'metric');
+  renderMarketingReportsView();
+}
+
 function handleReportsMetricChange() {
   const sel = document.getElementById('mr-chart-metric');
   if (sel) reportsMetric = sel.value || 'cost';
@@ -9592,7 +9629,7 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
       }
       ctx.globalAlpha = 1;
 
-      ctx.fillStyle = isHovered ? '#0f172a' : '#64748b';
+      ctx.fillStyle = isHovered ? (isDarkTheme() ? '#f1f5f9' : '#0f172a') : '#64748b';
       ctx.font = `${isHovered ? '600' : '400'} 10px ${uiFont}`;
       ctx.textAlign = 'center';
       const shortLbl = String(mLbl).length > 12 ? String(mLbl).slice(0, 11) + '…' : String(mLbl);
@@ -9601,12 +9638,14 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
     });
   };
 
+  canvas._activeChartKind = 'bar';
   canvas._renderBars = renderBars;
   renderBars(-1);
 
   if (!canvas._hasHoverListeners) {
     canvas._hasHoverListeners = true;
     canvas.addEventListener('mousemove', e => {
+      if (canvas._activeChartKind !== 'bar') return;
       const meta = canvas._barMeta;
       if (!meta || !meta.plotW || !meta.labels?.length) return;
       const rect = canvas.getBoundingClientRect();
@@ -9641,6 +9680,7 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
       showChartTooltip(e.clientX, e.clientY, html);
     });
     canvas.addEventListener('mouseleave', () => {
+      if (canvas._activeChartKind !== 'bar') return;
       if (canvas._barMeta && canvas._barMeta.hoverIdx !== -1) {
         canvas._barMeta.hoverIdx = -1;
         canvas._renderBars?.(-1);
