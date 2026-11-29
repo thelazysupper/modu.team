@@ -165,25 +165,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 </svg>
                 <span class="sidebar-label">Apps</span>
               </span>
-              <span id="sidebar-app-count" class="sidebar-label text-[11px] text-slate-500">6</span>
-            </button>
-
-            <button onclick="openSection('wishlist')" id="nav-wishlist" title="Wishlist" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span class="sidebar-label">Wishlist</span>
-              </span>
-            </button>
-
-            <button onclick="openSection('settings')" id="nav-settings" title="Settings" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
-                </svg>
-                <span class="sidebar-label">Settings</span>
-              </span>
+              <span id="sidebar-app-count" class="sidebar-label text-[11px] text-slate-500">7</span>
             </button>
           </div>
 
@@ -196,8 +178,26 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
       </div>
 
-      <div class="p-3 border-t border-slate-200/70">
-        <div id="sidebar-footer-row" class="px-2.5 py-1.5 text-[11px] text-slate-400 flex items-center justify-between gap-2">
+      <div class="p-3 border-t border-slate-200/70 space-y-2">
+        <div class="space-y-0.5">
+          <button onclick="openSection('wishlist')" id="nav-wishlist" title="Wishlist" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v16m8-8H4"/>
+              </svg>
+              <span class="sidebar-label">Wishlist</span>
+            </span>
+          </button>
+          <button onclick="openSection('settings')" id="nav-settings" title="Settings" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+              </svg>
+              <span class="sidebar-label">Settings</span>
+            </span>
+          </button>
+        </div>
+        <div id="sidebar-footer-row" class="px-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-400 flex items-center justify-between gap-2">
           <button type="button" id="sidebar-user-name" onclick="openSection('settings', 'account')" title="Account Settings" class="sidebar-label truncate text-left hover:text-slate-700 transition-colors">Account</button>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="theme-toggle-btn" type="button" onclick="toggleDarkMode()" title="Toggle dark mode" aria-label="Toggle dark mode" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors">

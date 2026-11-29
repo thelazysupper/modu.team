@@ -188,6 +188,7 @@ const illustrations = {
 const apps = [
   {
     id: 'channels',
+    groupId: 1,
     title: 'Channels & Performance',
     status: 'Active',
     description: 'Unified hub for marketing channels, monthly budgets, KPIs, and performance reports.',
@@ -196,6 +197,7 @@ const apps = [
   },
   {
     id: 'contacts',
+    groupId: 2,
     title: 'Contacts',
     status: 'Active',
     description: 'Organize contact groups, partners, working countries, and contact persons.',
@@ -204,6 +206,7 @@ const apps = [
   },
   {
     id: 'leads',
+    groupId: 2,
     title: 'Leads',
     status: 'Active',
     description: 'Kanban pipeline with custom stages, ERP systems, integrations, and channels.',
@@ -212,6 +215,7 @@ const apps = [
   },
   {
     id: 'integrations',
+    groupId: 2,
     title: 'Integrations',
     status: 'Active',
     description: 'Manage ERP, TA, and other integrations and track their distribution across leads.',
@@ -220,6 +224,7 @@ const apps = [
   },
   {
     id: 'traffic',
+    groupId: 3,
     title: 'Traffic, SEO & AEO',
     status: 'Active',
     description: 'Unified website traffic, technical SEO readiness, and AI Answer Engine visibility.',
@@ -228,6 +233,7 @@ const apps = [
   },
   {
     id: 'competitors',
+    groupId: 1,
     title: 'Competitor Analysis',
     status: 'Active',
     description: 'Track competitors, positioning, pricing, strengths, weaknesses, and channel overlap synced with Channels.',
@@ -236,6 +242,7 @@ const apps = [
   },
   {
     id: 'clarity',
+    groupId: 3,
     title: 'Clarity & Heatmaps',
     status: 'Active',
     description: 'Click heatmaps, scroll depth funnels, rage/dead clicks, and page friction insights.',
@@ -300,7 +307,12 @@ function toggleSidebar() {
   setTimeout(() => window.dispatchEvent(new Event('resize')), 210);
 }
 
-let appGroups = [];
+let appGroups = [
+  { id: 1, name: 'Growth & Budget', collapsed: false },
+  { id: 2, name: 'Pipeline & CRM', collapsed: false },
+  { id: 3, name: 'Web & Behavior', collapsed: false }
+];
+let appGroupsMigratedV2 = false;
 let selectedAppGroupAppsTemp = [];
 
 function renderAppGroupAppsPicker() {
@@ -12006,6 +12018,7 @@ function renderTrafficView(opts = {}) {
               <div class="flex items-center gap-1.5">
                 <span class="font-medium text-slate-900 group-hover:text-indigo-600">${p.path}</span>
                 <span class="opacity-0 group-hover:opacity-100 text-[10px] text-indigo-500 transition-opacity">Details →</span>
+                <button type="button" onclick="event.stopPropagation(); openApp('clarity', 'heatmap');" title="View heatmap in Clarity" class="opacity-0 group-hover:opacity-100 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-medium text-slate-600 transition-opacity">Heatmap</button>
               </div>
               <div class="text-[11px] text-slate-400">${p.title || ''}</div>
             </td>
@@ -13300,7 +13313,8 @@ function getWorkspaceSnapshot() {
     wishlistItems,
     homeDashboardLayout,
     appGroups,
-    appGroupMap
+    appGroupMap,
+    appGroupsMigratedV2
   };
 }
 
@@ -13334,11 +13348,29 @@ function applyWorkspaceSnapshot(snap) {
     if (snap.trafficDataByDomain && typeof snap.trafficDataByDomain === 'object') trafficDataByDomain = snap.trafficDataByDomain;
     if (Array.isArray(snap.wishlistItems)) wishlistItems = snap.wishlistItems;
     if (snap.homeDashboardLayout && Array.isArray(snap.homeDashboardLayout.widgets)) homeDashboardLayout = snap.homeDashboardLayout;
-    if (Array.isArray(snap.appGroups)) appGroups = snap.appGroups;
-    if (snap.appGroupMap && typeof snap.appGroupMap === 'object') {
-      apps.forEach(a => {
-        a.groupId = snap.appGroupMap[a.id] || null;
-      });
+
+    appGroupsMigratedV2 = Boolean(snap.appGroupsMigratedV2);
+    const snapGrpNames = Array.isArray(snap.appGroups) ? snap.appGroups.map(g => String(g.name || '').trim()) : [];
+    const isLegacyDefault = !appGroupsMigratedV2 && (
+      snapGrpNames.length === 0 ||
+      (snapGrpNames.length === 2 && snapGrpNames.includes('Reports') && snapGrpNames.includes('Analysis'))
+    );
+    if (isLegacyDefault) {
+      appGroups = [
+        { id: 1, name: 'Growth & Budget', collapsed: false },
+        { id: 2, name: 'Pipeline & CRM', collapsed: false },
+        { id: 3, name: 'Web & Behavior', collapsed: false }
+      ];
+      const v2Map = { channels: 1, competitors: 1, leads: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
+      apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
+      appGroupsMigratedV2 = true;
+    } else {
+      if (Array.isArray(snap.appGroups)) appGroups = snap.appGroups;
+      if (snap.appGroupMap && typeof snap.appGroupMap === 'object') {
+        apps.forEach(a => {
+          a.groupId = snap.appGroupMap[a.id] || null;
+        });
+      }
     }
     renderSidebarApps();
     renderCards();
