@@ -246,7 +246,7 @@ const apps = [
 
 let statusFilter = 'All';
 let totalBudget = 0;
-let currency = 'NOK';
+let currency = 'kr';
 let sidebarCollapsed = false;
 let currentNavId = 'nav-hub';
 
@@ -952,7 +952,7 @@ const HOME_WIDGET_CATALOG = [
   { type: 'budget-channel-pie', group: 'Charts', title: 'Budget by Channel', desc: 'Pie breakdown of planned budget by channel', defaultSpan: 1 },
   { type: 'channels-budget-donut', group: 'Charts', title: 'Channel Share (Budget)', desc: 'Donut chart of budget allocation per channel', defaultSpan: 1 },
   { type: 'channels-leads-donut', group: 'Charts', title: 'Channel Lead Share', desc: 'Donut chart of inbound leads per channel', defaultSpan: 1 },
-  { type: 'leads-pipeline-pie', group: 'Charts', title: 'Pipeline Distribution', desc: 'Pie chart of deals and NOK value by Kanban stage', defaultSpan: 1 },
+  { type: 'leads-pipeline-pie', group: 'Charts', title: 'Pipeline Distribution', desc: 'Pie chart of deals and kr value by Kanban stage', defaultSpan: 1 },
   { type: 'integrations-dist-pie', group: 'Charts', title: 'Integration Distribution', desc: 'Pie chart by ERP, TA, and Other Integration', defaultSpan: 1 },
   { type: 'integrations-lead-pie', group: 'Charts', title: 'Lead Share per Integration', desc: 'Pie chart of leads connected to each integration', defaultSpan: 1 },
   { type: 'channels-table', group: 'Tables', title: 'Channels Performance Table', desc: 'Budget, spend, % of budget, and leads per channel', defaultSpan: 3 },
@@ -1432,7 +1432,7 @@ function renderHomeView() {
           <div onclick="openApp('budget')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-500">Total Budget</div>
-              <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(annualBudget).toLocaleString('en-US')} NOK</div>
+              <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(annualBudget).toLocaleString('en-US')} kr</div>
               <div class="text-[11px] text-slate-400 mt-2">Planned ${budgetYear}</div>
             </div>
             <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
@@ -1442,7 +1442,7 @@ function renderHomeView() {
           <div onclick="openApp('budget')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-500">Actual Spend</div>
-              <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(totalActual).toLocaleString('en-US')} NOK</div>
+              <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${Math.round(totalActual).toLocaleString('en-US')} kr</div>
               <div class="text-[11px] font-medium text-blue-600 tabular-nums mt-2">${utilPct}% utilized</div>
             </div>
             <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
@@ -1462,7 +1462,7 @@ function renderHomeView() {
           <div onclick="openApp('leads')" class="cursor-pointer rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-500">Pipeline Value</div>
-              <div class="text-2xl font-bold text-[#059669] tabular-nums tracking-tight mt-1.5">${Math.round(totalPipelineVal).toLocaleString('en-US')} NOK</div>
+              <div class="text-2xl font-bold text-[#059669] tabular-nums tracking-tight mt-1.5">${Math.round(totalPipelineVal).toLocaleString('en-US')} kr</div>
               <div class="text-[11px] font-medium text-emerald-600 mt-2">Open deals</div>
             </div>
             <svg class="w-16 h-9 shrink-0" viewBox="0 0 64 36" fill="none">
@@ -1492,9 +1492,9 @@ function renderHomeView() {
         segments = channelsList.map((ch, i) => {
           const r = yearObj[ch.name];
           const val = r ? r.planned.reduce((a, b) => a + b, 0) : 0;
-          return { label: ch.name, value: val, color: ch.color || CHANNEL_PALETTE[i % CHANNEL_PALETTE.length], suffix: ' NOK' };
+          return { label: ch.name, value: val, color: ch.color || CHANNEL_PALETTE[i % CHANNEL_PALETTE.length], suffix: ' kr' };
         }).filter(s => s.value > 0);
-        totalLbl = `${Math.round(segments.reduce((a, s) => a + s.value, 0)).toLocaleString('en-US')} NOK`;
+        totalLbl = `${Math.round(segments.reduce((a, s) => a + s.value, 0)).toLocaleString('en-US')} kr`;
       } else if (w.type === 'channels-leads-donut') {
         segments = channelsList.map((ch, i) => ({
           label: ch.name,
@@ -1575,11 +1575,11 @@ function renderHomeView() {
       const rowsHtml = chRows.map(({ ch, bNok, sNok, pct, lCount, dealAmount }) => `
           <tr class="hover:bg-slate-50/70">
             <td class="py-2.5 px-4 font-semibold text-slate-900"><div class="flex items-center gap-2">${renderChannelIconHtml(ch.name, 'w-5 h-5', ch.color)}<span>${ch.name}</span></div></td>
-            <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${bNok > 0 ? `${Math.round(bNok).toLocaleString('en-US')} NOK` : '—'}</td>
-            <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${sNok > 0 ? `${Math.round(sNok).toLocaleString('en-US')} NOK` : '—'}</td>
+            <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${bNok > 0 ? `${Math.round(bNok).toLocaleString('en-US')} kr` : '—'}</td>
+            <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${sNok > 0 ? `${Math.round(sNok).toLocaleString('en-US')} kr` : '—'}</td>
             <td class="py-2.5 px-4 text-right tabular-nums text-slate-600">${bNok > 0 ? `${pct}%` : '—'}</td>
             <td class="py-2.5 px-4 text-right tabular-nums font-medium text-slate-900">${lCount}</td>
-            <td class="py-2.5 px-4 text-right tabular-nums font-semibold text-slate-900">${dealAmount > 0 ? `${Math.round(dealAmount).toLocaleString('en-US')} NOK` : '—'}</td>
+            <td class="py-2.5 px-4 text-right tabular-nums font-semibold text-slate-900">${dealAmount > 0 ? `${Math.round(dealAmount).toLocaleString('en-US')} kr` : '—'}</td>
           </tr>
         `).join('');
       bodyHtml = `
@@ -1607,7 +1607,7 @@ function renderHomeView() {
         return `
           <tr class="hover:bg-slate-50/70">
             <td class="py-2.5 px-4 font-semibold text-slate-900"><div class="flex items-center gap-2">${renderChannelIconHtml(ch, 'w-5 h-5')}<span>${ch}</span></div></td>
-            <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${Math.round(val).toLocaleString('en-US')} NOK</td>
+            <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${Math.round(val).toLocaleString('en-US')} kr</td>
             <td class="py-2.5 px-4 text-right tabular-nums text-slate-600">${pct}%</td>
           </tr>
         `;
@@ -2941,9 +2941,9 @@ function renderChannelDetailView() {
   const actualNok = bRow ? bRow.actual.reduce((a, b) => a + b, 0) : 0;
   const leadCount = leadEntries.filter(l => String(l.channel || '').toLowerCase() === ch.name.toLowerCase()).length;
 
-  document.getElementById('ch-detail-budget').textContent = `${Math.round(budgetNok).toLocaleString('en-US')} NOK`;
+  document.getElementById('ch-detail-budget').textContent = `${Math.round(budgetNok).toLocaleString('en-US')} kr`;
   document.getElementById('ch-detail-year-lbl').textContent = `Year ${budgetYear}`;
-  document.getElementById('ch-detail-actual').textContent = `${Math.round(actualNok).toLocaleString('en-US')} NOK`;
+  document.getElementById('ch-detail-actual').textContent = `${Math.round(actualNok).toLocaleString('en-US')} kr`;
   document.getElementById('ch-detail-leads').textContent = String(leadCount);
 
   const goals = getChannelGoals(ch.name);
@@ -3063,7 +3063,7 @@ function renderChannelsView() {
   const totalLeads = rows.reduce((a, r) => a + r.leadCount, 0);
 
   const budgetLbl = document.getElementById('channels-budget-total-label');
-  if (budgetLbl) budgetLbl.textContent = `${Math.round(totalChannelBudget).toLocaleString('en-US')} NOK`;
+  if (budgetLbl) budgetLbl.textContent = `${Math.round(totalChannelBudget).toLocaleString('en-US')} kr`;
 
   const leadsLbl = document.getElementById('channels-leads-total-label');
   if (leadsLbl) leadsLbl.textContent = `${totalLeads} lead${totalLeads === 1 ? '' : 's'}`;
@@ -3072,9 +3072,9 @@ function renderChannelsView() {
   drawChannelDonut(
     'channelShareChart',
     budgetSegments,
-    totalChannelBudget > 0 ? `${Math.round(totalChannelBudget).toLocaleString()}` : '0 NOK',
-    totalChannelBudget > 0 ? 'NOK' : 'No budget',
-    v => `${Math.round(v).toLocaleString('en-US')} NOK`
+    totalChannelBudget > 0 ? `${Math.round(totalChannelBudget).toLocaleString()}` : '0 kr',
+    totalChannelBudget > 0 ? 'kr' : 'No budget',
+    v => `${Math.round(v).toLocaleString('en-US')} kr`
   );
 
   const budgetLegendEl = document.getElementById('channel-share-legend');
@@ -3095,7 +3095,7 @@ function renderChannelsView() {
                 <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
               </div>
               <div class="flex items-center gap-2 tabular-nums shrink-0">
-                <span class="text-slate-500">${Math.round(r.budgetNok).toLocaleString('en-US')} NOK</span>
+                <span class="text-slate-500">${Math.round(r.budgetNok).toLocaleString('en-US')} kr</span>
                 <span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span>
               </div>
             </div>
@@ -3131,7 +3131,7 @@ function renderChannelsView() {
                 <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
               </div>
               <div class="flex items-center gap-2 tabular-nums shrink-0">
-                <span class="text-slate-500">${r.leadCount} lead${r.leadCount === 1 ? '' : 's'}${r.dealAmount > 0 ? ` · ${Math.round(r.dealAmount).toLocaleString('en-US')} NOK` : ''}</span>
+                <span class="text-slate-500">${r.leadCount} lead${r.leadCount === 1 ? '' : 's'}${r.dealAmount > 0 ? ` · ${Math.round(r.dealAmount).toLocaleString('en-US')} kr` : ''}</span>
                 <span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span>
               </div>
             </div>
@@ -3172,7 +3172,7 @@ function renderChannelsView() {
           <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/70">${r.type || 'Other'}</span>
         </td>
         <td class="py-3 px-4 text-right tabular-nums font-medium text-slate-900">
-          ${r.budgetNok > 0 ? `${Math.round(r.budgetNok).toLocaleString('en-US')} NOK` : '—'}
+          ${r.budgetNok > 0 ? `${Math.round(r.budgetNok).toLocaleString('en-US')} kr` : '—'}
         </td>
         <td class="py-3 px-4">
           <div class="flex items-center gap-2">
@@ -3183,7 +3183,7 @@ function renderChannelsView() {
           </div>
         </td>
         <td class="py-3 px-4 text-right tabular-nums font-medium text-slate-900">
-          ${r.spendNok > 0 ? `${Math.round(r.spendNok).toLocaleString('en-US')} NOK` : '—'}
+          ${r.spendNok > 0 ? `${Math.round(r.spendNok).toLocaleString('en-US')} kr` : '—'}
         </td>
         <td class="py-3 px-4">
           ${r.budgetNok > 0 ? `
@@ -3207,7 +3207,7 @@ function renderChannelsView() {
           </div>
         </td>
         <td class="py-3 px-4 text-right tabular-nums font-semibold text-slate-900">
-          ${r.dealAmount > 0 ? `${Math.round(r.dealAmount).toLocaleString('en-US')} NOK` : '—'}
+          ${r.dealAmount > 0 ? `${Math.round(r.dealAmount).toLocaleString('en-US')} kr` : '—'}
         </td>
         <td class="py-3 px-4 text-right" onclick="event.stopPropagation()">
           ${renderActionMenuHtml(`toggleChannelForm(true, ${r.id})`, `deleteChannel(${r.id})`)}
@@ -3225,7 +3225,7 @@ let budgetMonthLocksByYear = {};
 let budgetPlannedUnit = 'nok';
 let budgetYear = '2026';
 let budgetSubView = 'summary';
-const budgetCurrency = 'NOK';
+const budgetCurrency = 'kr';
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function ensureMonthlyCaps(year) {
@@ -3269,7 +3269,7 @@ function setBudgetSubView(sv) {
     total: {
       crumb: 'Total Budget',
       title: 'Total Budget per Year',
-      desc: 'Set and lock your Annual Total and Monthly budgets in NOK, then allocate each month by NOK or %.'
+      desc: 'Set and lock your Annual Total and Monthly budgets in NOK, then allocate each month by kr or %.'
     },
     allocated: {
       crumb: 'Allocated to Channels',
@@ -3470,7 +3470,7 @@ function setBudgetPlannedUnit(unit) {
     }
   }
   if (lbl) {
-    lbl.textContent = budgetPlannedUnit === 'pct' ? 'Planned Share (% of Total)' : 'Planned Budget (NOK)';
+    lbl.textContent = budgetPlannedUnit === 'pct' ? 'Planned Share (% of Total)' : 'Planned Budget (kr)';
   }
   updateBudgetFormHint();
 }
@@ -3487,16 +3487,16 @@ function updateBudgetFormHint() {
   if (monthVal === 'all') {
     if (budgetPlannedUnit === 'pct') {
       if (annualBudget <= 0) {
-        hintEl.textContent = 'All Months selected (% of Total): set an Annual Total or Monthly budgets first so % can be converted to NOK and divided by 12.';
+        hintEl.textContent = 'All Months selected (% of Total): set an Annual Total or Monthly budgets first so % can be converted to kr and divided by 12.';
       } else {
         const totalNok = (rawPlanned / 100) * annualBudget;
         const perMonth = Math.round((totalNok / 12) * 100) / 100;
-        hintEl.textContent = `All Months selected: ${rawPlanned}% of ${Math.round(annualBudget).toLocaleString('en-US')} NOK = ${Math.round(totalNok).toLocaleString('en-US')} NOK total → ${perMonth.toLocaleString('en-US')} NOK / month (÷ 12).`;
+        hintEl.textContent = `All Months selected: ${rawPlanned}% of ${Math.round(annualBudget).toLocaleString('en-US')} kr = ${Math.round(totalNok).toLocaleString('en-US')} kr total → ${perMonth.toLocaleString('en-US')} kr / month (÷ 12).`;
       }
     } else {
       if (rawPlanned > 0) {
         const perMonth = Math.round((rawPlanned / 12) * 100) / 100;
-        hintEl.textContent = `All Months selected: ${rawPlanned.toLocaleString('en-US')} NOK will be divided evenly across 12 months → ${perMonth.toLocaleString('en-US')} NOK / month.`;
+        hintEl.textContent = `All Months selected: ${rawPlanned.toLocaleString('en-US')} kr will be divided evenly across 12 months → ${perMonth.toLocaleString('en-US')} kr / month.`;
       } else {
         hintEl.textContent = 'All Months selected: the planned amount will be divided evenly across 12 months (÷ 12).';
       }
@@ -3510,11 +3510,11 @@ function updateBudgetFormHint() {
         hintEl.textContent = `${mName} selected (% of Total): set ${mName}'s budget or an Annual Total first to calculate NOK.`;
       } else {
         const nokVal = Math.round(((rawPlanned / 100) * monthBase) * 100) / 100;
-        hintEl.textContent = `${mName} selected: ${rawPlanned}% of ${Math.round(monthBase).toLocaleString('en-US')} NOK = ${nokVal.toLocaleString('en-US')} NOK applied only to ${mName}.`;
+        hintEl.textContent = `${mName} selected: ${rawPlanned}% of ${Math.round(monthBase).toLocaleString('en-US')} kr = ${nokVal.toLocaleString('en-US')} kr applied only to ${mName}.`;
       }
     } else {
       hintEl.textContent = rawPlanned > 0
-        ? `${mName} selected: ${rawPlanned.toLocaleString('en-US')} NOK will be applied only to ${mName}.`
+        ? `${mName} selected: ${rawPlanned.toLocaleString('en-US')} kr will be applied only to ${mName}.`
         : `${mName} selected: the planned amount will be applied only to ${mName}.`;
     }
   }
@@ -3672,27 +3672,27 @@ function renderBudgetView() {
 
   document.getElementById('budget-chart-year').textContent = budgetYear;
   document.getElementById('budget-empty-title').textContent = `No budgets for ${budgetYear} yet`;
-  document.getElementById('b-sum-annual').textContent = `${Math.round(annualBudget).toLocaleString('en-US')} NOK`;
+  document.getElementById('b-sum-annual').textContent = `${Math.round(annualBudget).toLocaleString('en-US')} kr`;
   if (annualBudget > 0) {
     const unallocated = annualBudget - totalPlanned;
     document.getElementById('b-sum-annual-sub').textContent = unallocated >= 0
-      ? `${Math.round(unallocated).toLocaleString('en-US')} NOK unallocated`
-      : `${Math.round(Math.abs(unallocated)).toLocaleString('en-US')} NOK over budget`;
+      ? `${Math.round(unallocated).toLocaleString('en-US')} kr unallocated`
+      : `${Math.round(Math.abs(unallocated)).toLocaleString('en-US')} kr over budget`;
   } else {
     document.getElementById('b-sum-annual-sub').textContent = `Set per year or month`;
   }
 
-  document.getElementById('b-sum-planned').textContent = `${Math.round(totalPlanned).toLocaleString('en-US')} NOK`;
+  document.getElementById('b-sum-planned').textContent = `${Math.round(totalPlanned).toLocaleString('en-US')} kr`;
   document.getElementById('b-sum-year-lbl').textContent = annualBudget > 0
     ? `${((totalPlanned / annualBudget) * 100).toFixed(1)}% of ${budgetYear} budget`
     : `${channels.length} channels · Year ${budgetYear}`;
 
-  document.getElementById('b-sum-actual').textContent = `${Math.round(totalActual).toLocaleString('en-US')} NOK`;
+  document.getElementById('b-sum-actual').textContent = `${Math.round(totalActual).toLocaleString('en-US')} kr`;
   document.getElementById('b-sum-actual-sub').textContent = annualBudget > 0
     ? `${((totalActual / annualBudget) * 100).toFixed(1)}% of ${budgetYear} budget`
     : 'Recorded actuals';
 
-  document.getElementById('b-sum-variance').textContent = `${varSign}${Math.round(variance).toLocaleString('en-US')} NOK`;
+  document.getElementById('b-sum-variance').textContent = `${varSign}${Math.round(variance).toLocaleString('en-US')} kr`;
 
   if (budgetSubView === 'summary') renderBudgetSummary(channels, yearObj, monthlyPlanned, monthlyActual, totalPlanned, annualBudget);
   if (budgetSubView === 'total') renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned);
@@ -3804,7 +3804,7 @@ function drawBudgetChannelPie(segments) {
       showChartTooltip(
         e.clientX,
         e.clientY,
-        `<div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${hit.color}"></span><span class="font-semibold">${hit.label}</span><span class="text-slate-400">·</span><span>${Math.round(hit.value).toLocaleString('en-US')} NOK</span><span class="text-slate-400">(${pct}%)</span></div>`
+        `<div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${hit.color}"></span><span class="font-semibold">${hit.label}</span><span class="text-slate-400">·</span><span>${Math.round(hit.value).toLocaleString('en-US')} kr</span><span class="text-slate-400">(${pct}%)</span></div>`
       );
     });
     canvas.addEventListener('mouseleave', () => {
@@ -3858,14 +3858,14 @@ function renderBudgetSummary(channels, yearObj, monthlyPlanned, monthlyActual, t
     const pctExact = totalPlanned > 0 ? (chSum / totalPlanned) * 100 : 0;
     const color = getChannelColor(ch, idx) || palette[idx % palette.length];
     const safeCh = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const tipHtml = `<div class=&quot;flex items-center gap-1.5&quot;><span class=&quot;w-2 h-2 rounded-full&quot; style=&quot;background:${color}&quot;></span><span class=&quot;font-semibold&quot;>${safeCh}</span><span class=&quot;text-slate-400&quot;>·</span><span>${Math.round(chSum).toLocaleString('en-US')} NOK</span><span class=&quot;text-slate-400&quot;>(${pctExact.toFixed(1)}%)</span></div>`;
+    const tipHtml = `<div class=&quot;flex items-center gap-1.5&quot;><span class=&quot;w-2 h-2 rounded-full&quot; style=&quot;background:${color}&quot;></span><span class=&quot;font-semibold&quot;>${safeCh}</span><span class=&quot;text-slate-400&quot;>·</span><span>${Math.round(chSum).toLocaleString('en-US')} kr</span><span class=&quot;text-slate-400&quot;>(${pctExact.toFixed(1)}%)</span></div>`;
     return `
       <div class="flex items-center justify-between gap-2 text-xs cursor-pointer rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-slate-50/90 transition-colors" onmousemove="showChartTooltip(event.clientX, event.clientY, '${tipHtml.replace(/'/g, "\\'")}')" onmouseleave="hideChartTooltip()">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
           <span class="font-medium text-slate-800 truncate">${ch}</span>
         </div>
-        <span class="tabular-nums text-[11px] text-slate-600 shrink-0">${Math.round(chSum).toLocaleString('en-US')} NOK (${pctExact.toFixed(1)}%)</span>
+        <span class="tabular-nums text-[11px] text-slate-600 shrink-0">${Math.round(chSum).toLocaleString('en-US')} kr (${pctExact.toFixed(1)}%)</span>
       </div>
     `;
   }).join('');
@@ -3911,7 +3911,7 @@ function renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned) {
   }
 
   const capSum = caps.reduce((a, b) => a + b, 0);
-  document.getElementById('bt-monthly-sum-lbl').textContent = `Monthly sum: ${Math.round(capSum).toLocaleString('en-US')} NOK`;
+  document.getElementById('bt-monthly-sum-lbl').textContent = `Monthly sum: ${Math.round(capSum).toLocaleString('en-US')} kr`;
 
   document.getElementById('bt-month-inputs').innerHTML = monthNames.map((mName, mIdx) => {
     const isLocked = Boolean(monthLocks[mIdx]);
@@ -3920,7 +3920,7 @@ function renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned) {
         <div class="flex items-center justify-between text-[11px] text-slate-500">
           <span class="font-medium text-slate-700">${mName}</span>
           <div class="flex items-center gap-1.5">
-            <span>NOK</span>
+            <span>kr</span>
             <button
               type="button"
               onclick="toggleMonthBudgetLock(${mIdx})"
@@ -3989,7 +3989,7 @@ function renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned) {
                     onchange="updateBudgetCell('${escCh}', ${mIdx}, this.value)"
                     class="w-20 text-right bg-transparent text-xs font-semibold text-slate-900 focus:outline-none tabular-nums"
                   />
-                  <span class="text-[10px] text-slate-400">NOK</span>
+                  <span class="text-[10px] text-slate-400">kr</span>
                 </div>
                 <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-md px-2 h-7">
                   <input
@@ -4017,9 +4017,9 @@ function renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned) {
             ${isLocked ? '<span class="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-medium">Locked</span>' : ''}
           </div>
           <div class="flex items-center gap-3 tabular-nums text-[11px] text-slate-500">
-            <span>Month Budget: <strong class="text-slate-900">${Math.round(monthCap).toLocaleString('en-US')} NOK</strong></span>
-            <span>Allocated: <strong class="text-slate-900">${Math.round(monthAllocated).toLocaleString('en-US')} NOK</strong></span>
-            ${monthCap > 0 ? `<span>Remaining: <strong class="text-slate-700">${Math.round(unallocated).toLocaleString('en-US')} NOK</strong></span>` : ''}
+            <span>Month Budget: <strong class="text-slate-900">${Math.round(monthCap).toLocaleString('en-US')} kr</strong></span>
+            <span>Allocated: <strong class="text-slate-900">${Math.round(monthAllocated).toLocaleString('en-US')} kr</strong></span>
+            ${monthCap > 0 ? `<span>Remaining: <strong class="text-slate-700">${Math.round(unallocated).toLocaleString('en-US')} kr</strong></span>` : ''}
           </div>
         </div>
         <div class="space-y-0.5">${chRows}</div>
@@ -4077,7 +4077,7 @@ function renderBudgetAllocated(channels, yearObj) {
           </div>
         </td>
         ${monthCells}
-        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${Math.round(rowPlanned).toLocaleString('en-US')} NOK</td>
+        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${Math.round(rowPlanned).toLocaleString('en-US')} kr</td>
         <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
           <div class="inline-flex items-center justify-end gap-1">
             <input
@@ -4185,7 +4185,7 @@ function renderBudgetActual(channels, yearObj) {
       <tr class="hover:bg-slate-50/70 transition-colors">
         <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white">${ch}</td>
         ${monthCells}
-        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${Math.round(rowActual).toLocaleString('en-US')} NOK</td>
+        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${Math.round(rowActual).toLocaleString('en-US')} kr</td>
       </tr>
     `;
   }).join('');
@@ -4222,11 +4222,11 @@ function renderBudgetVariance(channels, yearObj) {
     return `
       <tr class="hover:bg-slate-50/70 transition-colors">
         <td class="py-3.5 px-4 font-semibold text-slate-900">${ch}</td>
-        <td class="py-3.5 px-4 text-right tabular-nums text-slate-700">${Math.round(p).toLocaleString('en-US')} NOK</td>
-        <td class="py-3.5 px-4 text-right tabular-nums text-slate-700">${Math.round(a).toLocaleString('en-US')} NOK</td>
+        <td class="py-3.5 px-4 text-right tabular-nums text-slate-700">${Math.round(p).toLocaleString('en-US')} kr</td>
+        <td class="py-3.5 px-4 text-right tabular-nums text-slate-700">${Math.round(a).toLocaleString('en-US')} kr</td>
         <td class="py-3.5 px-4 text-right tabular-nums">
           <span class="px-2 py-0.5 rounded text-[11px] ${diff > 0 ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
-            ${sign}${Math.round(diff).toLocaleString('en-US')} NOK
+            ${sign}${Math.round(diff).toLocaleString('en-US')} kr
           </span>
         </td>
         <td class="py-3.5 px-4 text-right tabular-nums text-slate-600">${util}%</td>
@@ -4355,8 +4355,8 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
         e.clientY,
         `<div class="space-y-1">
           <div class="font-semibold text-slate-900">${monthNames[idx]} ${budgetYear}</div>
-          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span>Planned</span><span>${Math.round(p).toLocaleString('en-US')} NOK (${pShare.toFixed(1)}%)</span></div>
-          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#7c3aed]"></span>Actual</span><span>${Math.round(a).toLocaleString('en-US')} NOK (${aPct.toFixed(1)}%)</span></div>
+          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span>Planned</span><span>${Math.round(p).toLocaleString('en-US')} kr (${pShare.toFixed(1)}%)</span></div>
+          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#7c3aed]"></span>Actual</span><span>${Math.round(a).toLocaleString('en-US')} kr (${aPct.toFixed(1)}%)</span></div>
         </div>`
       );
     });
@@ -5721,7 +5721,7 @@ function renderLeadDrawerViewMode(lead) {
   const isWon = isWonStage(lead.stageId) || Boolean(lead.wonAt);
 
   const valEl = document.getElementById('ld-view-value');
-  if (valEl) valEl.textContent = lead.value > 0 ? `${Math.round(lead.value).toLocaleString('en-US')} NOK` : '—';
+  if (valEl) valEl.textContent = lead.value > 0 ? `${Math.round(lead.value).toLocaleString('en-US')} kr` : '—';
 
   const stEl = document.getElementById('ld-view-stage');
   if (stEl) {
@@ -5966,7 +5966,7 @@ function drawLeadsStageChart() {
   const totalLeads = leadEntries.length;
   const totalValue = leadEntries.reduce((acc, l) => acc + (l.value || 0), 0);
   if (metaEl) {
-    metaEl.textContent = `${totalLeads} lead${totalLeads === 1 ? '' : 's'} · ${Math.round(totalValue).toLocaleString('en-US')} NOK`;
+    metaEl.textContent = `${totalLeads} lead${totalLeads === 1 ? '' : 's'} · ${Math.round(totalValue).toLocaleString('en-US')} kr`;
   }
 
   const rows = leadStages.map(s => {
@@ -6094,7 +6094,7 @@ function drawLeadsStageChart() {
         `<div class="space-y-1">
           <div class="font-semibold text-slate-900">${r.name}</div>
           <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#7c3aed]"></span>Leads</span><span>${r.count} (${r.countPct.toFixed(1)}%)</span></div>
-          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span>Value</span><span>${Math.round(r.value).toLocaleString('en-US')} NOK (${r.valuePct.toFixed(1)}%)</span></div>
+          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span>Value</span><span>${Math.round(r.value).toLocaleString('en-US')} kr (${r.valuePct.toFixed(1)}%)</span></div>
         </div>`
       );
     });
@@ -6132,7 +6132,7 @@ function renderLeadsView() {
   const kpiCountEl = document.getElementById('leads-kpi-count');
   const kpiCountSubEl = document.getElementById('leads-kpi-count-sub');
   const pieMetaEl = document.getElementById('leads-pipeline-pie-meta');
-  if (kpiAmountEl) kpiAmountEl.textContent = `${Math.round(totalAmount).toLocaleString('en-US')} NOK`;
+  if (kpiAmountEl) kpiAmountEl.textContent = `${Math.round(totalAmount).toLocaleString('en-US')} kr`;
   if (kpiCountEl) kpiCountEl.textContent = String(totalDeals);
   if (kpiCountSubEl) kpiCountSubEl.textContent = `Across ${leadStages.length} stage${leadStages.length === 1 ? '' : 's'}`;
   if (pieMetaEl) pieMetaEl.textContent = `${totalDeals} deal${totalDeals === 1 ? '' : 's'}`;
@@ -6171,7 +6171,7 @@ function renderLeadsView() {
               <span class="font-medium text-slate-800 truncate">${s.name}</span>
             </div>
             <div class="flex items-center gap-2 tabular-nums shrink-0 text-slate-600">
-              ${stageVal > 0 ? `<span class="text-slate-400">${Math.round(stageVal).toLocaleString('en-US')} NOK</span>` : ''}
+              ${stageVal > 0 ? `<span class="text-slate-400">${Math.round(stageVal).toLocaleString('en-US')} kr</span>` : ''}
               <span>${count} <span class="text-slate-400">(${pct}%)</span></span>
             </div>
           </div>
@@ -6213,7 +6213,7 @@ function renderLeadsView() {
                   ${renderChannelIconHtml(l.channel, 'w-3.5 h-3.5')}
                   <span class="truncate">${l.channel}</span>
                 </span>
-                ${l.value > 0 ? `<span class="text-[11px] font-semibold tabular-nums text-slate-900 shrink-0">${Math.round(l.value).toLocaleString('en-US')} NOK</span>` : ''}
+                ${l.value > 0 ? `<span class="text-[11px] font-semibold tabular-nums text-slate-900 shrink-0">${Math.round(l.value).toLocaleString('en-US')} kr</span>` : ''}
               </div>
             </div>
           `;
@@ -6232,7 +6232,7 @@ function renderLeadsView() {
               <h3 class="text-xs font-bold text-slate-900 truncate">${stage.name}</h3>
               <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-slate-200/70 text-slate-700">${stageLeads.length}</span>
             </div>
-            ${stageTotal > 0 ? `<div class="text-[10px] tabular-nums text-slate-400 mt-0.5">${Math.round(stageTotal).toLocaleString('en-US')} NOK</div>` : ''}
+            ${stageTotal > 0 ? `<div class="text-[10px] tabular-nums text-slate-400 mt-0.5">${Math.round(stageTotal).toLocaleString('en-US')} kr</div>` : ''}
           </div>
           <div class="inline-flex items-center gap-1 shrink-0">
             <button onclick="toggleLeadForm(true, null, ${stage.id})" title="Add lead to stage" class="w-6 h-6 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-700 flex items-center justify-center">+</button>
@@ -9668,7 +9668,7 @@ function drawReportsBarChart(canvasId, mode, seriesA, seriesB = null, chartHeigh
       const vA = meta.seriesA[idx] || 0;
       const vB = meta.seriesB ? (meta.seriesB[idx] || 0) : 0;
       const fmtVal = v => {
-        if (meta.mode === 'cost' || meta.mode === 'pipeline' || meta.mode === 'cpl') return `${Math.round(v).toLocaleString('en-US')} NOK`;
+        if (meta.mode === 'cost' || meta.mode === 'pipeline' || meta.mode === 'cpl') return `${Math.round(v).toLocaleString('en-US')} kr`;
         const gDef = getGoalDef(meta.mode);
         return gDef ? formatGoalValue(gDef, v) : String(Math.round(v));
       };
@@ -9721,7 +9721,7 @@ function renderReportChannelDetail() {
       reportsChannelMetric = 'cost';
     }
     metricSel.innerHTML = [
-      `<option value="cost" ${reportsChannelMetric === 'cost' ? 'selected' : ''}>Cost (NOK)</option>`,
+      `<option value="cost" ${reportsChannelMetric === 'cost' ? 'selected' : ''}>Cost (kr)</option>`,
       ...measuredKeys.map(k => {
         const gd = getGoalDef(k);
         const tag = k === goals.primary ? ' (Main)' : '';
@@ -9739,7 +9739,7 @@ function renderReportChannelDetail() {
   const chartLegend = document.getElementById('mr-ch-chart-legend');
   const chartTitle = document.getElementById('mr-ch-chart-title');
   if (reportsChannelMetric === 'cost') {
-    if (chartTitle) chartTitle.textContent = `${channelName} Cost (NOK)`;
+    if (chartTitle) chartTitle.textContent = `${channelName} Cost (kr)`;
     if (chartLegend) {
       chartLegend.innerHTML = `
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10b981] inline-block"></span><span>Planned</span></span>
@@ -9760,8 +9760,8 @@ function renderReportChannelDetail() {
     thead.innerHTML = `
       <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
         <th class="py-3 px-4 font-medium">Month</th>
-        <th class="py-3 px-4 font-medium text-right">Planned (NOK)</th>
-        <th class="py-3 px-4 font-medium text-right">Actual Cost (NOK)</th>
+        <th class="py-3 px-4 font-medium text-right">Planned (kr)</th>
+        <th class="py-3 px-4 font-medium text-right">Actual Cost (kr)</th>
         ${measuredKeys.map(k => {
           const gd = getGoalDef(k);
           const badge = k === goals.primary
@@ -9803,8 +9803,8 @@ function renderReportChannelDetail() {
   const totalRowHtml = `
     <tr class="bg-[#fbfcfd] font-semibold text-slate-900 border-t border-slate-200">
       <td class="py-3 px-4">Total / Avg</td>
-      <td class="py-3 px-4 text-right tabular-nums">${Math.round(totalPlanned).toLocaleString('en-US')} NOK</td>
-      <td class="py-3 px-4 text-right tabular-nums">${Math.round(totalActual).toLocaleString('en-US')} NOK</td>
+      <td class="py-3 px-4 text-right tabular-nums">${Math.round(totalPlanned).toLocaleString('en-US')} kr</td>
+      <td class="py-3 px-4 text-right tabular-nums">${Math.round(totalActual).toLocaleString('en-US')} kr</td>
       ${measuredKeys.map(k => {
         const gd = getGoalDef(k);
         const aggVal = aggregateChannelGoalValue(channelName, mRow, k);
@@ -10036,14 +10036,14 @@ function renderMarketingReportsView() {
   const kPipe = document.getElementById('mr-kpi-pipeline');
   const kPipeSub = document.getElementById('mr-kpi-pipeline-sub');
 
-  if (kPlan) kPlan.textContent = `${Math.round(ds.totalPlanned).toLocaleString('en-US')} NOK`;
+  if (kPlan) kPlan.textContent = `${Math.round(ds.totalPlanned).toLocaleString('en-US')} kr`;
   if (kPlanSub) kPlanSub.textContent = `${ds.allChannelNames.length} channel${ds.allChannelNames.length === 1 ? '' : 's'}`;
-  if (kAct) kAct.textContent = `${Math.round(ds.totalActual).toLocaleString('en-US')} NOK`;
+  if (kAct) kAct.textContent = `${Math.round(ds.totalActual).toLocaleString('en-US')} kr`;
   if (kActSub) kActSub.textContent = `${utilPct}% of planned budget`;
   if (kLeads) kLeads.textContent = String(ds.totalLeads);
-  if (kLeadsSub) kLeadsSub.textContent = ds.totalLeads > 0 && ds.totalActual > 0 ? `CPL: ${cpl.toLocaleString('en-US')} NOK` : `Connected with Leads`;
+  if (kLeadsSub) kLeadsSub.textContent = ds.totalLeads > 0 && ds.totalActual > 0 ? `CPL: ${cpl.toLocaleString('en-US')} kr` : `Connected with Leads`;
   const roasRatio = ds.totalActual > 0 && ds.totalPipeline > 0 ? (ds.totalPipeline / ds.totalActual) : 0;
-  if (kPipe) kPipe.textContent = `${Math.round(ds.totalPipeline).toLocaleString('en-US')} NOK`;
+  if (kPipe) kPipe.textContent = `${Math.round(ds.totalPipeline).toLocaleString('en-US')} kr`;
   if (kPipeSub) kPipeSub.textContent = `${integrationsList.length} integration${integrationsList.length === 1 ? '' : 's'} active${roasRatio > 0 ? ` · ROAS: ${roasRatio.toFixed(2)}x` : ''}`;
 
   const chartYearEl = document.getElementById('mr-chart-year');
@@ -10052,9 +10052,9 @@ function renderMarketingReportsView() {
   const legendEl = document.getElementById('mr-chart-legend');
 
   const metricLabelMap = {
-    cost: 'Cost (NOK)',
-    pipeline: 'Pipeline Value (NOK)',
-    cpl: 'CPL (NOK / Lead)'
+    cost: 'Cost (kr)',
+    pipeline: 'Pipeline Value (kr)',
+    cpl: 'CPL (kr / Lead)'
   };
   const metricLabel = metricLabelMap[reportsMetric] || getGoalDef(reportsMetric)?.label || reportsMetric;
   const compareMetricLabel = metricLabelMap[reportsCompareMetric] || getGoalDef(reportsCompareMetric)?.label || reportsCompareMetric;
@@ -10281,7 +10281,7 @@ function renderMarketingReportsView() {
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
-          <span class="text-slate-400">${reportsYear} · NOK</span>
+          <span class="text-slate-400">${reportsYear} · kr</span>
           <span class="font-medium text-slate-700">Open &amp; add data →</span>
         </div>
       </div>
@@ -12258,11 +12258,11 @@ function buildCustomReportHtml() {
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;">
         <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
           <div style="font-size:12px;color:${muted};font-weight:500;">Total Budget</div>
-          <div style="font-size:22px;font-weight:700;margin-top:6px;">${Math.round(totalPlanned).toLocaleString('en-US')} NOK</div>
+          <div style="font-size:22px;font-weight:700;margin-top:6px;">${Math.round(totalPlanned).toLocaleString('en-US')} kr</div>
         </div>
         <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
           <div style="font-size:12px;color:${muted};font-weight:500;">Actual Spend</div>
-          <div style="font-size:22px;font-weight:700;margin-top:6px;">${Math.round(totalActual).toLocaleString('en-US')} NOK</div>
+          <div style="font-size:22px;font-weight:700;margin-top:6px;">${Math.round(totalActual).toLocaleString('en-US')} kr</div>
         </div>
         <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
           <div style="font-size:12px;color:${muted};font-weight:500;">Total Leads</div>
@@ -12270,7 +12270,7 @@ function buildCustomReportHtml() {
         </div>
         <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:18px;">
           <div style="font-size:12px;color:${muted};font-weight:500;">Pipeline Value</div>
-          <div style="font-size:22px;font-weight:700;color:#10b981;margin-top:6px;">${Math.round(pipelineVal).toLocaleString('en-US')} NOK</div>
+          <div style="font-size:22px;font-weight:700;color:#10b981;margin-top:6px;">${Math.round(pipelineVal).toLocaleString('en-US')} kr</div>
         </div>
       </div>`;
   }
@@ -12297,7 +12297,7 @@ function buildCustomReportHtml() {
       const p = (r.planned || []).reduce((a, b) => a + b, 0);
       const a = (r.actual || []).reduce((a, b) => a + b, 0);
       const pct = p > 0 ? ((a / p) * 100).toFixed(1) : '0.0';
-      return `<tr><td style="padding:8px 0;border-bottom:1px solid ${border};font-weight:600;">${esc(ch.name)}</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${Math.round(p).toLocaleString('en-US')} NOK</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${Math.round(a).toLocaleString('en-US')} NOK</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${pct}%</td></tr>`;
+      return `<tr><td style="padding:8px 0;border-bottom:1px solid ${border};font-weight:600;">${esc(ch.name)}</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${Math.round(p).toLocaleString('en-US')} kr</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${Math.round(a).toLocaleString('en-US')} kr</td><td style="padding:8px 0;border-bottom:1px solid ${border};text-align:right;">${pct}%</td></tr>`;
     }).join('');
     blocks += `
       <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:20px;">
@@ -12318,7 +12318,7 @@ function buildCustomReportHtml() {
       byStage[st].val += Number(l.value) || 0;
     });
     const lRows = Object.entries(byStage).map(([st, d]) =>
-      `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid ${border};font-size:12px;"><span>${esc(st)} (${d.count})</span><span style="font-weight:600;">${Math.round(d.val).toLocaleString('en-US')} NOK</span></div>`
+      `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid ${border};font-size:12px;"><span>${esc(st)} (${d.count})</span><span style="font-weight:600;">${Math.round(d.val).toLocaleString('en-US')} kr</span></div>`
     ).join('');
     blocks += `
       <div style="background:${cardBg};border:1px solid ${border};border-radius:16px;padding:20px;">

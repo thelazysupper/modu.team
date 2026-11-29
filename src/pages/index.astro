@@ -539,7 +539,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                   <h3 class="text-sm font-semibold text-slate-900">Channel Share</h3>
                   <p class="text-[11px] text-slate-500">Budget allocation share per channel</p>
                 </div>
-                <span id="channels-budget-total-label" class="text-[11px] tabular-nums text-slate-400">0 NOK</span>
+                <span id="channels-budget-total-label" class="text-[11px] tabular-nums text-slate-400">0 kr</span>
               </div>
               <div id="channel-share-chart-body" class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                 <div class="sm:col-span-5 flex items-center justify-center">
@@ -653,13 +653,13 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                   <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
                     <th class="py-3 px-4 font-medium">Channel</th>
                     <th class="py-3 px-4 font-medium">Category</th>
-                    <th class="py-3 px-4 font-medium text-right">Budget (NOK)</th>
+                    <th class="py-3 px-4 font-medium text-right">Budget (kr)</th>
                     <th class="py-3 px-4 font-medium">Channel Share</th>
-                    <th class="py-3 px-4 font-medium text-right">Spend (NOK)</th>
+                    <th class="py-3 px-4 font-medium text-right">Spend (kr)</th>
                     <th class="py-3 px-4 font-medium">Spend % of Budget</th>
                     <th class="py-3 px-4 font-medium text-right">Leads</th>
                     <th class="py-3 px-4 font-medium">Lead Share</th>
-                    <th class="py-3 px-4 font-medium text-right">Deal Amount (NOK)</th>
+                    <th class="py-3 px-4 font-medium text-right">Deal Amount (kr)</th>
                     <th class="py-3 px-4 font-medium text-right"></th>
                   </tr>
                 </thead>
@@ -687,12 +687,12 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div class="p-4 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
               <div class="text-xs text-slate-500">Budget Allocated</div>
-              <div id="ch-detail-budget" class="text-lg font-bold tabular-nums text-slate-900">0 NOK</div>
+              <div id="ch-detail-budget" class="text-lg font-bold tabular-nums text-slate-900">0 kr</div>
               <div id="ch-detail-year-lbl" class="text-[11px] text-slate-400">Year 2026</div>
             </div>
             <div class="p-4 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
               <div class="text-xs text-slate-500">Actual Spend</div>
-              <div id="ch-detail-actual" class="text-lg font-bold tabular-nums text-slate-900">0 NOK</div>
+              <div id="ch-detail-actual" class="text-lg font-bold tabular-nums text-slate-900">0 kr</div>
               <div class="text-[11px] text-slate-400">Recorded in Budget</div>
             </div>
             <div class="p-4 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
@@ -921,7 +921,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <div class="flex items-center justify-between mb-1">
                 <label id="b-planned-label" class="block text-[11px] font-medium text-slate-600">Planned Budget</label>
                 <div class="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-[10px]">
-                  <button type="button" id="b-planned-unit-nok" onclick="setBudgetPlannedUnit('nok')" class="px-1.5 py-0.5 rounded bg-[#0f172a] text-white font-semibold">NOK</button>
+                  <button type="button" id="b-planned-unit-nok" onclick="setBudgetPlannedUnit('nok')" class="px-1.5 py-0.5 rounded bg-[#0f172a] text-white font-semibold">kr</button>
                   <button type="button" id="b-planned-unit-pct" onclick="setBudgetPlannedUnit('pct')" class="px-1.5 py-0.5 rounded text-slate-600 hover:text-slate-900 font-medium">% of Total</button>
                 </div>
               </div>
@@ -937,7 +937,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
 
             <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Actual Spend (NOK, Optional)</label>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Actual Spend (kr, Optional)</label>
               <input
                 id="b-actual"
                 type="number"
@@ -1020,7 +1020,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <span>Total Marketing Budget</span>
                 <span class="text-[11px] text-slate-400">Open →</span>
               </div>
-              <div id="b-sum-annual" class="text-lg font-bold tabular-nums text-slate-900">0 NOK</div>
+              <div id="b-sum-annual" class="text-lg font-bold tabular-nums text-slate-900">0 kr</div>
               <div id="b-sum-annual-sub" class="text-[11px] text-slate-400">Set per year or month</div>
             </button>
 
@@ -1029,7 +1029,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <span>Allocated to Channels</span>
                 <span class="text-[11px] text-slate-400">Open →</span>
               </div>
-              <div id="b-sum-planned" class="text-lg font-bold tabular-nums text-slate-900">0 NOK</div>
+              <div id="b-sum-planned" class="text-lg font-bold tabular-nums text-slate-900">0 kr</div>
               <div id="b-sum-year-lbl" class="text-[11px] text-slate-400">Year 2026</div>
             </button>
 
@@ -1038,7 +1038,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <span>Total Actual Spend</span>
                 <span class="text-[11px] text-slate-400">Open →</span>
               </div>
-              <div id="b-sum-actual" class="text-lg font-bold tabular-nums text-slate-900">0 NOK</div>
+              <div id="b-sum-actual" class="text-lg font-bold tabular-nums text-slate-900">0 kr</div>
               <div id="b-sum-actual-sub" class="text-[11px] text-slate-400">Recorded actuals</div>
             </button>
 
@@ -1047,7 +1047,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <span>Net Variance (Δ)</span>
                 <span class="text-[11px] text-slate-400">Open →</span>
               </div>
-              <div id="b-sum-variance" class="text-lg font-bold tabular-nums text-slate-900">0 NOK</div>
+              <div id="b-sum-variance" class="text-lg font-bold tabular-nums text-slate-900">0 kr</div>
               <div id="b-sum-variance-sub" class="text-[11px] text-slate-400">Actual − Allocated</div>
             </button>
           </div>
@@ -1072,7 +1072,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                     oninput="handleAnnualBudgetChange()"
                     class="w-28 bg-transparent text-slate-900 font-semibold tabular-nums text-xs focus:outline-none disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
-                  <span class="text-slate-400 text-[11px]">NOK</span>
+                  <span class="text-slate-400 text-[11px]">kr</span>
                 </div>
                 <button
                   type="button"
@@ -1094,8 +1094,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
             <div class="space-y-2">
               <div class="flex items-center justify-between text-xs">
-                <span class="font-medium text-slate-700">Budget per Month (NOK)</span>
-                <span id="bt-monthly-sum-lbl" class="tabular-nums text-[11px] text-slate-500">Monthly sum: 0 NOK</span>
+                <span class="font-medium text-slate-700">Budget per Month (kr)</span>
+                <span id="bt-monthly-sum-lbl" class="tabular-nums text-[11px] text-slate-500">Monthly sum: 0 kr</span>
               </div>
               <div id="bt-month-inputs" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
             </div>
@@ -1105,7 +1105,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-sm font-semibold text-slate-900">Monthly Budget Divided by Channels</h3>
-                <p class="text-[11px] text-slate-500">Edit each channel in NOK or % of the month's total budget.</p>
+                <p class="text-[11px] text-slate-500">Edit each channel in kr or % of the month's total budget.</p>
               </div>
               <div class="flex items-center gap-2 text-xs">
                 <span class="text-slate-400">Month:</span>
@@ -1138,7 +1138,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div id="budget-table-wrapper" class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
             <div class="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-semibold text-slate-900">Allocated Budget by Channel (NOK)</h3>
+                <h3 class="text-sm font-semibold text-slate-900">Allocated Budget by Channel (kr)</h3>
                 <p class="text-[11px] text-slate-500">Click any month cell to edit planned budget inline</p>
               </div>
             </div>
@@ -1177,7 +1177,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div id="budget-actual-wrapper" class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
             <div class="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-semibold text-slate-900">Actual Spend by Channel & Month (NOK)</h3>
+                <h3 class="text-sm font-semibold text-slate-900">Actual Spend by Channel & Month (kr)</h3>
                 <p class="text-[11px] text-slate-500">Click any month cell to record or update actual spend</p>
               </div>
             </div>
@@ -1213,7 +1213,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
           <div id="budget-variance-wrapper" class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
             <div class="px-5 py-3.5 border-b border-slate-200/80">
-              <h3 class="text-sm font-semibold text-slate-900">Channel & Monthly Variance (NOK)</h3>
+              <h3 class="text-sm font-semibold text-slate-900">Channel & Monthly Variance (kr)</h3>
               <p class="text-[11px] text-slate-500">Comparing allocated budget vs. actual spend per channel</p>
             </div>
             <div class="overflow-x-auto">
@@ -1221,8 +1221,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <thead>
                   <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
                     <th class="py-3 px-4 font-medium">Channel</th>
-                    <th class="py-3 px-4 font-medium text-right">Allocated (NOK)</th>
-                    <th class="py-3 px-4 font-medium text-right">Actual (NOK)</th>
+                    <th class="py-3 px-4 font-medium text-right">Allocated (kr)</th>
+                    <th class="py-3 px-4 font-medium text-right">Actual (kr)</th>
                     <th class="py-3 px-4 font-medium text-right">Variance (Δ)</th>
                     <th class="py-3 px-4 font-medium text-right">Utilization</th>
                   </tr>
@@ -1688,7 +1688,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
 
             <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Value (NOK, optional)</label>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Value (kr, optional)</label>
               <input id="l-value" type="number" min="0" step="any" placeholder="0" class="w-full h-9 px-3 text-xs tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
 
@@ -1740,7 +1740,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div class="lg:col-span-4 flex flex-col gap-4">
             <div class="flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between">
               <div class="text-xs font-medium text-slate-500">Total deal amount</div>
-              <div id="leads-kpi-amount" class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums mt-2">0 NOK</div>
+              <div id="leads-kpi-amount" class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums mt-2">0 kr</div>
               <div id="leads-kpi-amount-sub" class="text-[11px] text-slate-400 mt-1">Across active pipeline</div>
             </div>
             <div class="flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between">
@@ -1754,7 +1754,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70">
               <div>
                 <h3 class="text-sm font-semibold text-slate-900">Pipeline Distribution</h3>
-                <p class="text-[11px] text-slate-500">Deals and NOK value breakdown by Kanban stage</p>
+                <p class="text-[11px] text-slate-500">Deals and kr value breakdown by Kanban stage</p>
               </div>
               <span id="leads-pipeline-pie-meta" class="text-[11px] tabular-nums text-slate-400 pr-8">0 deals</span>
             </div>
@@ -1852,7 +1852,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Pricing</label>
-              <input id="comp-pricing" type="text" placeholder="e.g. 4,900 NOK/mo" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+              <input id="comp-pricing" type="text" placeholder="e.g. 4,900 kr/mo" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Strength Score (1–10)</label>
@@ -3013,12 +3013,12 @@ notify pgrst, 'reload schema';</pre>
           <div id="mr-kpi-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
               <div class="text-[11px] text-slate-500">Planned Budget</div>
-              <div id="mr-kpi-planned" class="text-lg font-bold text-slate-900 tabular-nums mt-1">0 NOK</div>
+              <div id="mr-kpi-planned" class="text-lg font-bold text-slate-900 tabular-nums mt-1">0 kr</div>
               <div id="mr-kpi-planned-sub" class="text-[11px] text-slate-400 mt-0.5">Year 2026</div>
             </div>
             <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
               <div class="text-[11px] text-slate-500">Actual Spend</div>
-              <div id="mr-kpi-actual" class="text-lg font-bold text-slate-900 tabular-nums mt-1">0 NOK</div>
+              <div id="mr-kpi-actual" class="text-lg font-bold text-slate-900 tabular-nums mt-1">0 kr</div>
               <div id="mr-kpi-actual-sub" class="text-[11px] text-slate-400 mt-0.5">0.0% of budget</div>
             </div>
             <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
@@ -3028,7 +3028,7 @@ notify pgrst, 'reload schema';</pre>
             </div>
             <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
               <div class="text-[11px] text-slate-500">Pipeline Value</div>
-              <div id="mr-kpi-pipeline" class="text-lg font-bold text-[#059669] tabular-nums mt-1">0 NOK</div>
+              <div id="mr-kpi-pipeline" class="text-lg font-bold text-[#059669] tabular-nums mt-1">0 kr</div>
               <div id="mr-kpi-pipeline-sub" class="text-[11px] text-slate-400 mt-0.5">Across active leads</div>
             </div>
           </div>
@@ -3096,10 +3096,10 @@ notify pgrst, 'reload schema';</pre>
                   <option value="9">Oct</option><option value="10">Nov</option><option value="11">Dec</option>
                 </select>
                 <select id="mr-chart-metric" onchange="handleReportsMetricChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                  <option value="cost" selected>Cost (NOK)</option>
+                  <option value="cost" selected>Cost (kr)</option>
                   <option value="leads">Leads</option>
-                  <option value="pipeline">Pipeline Value (NOK)</option>
-                  <option value="cpl">CPL (NOK / Lead)</option>
+                  <option value="pipeline">Pipeline Value (kr)</option>
+                  <option value="cpl">CPL (kr / Lead)</option>
                   <option value="ctr">CTR (%)</option>
                   <option value="engagement_rate">Engagement Rate (%)</option>
                   <option value="clicks">Clicks</option>
@@ -3119,14 +3119,14 @@ notify pgrst, 'reload schema';</pre>
                   <option value="2027">vs 2027</option>
                 </select>
                 <select id="mr-compare-metric" onchange="handleReportsCompareMetricChange()" class="hidden h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-                  <option value="pipeline" selected>vs Pipeline Value (NOK)</option>
+                  <option value="pipeline" selected>vs Pipeline Value (kr)</option>
                   <option value="leads">vs Leads</option>
                   <option value="conversions">vs Conversions</option>
                   <option value="clicks">vs Clicks</option>
                   <option value="impressions">vs Impressions</option>
-                  <option value="cpl">vs CPL (NOK)</option>
+                  <option value="cpl">vs CPL (kr)</option>
                   <option value="roas">vs ROAS (x)</option>
-                  <option value="cost">vs Cost (NOK)</option>
+                  <option value="cost">vs Cost (kr)</option>
                 </select>
               </div>
             </div>
@@ -3157,7 +3157,7 @@ notify pgrst, 'reload schema';</pre>
               </div>
             </div>
             <select id="mr-ch-chart-metric" onchange="handleReportsChannelMetricChange()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] text-xs font-medium text-slate-900 focus:outline-none cursor-pointer">
-              <option value="cost" selected>Cost (NOK)</option>
+              <option value="cost" selected>Cost (kr)</option>
             </select>
           </div>
 
@@ -3183,8 +3183,8 @@ notify pgrst, 'reload schema';</pre>
                 <thead id="mr-ch-table-head">
                   <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
                     <th class="py-3 px-4 font-medium">Month</th>
-                    <th class="py-3 px-4 font-medium text-right">Planned (NOK)</th>
-                    <th class="py-3 px-4 font-medium text-right">Actual Cost (NOK)</th>
+                    <th class="py-3 px-4 font-medium text-right">Planned (kr)</th>
+                    <th class="py-3 px-4 font-medium text-right">Actual Cost (kr)</th>
                     <th class="py-3 px-4 font-medium text-right">Leads</th>
                   </tr>
                 </thead>
@@ -3465,7 +3465,7 @@ notify pgrst, 'reload schema';</pre>
               <select id="ld-stage" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-slate-400"></select>
             </div>
             <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Value (NOK)</label>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Value (kr)</label>
               <input id="ld-value" type="number" min="0" step="any" placeholder="0" class="w-full h-9 px-3 text-xs tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-slate-400" />
             </div>
           </div>
