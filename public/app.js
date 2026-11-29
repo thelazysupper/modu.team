@@ -214,6 +214,15 @@ const apps = [
     actionType: 'open'
   },
   {
+    id: 'intent',
+    groupId: 2,
+    title: 'Buyer Intent',
+    status: 'Active',
+    description: 'Identify high-intent companies, score page visits, and push warm accounts straight to Leads.',
+    illustration: illustrations.leads,
+    actionType: 'open'
+  },
+  {
     id: 'integrations',
     groupId: 2,
     title: 'Integrations',
@@ -727,7 +736,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -2218,6 +2227,10 @@ function openApp(appId) {
     document.getElementById('view-clarity')?.classList.remove('hidden');
     if (typeof renderClarityView === 'function') renderClarityView();
     syncRouteUrl('/clarity');
+  } else if (appId === 'intent') {
+    document.getElementById('view-intent')?.classList.remove('hidden');
+    if (typeof renderIntentView === 'function') renderIntentView();
+    syncRouteUrl('/intent');
   } else {
     document.getElementById('view-app-detail').classList.remove('hidden');
     document.getElementById('active-app-breadcrumb').textContent = app.title;
@@ -13314,7 +13327,9 @@ function getWorkspaceSnapshot() {
     homeDashboardLayout,
     appGroups,
     appGroupMap,
-    appGroupsMigratedV2
+    appGroupsMigratedV2,
+    buyerIntentAccounts,
+    buyerIntentConfig
   };
 }
 
@@ -13348,6 +13363,8 @@ function applyWorkspaceSnapshot(snap) {
     if (snap.trafficDataByDomain && typeof snap.trafficDataByDomain === 'object') trafficDataByDomain = snap.trafficDataByDomain;
     if (Array.isArray(snap.wishlistItems)) wishlistItems = snap.wishlistItems;
     if (snap.homeDashboardLayout && Array.isArray(snap.homeDashboardLayout.widgets)) homeDashboardLayout = snap.homeDashboardLayout;
+    if (Array.isArray(snap.buyerIntentAccounts)) buyerIntentAccounts = snap.buyerIntentAccounts;
+    if (snap.buyerIntentConfig && typeof snap.buyerIntentConfig === 'object') buyerIntentConfig = { ...buyerIntentConfig, ...snap.buyerIntentConfig };
 
     appGroupsMigratedV2 = Boolean(snap.appGroupsMigratedV2);
     const snapGrpNames = Array.isArray(snap.appGroups) ? snap.appGroups.map(g => String(g.name || '').trim()) : [];
@@ -13361,14 +13378,18 @@ function applyWorkspaceSnapshot(snap) {
         { id: 2, name: 'Pipeline & CRM', collapsed: false },
         { id: 3, name: 'Web & Behavior', collapsed: false }
       ];
-      const v2Map = { channels: 1, competitors: 1, leads: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
+      const v2Map = { channels: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
       apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
       appGroupsMigratedV2 = true;
     } else {
       if (Array.isArray(snap.appGroups)) appGroups = snap.appGroups;
       if (snap.appGroupMap && typeof snap.appGroupMap === 'object') {
         apps.forEach(a => {
-          a.groupId = snap.appGroupMap[a.id] || null;
+          if (a.id === 'intent' && snap.appGroupMap[a.id] === undefined) {
+            a.groupId = 2;
+          } else {
+            a.groupId = snap.appGroupMap[a.id] || null;
+          }
         });
       }
     }
@@ -15422,5 +15443,438 @@ async function sendGeminiWorkspaceChat(prefillText = null) {
     geminiChatBusy = false;
     renderGeminiChatMessages();
   }
+}
+
+// ==========================================
+// BUYER INTENT APP (HubSpot-style)
+// ==========================================
+let buyerIntentConfig = {
+  highIntentPaths: ['/pricing', '/demo', '/contact', '/integrations', '/case-studies'],
+  minVisits: 2,
+  targetCountries: ['Norway', 'Sweden', 'Denmark']
+};
+
+let buyerIntentAccounts = [
+  {
+    id: 'int_1',
+    company: 'Nordic Logistics AS',
+    domain: 'nordiclogistics.no',
+    country: 'Norway',
+    industry: 'Logistics & ERP',
+    score: 91,
+    stage: 'High Intent',
+    visits: 14,
+    lastSeen: '2h ago',
+    topPages: ['/pricing', '/integrations', '/demo'],
+    source: 'Organic Search',
+    addedToLeads: false
+  },
+  {
+    id: 'int_2',
+    company: 'Fjord Retail Group',
+    domain: 'fjordretail.no',
+    country: 'Norway',
+    industry: 'Retail & Wholesale',
+    score: 78,
+    stage: 'High Intent',
+    visits: 8,
+    lastSeen: '5h ago',
+    topPages: ['/pricing', '/case-studies'],
+    source: 'Meta Ads',
+    addedToLeads: false
+  },
+  {
+    id: 'int_3',
+    company: 'Svea Supply AB',
+    domain: 'sveasupply.se',
+    country: 'Sweden',
+    industry: 'Supply Chain',
+    score: 62,
+    stage: 'Researching',
+    visits: 5,
+    lastSeen: '1d ago',
+    topPages: ['/integrations', '/'],
+    source: 'LinkedIn Ads',
+    addedToLeads: false
+  },
+  {
+    id: 'int_4',
+    company: 'Kyst Marine AS',
+    domain: 'kystmarine.no',
+    country: 'Norway',
+    industry: 'Maritime',
+    score: 41,
+    stage: 'Awareness',
+    visits: 3,
+    lastSeen: '3d ago',
+    topPages: ['/'],
+    source: 'Direct',
+    addedToLeads: false
+  }
+];
+
+let intentStageFilter = 'All';
+let intentSearchQuery = '';
+let intentRulesOpen = false;
+let intentAddOpen = false;
+
+function getIntentStageFromScore(score) {
+  const s = Number(score) || 0;
+  if (s >= 75) return 'High Intent';
+  if (s >= 50) return 'Researching';
+  return 'Awareness';
+}
+
+function toggleIntentRules(forceState) {
+  intentRulesOpen = typeof forceState === 'boolean' ? forceState : !intentRulesOpen;
+  if (intentRulesOpen) intentAddOpen = false;
+  renderIntentView();
+}
+
+function toggleIntentAddForm(forceState) {
+  intentAddOpen = typeof forceState === 'boolean' ? forceState : !intentAddOpen;
+  if (intentAddOpen) intentRulesOpen = false;
+  renderIntentView();
+}
+
+function saveIntentRules() {
+  const pathsRaw = document.getElementById('intent-rule-paths')?.value || '';
+  const minVisits = Math.max(1, Number(document.getElementById('intent-rule-minvisits')?.value) || 2);
+  const countriesRaw = document.getElementById('intent-rule-countries')?.value || '';
+  buyerIntentConfig = {
+    highIntentPaths: pathsRaw.split(',').map(s => s.trim()).filter(Boolean),
+    minVisits,
+    targetCountries: countriesRaw.split(',').map(s => s.trim()).filter(Boolean)
+  };
+  intentRulesOpen = false;
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderIntentView();
+  if (typeof showToast === 'function') showToast('Intent rules updated', 'success');
+}
+
+function saveIntentCompany() {
+  const company = (document.getElementById('intent-add-company')?.value || '').trim();
+  const domain = (document.getElementById('intent-add-domain')?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+  const country = (document.getElementById('intent-add-country')?.value || 'Norway').trim();
+  const source = (document.getElementById('intent-add-source')?.value || 'Organic Search').trim();
+  const visits = Math.max(1, Number(document.getElementById('intent-add-visits')?.value) || 3);
+  const pagesRaw = (document.getElementById('intent-add-pages')?.value || '/pricing').trim();
+  if (!company) {
+    if (typeof showToast === 'function') showToast('Company name is required', 'error');
+    return;
+  }
+  const topPages = pagesRaw.split(',').map(s => s.trim()).filter(Boolean);
+  const highHits = topPages.filter(p => buyerIntentConfig.highIntentPaths.some(hp => p.toLowerCase().includes(hp.toLowerCase()))).length;
+  const score = Math.min(99, 30 + visits * 5 + highHits * 15);
+  buyerIntentAccounts.unshift({
+    id: `int_${Date.now()}`,
+    company,
+    domain: domain || `${company.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+    country,
+    industry: 'Target Account',
+    score,
+    stage: getIntentStageFromScore(score),
+    visits,
+    lastSeen: 'Just now',
+    topPages: topPages.length ? topPages : ['/'],
+    source,
+    addedToLeads: false
+  });
+  intentAddOpen = false;
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderIntentView();
+  if (typeof showToast === 'function') showToast(`Tracking ${company} (score ${score})`, 'success');
+}
+
+function scanTrafficForBuyerIntent() {
+  const dom = typeof activeTrafficDomain !== 'undefined' ? activeTrafficDomain : '';
+  const rec = (typeof trafficDataByDomain === 'object' && dom) ? trafficDataByDomain[dom] : null;
+  const topPages = rec?.topPages || [];
+  const highMatches = topPages.filter(p =>
+    buyerIntentConfig.highIntentPaths.some(hp => String(p.path || '').toLowerCase().includes(hp.toLowerCase()))
+  );
+  if (!highMatches.length) {
+    if (typeof showToast === 'function') showToast('No new high-intent page spikes found in Traffic yet', 'info');
+    return;
+  }
+  const bestPage = highMatches[0];
+  const visits = Math.max(buyerIntentConfig.minVisits, Math.min(25, Math.round((bestPage.visits || 10) / 10)));
+  const score = Math.min(96, 55 + highMatches.length * 10 + Math.min(20, visits));
+  const sigName = `${dom ? dom.split('.')[0].toUpperCase() : 'Site'} Visitor Cohort (${bestPage.path})`;
+  if (!buyerIntentAccounts.some(a => a.company === sigName)) {
+    buyerIntentAccounts.unshift({
+      id: `int_sig_${Date.now()}`,
+      company: sigName,
+      domain: dom || 'modu.team',
+      country: buyerIntentConfig.targetCountries[0] || 'Norway',
+      industry: 'Live Traffic Signal',
+      score,
+      stage: getIntentStageFromScore(score),
+      visits,
+      lastSeen: 'Live',
+      topPages: highMatches.slice(0, 3).map(p => p.path),
+      source: 'Website Traffic',
+      addedToLeads: false
+    });
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+    renderIntentView();
+  }
+  if (typeof showToast === 'function') showToast(`Detected ${highMatches.length} high-intent page signal(s) on ${dom || 'site'}`, 'success');
+}
+
+function pushIntentToLeads(id) {
+  const acc = buyerIntentAccounts.find(a => String(a.id) === String(id));
+  if (!acc) return;
+  if (typeof leadEntries !== 'undefined' && Array.isArray(leadEntries)) {
+    const firstStage = (Array.isArray(leadStages) && leadStages[0]?.id) || 'new';
+    leadEntries.unshift({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      company: acc.company,
+      contact: acc.domain || '',
+      email: '',
+      value: 0,
+      stage: firstStage,
+      channel: acc.source || 'Organic Search',
+      notes: `Buyer Intent Score ${acc.score}/100 · Visited ${acc.topPages.join(', ')} (${acc.visits} visits)`,
+      createdAt: new Date().toISOString()
+    });
+    acc.addedToLeads = true;
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+    if (typeof renderLeadsView === 'function') renderLeadsView();
+    if (typeof renderChannelsView === 'function') renderChannelsView();
+    renderIntentView();
+    if (typeof showToast === 'function') showToast(`${acc.company} added to Leads`, 'success');
+  }
+}
+
+function deleteIntentAccount(id) {
+  buyerIntentAccounts = buyerIntentAccounts.filter(a => String(a.id) !== String(id));
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderIntentView();
+}
+
+function setIntentStageFilter(stage) {
+  intentStageFilter = stage;
+  renderIntentView();
+}
+
+function setIntentSearch(q) {
+  intentSearchQuery = q;
+  renderIntentView();
+}
+
+function renderIntentView() {
+  const actionsEl = document.getElementById('intent-header-actions');
+  const bodyEl = document.getElementById('intent-body');
+  if (!bodyEl) return;
+
+  if (actionsEl) {
+    actionsEl.innerHTML = `
+      <button type="button" onclick="toggleIntentRules()" title="Intent Rules" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+        <span>Intent Rules</span>
+      </button>
+      <button type="button" onclick="scanTrafficForBuyerIntent()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5">
+        <span>↻ Scan Traffic</span>
+      </button>
+      <button type="button" onclick="toggleIntentAddForm()" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
+        <span>+ Track Company</span>
+      </button>
+    `;
+  }
+
+  const highCount = buyerIntentAccounts.filter(a => (a.score || 0) >= 75).length;
+  const totalSignals = buyerIntentAccounts.length;
+  const totalHighVisits = buyerIntentAccounts.reduce((s, a) => s + (a.visits || 0), 0);
+  const convertedCount = buyerIntentAccounts.filter(a => a.addedToLeads).length;
+
+  const filtered = buyerIntentAccounts.filter(a => {
+    if (intentStageFilter !== 'All' && a.stage !== intentStageFilter) return false;
+    if (intentSearchQuery) {
+      const q = intentSearchQuery.toLowerCase();
+      return (a.company || '').toLowerCase().includes(q) || (a.domain || '').toLowerCase().includes(q) || (a.country || '').toLowerCase().includes(q);
+    }
+    return true;
+  }).sort((a, b) => (b.score || 0) - (a.score || 0));
+
+  const stageBadge = (stage) => {
+    if (stage === 'High Intent') return 'bg-emerald-50 text-emerald-700 border-emerald-200/70';
+    if (stage === 'Researching') return 'bg-amber-50 text-amber-700 border-amber-200/70';
+    return 'bg-slate-100 text-slate-600 border-slate-200/70';
+  };
+
+  const scoreColor = (s) => (s >= 75 ? '#10b981' : s >= 50 ? '#f59e0b' : '#94a3b8');
+
+  bodyEl.innerHTML = `
+    <!-- KPI Row -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+        <div>
+          <div class="text-xs font-medium text-slate-500">High-Intent Companies</div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${highCount}</div>
+          <div class="text-[11px] font-medium text-emerald-600 mt-1.5">Score 75+</div>
+        </div>
+        <svg class="w-14 h-8 shrink-0" viewBox="0 0 64 36" fill="none"><path d="M2 28 C16 24, 24 18, 36 14 C46 10, 54 12, 62 6" stroke="#10b981" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+        <div>
+          <div class="text-xs font-medium text-slate-500">Tracked Accounts</div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${totalSignals}</div>
+          <div class="text-[11px] text-slate-400 mt-1.5">Active buyer signals</div>
+        </div>
+        <svg class="w-14 h-8 shrink-0" viewBox="0 0 64 36" fill="none"><path d="M2 24 C16 20, 26 22, 38 16 C48 12, 54 14, 62 10" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-opacity="0.35"/></svg>
+      </div>
+      <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+        <div>
+          <div class="text-xs font-medium text-slate-500">High-Intent Visits</div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${totalHighVisits}</div>
+          <div class="text-[11px] font-medium text-indigo-600 mt-1.5">${buyerIntentConfig.highIntentPaths.slice(0, 2).join(', ')}</div>
+        </div>
+        <svg class="w-14 h-8 shrink-0" viewBox="0 0 64 36" fill="none"><path d="M2 26 C14 18, 24 22, 36 14 C46 10, 54 12, 62 8" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="rounded-2xl border border-slate-200/75 bg-white p-5 card-shadow flex items-end justify-between gap-3">
+        <div>
+          <div class="text-xs font-medium text-slate-500">Pushed to Leads</div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1.5">${convertedCount}</div>
+          <div class="text-[11px] font-medium text-sky-600 mt-1.5">Synced with Pipeline</div>
+        </div>
+        <svg class="w-14 h-8 shrink-0" viewBox="0 0 64 36" fill="none"><path d="M2 26 C16 24, 28 20, 40 16 C50 12, 56 10, 62 8" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    ${intentRulesOpen ? `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 animate-fade">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Buyer Intent Scoring Rules</h3>
+            <p class="text-[11px] text-slate-500">Configure which pages and markets signal purchase intent.</p>
+          </div>
+          <button type="button" onclick="toggleIntentRules(false)" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">High-Intent URL Paths</label>
+            <input id="intent-rule-paths" type="text" value="${buyerIntentConfig.highIntentPaths.join(', ')}" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Min Visits Threshold</label>
+            <input id="intent-rule-minvisits" type="number" min="1" value="${buyerIntentConfig.minVisits}" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Target Markets</label>
+            <input id="intent-rule-countries" type="text" value="${buyerIntentConfig.targetCountries.join(', ')}" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="toggleIntentRules(false)" class="h-8 px-3 rounded-lg border border-slate-200 text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="saveIntentRules()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Save Rules</button>
+        </div>
+      </div>
+    ` : ''}
+
+    ${intentAddOpen ? `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 animate-fade">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <h3 class="text-sm font-semibold text-slate-900">Track Target Company</h3>
+          <button type="button" onclick="toggleIntentAddForm(false)" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
+            <input id="intent-add-company" type="text" placeholder="e.g. Acme AS" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Domain</label>
+            <input id="intent-add-domain" type="text" placeholder="acme.no" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
+            <input id="intent-add-country" type="text" value="Norway" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Source Channel</label>
+            <input id="intent-add-source" type="text" value="Organic Search" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Visits</label>
+            <input id="intent-add-visits" type="number" min="1" value="5" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Pages Visited</label>
+            <input id="intent-add-pages" type="text" value="/pricing, /demo" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="toggleIntentAddForm(false)" class="h-8 px-3 rounded-lg border border-slate-200 text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="saveIntentCompany()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Add Company</button>
+        </div>
+      </div>
+    ` : ''}
+
+    <!-- Accounts & Signals Table -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
+      <div class="px-5 py-4 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5">
+          ${['All', 'High Intent', 'Researching', 'Awareness'].map(st => `
+            <button type="button" onclick="setIntentStageFilter('${st}')" class="h-7 px-3 rounded-lg text-xs font-medium transition-colors ${intentStageFilter === st ? 'bg-[#0f172a] text-white' : 'bg-slate-100 text-slate-600 hover:text-slate-900'}">${st}</button>
+          `).join('')}
+        </div>
+        <input type="text" value="${intentSearchQuery}" oninput="setIntentSearch(this.value)" placeholder="Search company or domain..." class="h-8 w-56 px-3 rounded-lg border border-slate-200 bg-[#fbfcfd] text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200/70 text-[11px] text-slate-500 bg-[#fbfcfd]">
+              <th class="py-2.5 px-4 font-medium">Company</th>
+              <th class="py-2.5 px-4 font-medium">Intent Score</th>
+              <th class="py-2.5 px-4 font-medium">Top Intent Pages</th>
+              <th class="py-2.5 px-4 font-medium text-right">Visits</th>
+              <th class="py-2.5 px-4 font-medium">Source</th>
+              <th class="py-2.5 px-4 font-medium text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            ${filtered.length ? filtered.map(a => `
+              <tr class="hover:bg-slate-50/70 transition-colors">
+                <td class="py-3 px-4">
+                  <div class="font-semibold text-slate-900">${a.company}</div>
+                  <div class="text-[11px] text-slate-400">${a.domain}${a.country ? ` · ${a.country}` : ''}</div>
+                </td>
+                <td class="py-3 px-4">
+                  <div class="flex items-center gap-2">
+                    <div class="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div class="h-full rounded-full" style="width:${Math.min(100, a.score || 0)}%; background:${scoreColor(a.score || 0)}"></div>
+                    </div>
+                    <span class="font-bold tabular-nums text-slate-900">${a.score}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium border ${stageBadge(a.stage)}">${a.stage}</span>
+                  </div>
+                </td>
+                <td class="py-3 px-4">
+                  <div class="flex flex-wrap gap-1">
+                    ${(a.topPages || []).slice(0, 3).map(p => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-700">${p}</span>`).join('')}
+                  </div>
+                </td>
+                <td class="py-3 px-4 text-right tabular-nums">
+                  <div class="font-semibold text-slate-800">${a.visits}</div>
+                  <div class="text-[10px] text-slate-400">${a.lastSeen || ''}</div>
+                </td>
+                <td class="py-3 px-4 text-slate-600">${a.source || 'Direct'}</td>
+                <td class="py-3 px-4 text-right">
+                  <div class="inline-flex items-center gap-1.5">
+                    ${a.addedToLeads
+                      ? `<span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-medium">✓ In Leads</span>`
+                      : `<button type="button" onclick="pushIntentToLeads('${a.id}')" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Lead</button>`
+                    }
+                    <button type="button" onclick="deleteIntentAccount('${a.id}')" class="h-7 px-2 rounded-lg text-[11px] text-rose-500 hover:bg-rose-50">✕</button>
+                  </div>
+                </td>
+              </tr>
+            `).join('') : `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-400">No matching buyer intent signals. Click "+ Track Company" or "Scan Traffic".</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
 }
 
