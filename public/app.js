@@ -9614,7 +9614,16 @@ function parseTrafficRowMetaClient(r) {
 }
 
 function createEmptyBehaviorClient() {
-  return { totalClicks: 0, rageClicks: 0, deadClicks: 0, scrollValues: [], clickPoints: [], elementMap: {} };
+  return {
+    totalClicks: 0,
+    rageClicks: 0,
+    deadClicks: 0,
+    scrollValues: [],
+    clickPoints: [],
+    elementMap: {},
+    deviceMap: { Desktop: { clicks: 0, scrolls: [] }, Mobile: { clicks: 0, scrolls: [] }, Tablet: { clicks: 0, scrolls: [] } },
+    recentEvents: []
+  };
 }
 
 function finalizeBehaviorClient(b) {
@@ -9623,6 +9632,11 @@ function finalizeBehaviorClient(b) {
   const pctAt = (threshold) => scrollCnt
     ? Math.round((b.scrollValues.filter(v => v >= threshold).length / scrollCnt) * 100)
     : 0;
+  const deviceBehavior = ['Desktop', 'Mobile', 'Tablet'].map(dev => {
+    const d = (b.deviceMap && b.deviceMap[dev]) || { clicks: 0, scrolls: [] };
+    const avgSc = d.scrolls.length ? Math.round(d.scrolls.reduce((a, v) => a + v, 0) / d.scrolls.length) : 0;
+    return { device: dev, clicks: d.clicks, avgScroll: avgSc, scrollSamples: d.scrolls.length };
+  });
   return {
     totalClicks: b.totalClicks,
     rageClicks: b.rageClicks,
@@ -9631,7 +9645,9 @@ function finalizeBehaviorClient(b) {
     scrollSamples: scrollCnt,
     scrollFunnel: { p25: pctAt(25), p50: pctAt(50), p75: pctAt(75), p100: pctAt(95) },
     clickPoints: b.clickPoints.slice(-400),
-    topElements: Object.values(b.elementMap).sort((a, b2) => b2.clicks - a.clicks).slice(0, 8)
+    topElements: Object.values(b.elementMap).sort((a, b2) => b2.clicks - a.clicks).slice(0, 8),
+    deviceBehavior,
+    recentEvents: (b.recentEvents || []).slice(-20).reverse()
   };
 }
 
@@ -9742,6 +9758,7 @@ function aggregateTrafficRowsClient(rows, range) {
     const y = Math.max(0, Math.min(100, Number(meta.y) || 0));
     const selector = String(meta.selector || 'unknown');
     const label = String(meta.label || '');
+    const dev = ['Desktop', 'Mobile', 'Tablet'].includes(r.device) ? r.device : 'Desktop';
     const pKey = r.path || '/';
     const pm = ensurePageClient(pKey, pKey);
 
@@ -9749,7 +9766,9 @@ function aggregateTrafficRowsClient(rows, range) {
       b.totalClicks += 1;
       if (r.event_type === 'rage_click') b.rageClicks += 1;
       if (r.event_type === 'dead_click') b.deadClicks += 1;
-      b.clickPoints.push({ x, y, type: r.event_type, selector, label });
+      b.clickPoints.push({ x, y, type: r.event_type, selector, label, device: dev });
+      if (b.deviceMap[dev]) b.deviceMap[dev].clicks += 1;
+      b.recentEvents.push({ type: r.event_type, path: pKey, device: dev, selector, label, createdAt: r.created_at });
       if (!b.elementMap[selector]) {
         b.elementMap[selector] = { selector, label, clicks: 0, rageClicks: 0, deadClicks: 0 };
       }
@@ -9763,10 +9782,14 @@ function aggregateTrafficRowsClient(rows, range) {
   scrollEvents.forEach(r => {
     const meta = parseTrafficRowMetaClient(r);
     const pct = Math.max(0, Math.min(100, Number(meta.scrollPct ?? r.duration_sec) || 0));
+    const dev = ['Desktop', 'Mobile', 'Tablet'].includes(r.device) ? r.device : 'Desktop';
     const pKey = r.path || '/';
     const pm = ensurePageClient(pKey, pKey);
-    siteBehavior.scrollValues.push(pct);
-    pm.behavior.scrollValues.push(pct);
+    [siteBehavior, pm.behavior].forEach(b => {
+      b.scrollValues.push(pct);
+      if (b.deviceMap[dev]) b.deviceMap[dev].scrolls.push(pct);
+      b.recentEvents.push({ type: 'scroll', path: pKey, device: dev, scrollPct: pct, createdAt: r.created_at });
+    });
   });
 
   const chLabelMap = { direct: 'Direct', ai: 'AI Traffic', referral: 'Referral', paid: 'Paid', social: 'Social', search: 'Search' };
@@ -10116,30 +10139,35 @@ function drawTrafficPageHeatmap(pageObj) {
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
   const width = Math.max(320, canvas.parentElement?.clientWidth || 560);
-  const height = 320;
+  const height = 360;
   canvas.width = width * dpr;
   canvas.height = height * dpr;
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
 
-  const isDark = document.documentElement.classList.contains('dark');
-  ctx.fillStyle = isDark ? '#0f172a' : '#f8fafc';
-  ctx.fillRect(0, 0, width, height);
+  const isDark = typeof isDarkTheme === 'function' && isDarkTheme();
+  const isLiveBg = typeof clarityState !== 'undefined' && clarityState.bgMode === 'live';
 
-  // Draw subtle page wireframe guides (nav, hero, content cards)
-  ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.28)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(16, 14, width - 32, 26); // nav
-  ctx.strokeRect(16, 50, width - 32, 82); // hero
-  const colW = (width - 48) / 2;
-  ctx.strokeRect(16, 144, colW, 76);
-  ctx.strokeRect(32 + colW, 144, colW, 76);
-  ctx.strokeRect(16, 232, width - 32, 72);
+  if (!isLiveBg) {
+    ctx.fillStyle = isDark ? '#0f172a' : '#f8fafc';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.28)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(16, 14, width - 32, 28);
+    ctx.strokeRect(16, 52, width - 32, 92);
+    const colW = (width - 48) / 2;
+    ctx.strokeRect(16, 156, colW, 88);
+    ctx.strokeRect(32 + colW, 156, colW, 88);
+    ctx.strokeRect(16, 256, width - 32, 84);
+  }
 
   // Horizontal fold lines
   ctx.setLineDash([4, 4]);
-  ctx.fillStyle = isDark ? 'rgba(148,163,184,0.45)' : 'rgba(100,116,139,0.55)';
+  ctx.strokeStyle = isLiveBg ? 'rgba(15,23,42,0.28)' : (isDark ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.35)');
+  ctx.fillStyle = isLiveBg ? '#0f172a' : (isDark ? 'rgba(148,163,184,0.55)' : 'rgba(100,116,139,0.65)');
   ctx.font = '10px Inter, sans-serif';
   [25, 50, 75].forEach(pct => {
     const y = (pct / 100) * height;
@@ -10152,7 +10180,8 @@ function drawTrafficPageHeatmap(pageObj) {
   ctx.setLineDash([]);
 
   const beh = pageObj?.behavior || {};
-  const pts = beh.clickPoints || [];
+  const devFilter = typeof clarityState !== 'undefined' ? clarityState.device : 'all';
+  const pts = (beh.clickPoints || []).filter(pt => devFilter === 'all' || !pt.device || pt.device === devFilter);
 
   if (activeTrafficHeatmapMode === 'scroll') {
     const funnel = beh.scrollFunnel || { p25: 0, p50: 0, p75: 0, p100: 0 };
@@ -10249,7 +10278,8 @@ let clarityState = {
   domain: '',
   range: '30d',
   device: 'all',
-  pagePath: '/'
+  pagePath: '/',
+  bgMode: 'wireframe' // 'wireframe' | 'live'
 };
 
 function openClarityForCurrentPage() {
@@ -10281,6 +10311,37 @@ function setClarityPage(p) {
   renderClarityView({ skipFetch: true });
 }
 
+function setClarityBgMode(mode) {
+  clarityState.bgMode = mode === 'live' ? 'live' : 'wireframe';
+  document.querySelectorAll('[data-clarity-bg-mode]').forEach(btn => {
+    const isActive = btn.getAttribute('data-clarity-bg-mode') === clarityState.bgMode;
+    btn.className = isActive
+      ? 'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+      : 'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+  });
+  syncClarityLiveIframe();
+  if (activeTrafficPageObjRef) drawTrafficPageHeatmap(activeTrafficPageObjRef);
+}
+
+function syncClarityLiveIframe() {
+  const iframe = document.getElementById('clarity-live-iframe');
+  const note = document.getElementById('clarity-live-note');
+  if (!iframe) return;
+  if (clarityState.bgMode === 'live' && clarityState.domain) {
+    const p = clarityState.pagePath && clarityState.pagePath.startsWith('/') ? clarityState.pagePath : `/${clarityState.pagePath || ''}`;
+    const targetUrl = `https://${clarityState.domain}${p === '/' ? '' : p}`;
+    if (iframe.getAttribute('data-loaded-url') !== targetUrl) {
+      iframe.src = targetUrl;
+      iframe.setAttribute('data-loaded-url', targetUrl);
+    }
+    iframe.classList.remove('hidden');
+    note?.classList.remove('hidden');
+  } else {
+    iframe.classList.add('hidden');
+    note?.classList.add('hidden');
+  }
+}
+
 function setClarityHeatmapMode(mode) {
   activeTrafficHeatmapMode = ['clicks', 'frustration', 'scroll'].includes(mode) ? mode : 'clicks';
   document.querySelectorAll('[data-clarity-hm-mode]').forEach(btn => {
@@ -10305,6 +10366,147 @@ function setClarityHeatmapMode(mode) {
 function refreshClarityData() {
   if (typeof fetchTrafficForActiveDomain === 'function') {
     fetchTrafficForActiveDomain({ force: true, manual: true });
+  }
+}
+
+function renderClarityInsightsAndDetails(rec, pageObj) {
+  const beh = pageObj?.behavior || {};
+  const siteBeh = rec?.behavior || {};
+  const insightsEl = document.getElementById('clarity-insights-list');
+  if (insightsEl) {
+    const items = [];
+    const rage = beh.rageClicks || 0;
+    const dead = beh.deadClicks || 0;
+    const clicks = beh.totalClicks || 0;
+    const scroll = beh.avgScrollDepth || 0;
+    const topEl = (beh.topElements || [])[0];
+    const rageEl = (beh.topElements || []).find(e => e.rageClicks > 0);
+    const deadEl = (beh.topElements || []).find(e => e.deadClicks > 0);
+
+    if (rage > 0) {
+      items.push({
+        sev: 'high',
+        title: `${rage} Rage Click${rage === 1 ? '' : 's'} detected${rageEl ? ` on ${rageEl.selector}` : ''}`,
+        desc: 'Visitors clicked repeatedly in frustration. Verify click responsiveness, loading state, or broken handler.'
+      });
+    }
+    if (dead > 0) {
+      items.push({
+        sev: 'med',
+        title: `${dead} Dead Click${dead === 1 ? '' : 's'}${deadEl ? ` on ${deadEl.selector}` : ''}`,
+        desc: 'Users expect this element to be clickable. Add a link/action or remove pointer-like styling.'
+      });
+    }
+    if (scroll > 0 && scroll < 45) {
+      items.push({
+        sev: 'med',
+        title: `Low scroll depth (${scroll}% average)`,
+        desc: 'Most visitors leave before reaching the middle of the page. Move your primary value prop and CTA higher above the fold.'
+      });
+    } else if (scroll >= 70) {
+      items.push({
+        sev: 'good',
+        title: `Strong scroll engagement (${scroll}% average)`,
+        desc: 'Visitors are reading deep into this page. Consider adding a secondary CTA near 60–75% depth.'
+      });
+    }
+    if (topEl && topEl.clicks > 0) {
+      items.push({
+        sev: 'good',
+        title: `Top element: ${topEl.selector} (${topEl.clicks} clicks)`,
+        desc: topEl.label ? `CTA "${topEl.label}" captures the highest interaction on ${pageObj.path}.` : `Highest-clicked element on ${pageObj.path}.`
+      });
+    }
+    const mobileShare = (rec?.devices || []).find(d => d.label === 'Mobile')?.pct || 0;
+    if (mobileShare >= 65 && clicks === 0) {
+      items.push({
+        sev: 'med',
+        title: `${mobileShare}% Mobile traffic with 0 clicks`,
+        desc: 'Mobile visitors are scrolling without tapping. Check mobile above-the-fold CTA visibility and tap target size.'
+      });
+    }
+    if (!items.length) {
+      items.push({
+        sev: 'info',
+        title: 'Waiting for behavior signals',
+        desc: 'As visitors scroll and click with t.js installed, rage clicks, dead clicks, and scroll drop-offs will appear here — or click Sample to preview.'
+      });
+    }
+
+    const badgeMap = {
+      high: 'bg-rose-50 border-rose-200/80 text-rose-800',
+      med: 'bg-amber-50 border-amber-200/80 text-amber-800',
+      good: 'bg-emerald-50 border-emerald-200/80 text-emerald-800',
+      info: 'bg-slate-50 border-slate-200/80 text-slate-700'
+    };
+    insightsEl.innerHTML = items.map(it => `
+      <div class="rounded-xl border p-3 ${badgeMap[it.sev] || badgeMap.info}">
+        <div class="text-xs font-semibold">${it.title}</div>
+        <div class="text-[11px] opacity-85 mt-0.5 leading-relaxed">${it.desc}</div>
+      </div>
+    `).join('');
+  }
+
+  const funnelEl = document.getElementById('clarity-scroll-funnel');
+  if (funnelEl) {
+    const f = beh.scrollFunnel || { p25: 0, p50: 0, p75: 0, p100: 0 };
+    const steps = [
+      { lbl: '25% Depth', pct: f.p25 || 0, color: '#10b981' },
+      { lbl: '50% Depth', pct: f.p50 || 0, color: '#3b82f6' },
+      { lbl: '75% Depth', pct: f.p75 || 0, color: '#f59e0b' },
+      { lbl: 'Bottom (95%+)', pct: f.p100 || 0, color: '#ef4444' }
+    ];
+    funnelEl.innerHTML = steps.map(s => `
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-600 font-medium">${s.lbl}</span>
+          <span class="tabular-nums font-semibold text-slate-900">${s.pct}%</span>
+        </div>
+        <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full rounded-full" style="width:${s.pct}%;background:${s.color}"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const devEl = document.getElementById('clarity-device-behavior');
+  if (devEl) {
+    const devs = beh.deviceBehavior || siteBeh.deviceBehavior || [
+      { device: 'Desktop', clicks: 0, avgScroll: 0 },
+      { device: 'Mobile', clicks: 0, avgScroll: 0 },
+      { device: 'Tablet', clicks: 0, avgScroll: 0 }
+    ];
+    devEl.innerHTML = devs.map(d => `
+      <div class="rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2 flex items-center justify-between text-xs">
+        <span class="font-medium text-slate-800">${d.device}</span>
+        <span class="tabular-nums text-slate-500">${d.clicks} clicks · ${d.avgScroll}% scroll</span>
+      </div>
+    `).join('');
+  }
+
+  const evBody = document.getElementById('clarity-recent-events');
+  if (evBody) {
+    const evs = (beh.recentEvents && beh.recentEvents.length) ? beh.recentEvents : (siteBeh.recentEvents || []);
+    const tagCls = {
+      click: 'bg-blue-50 text-blue-700',
+      rage_click: 'bg-rose-100 text-rose-700',
+      dead_click: 'bg-amber-100 text-amber-700',
+      scroll: 'bg-emerald-50 text-emerald-700'
+    };
+    const tagLbl = { click: 'Click', rage_click: 'Rage Click', dead_click: 'Dead Click', scroll: 'Scroll' };
+    evBody.innerHTML = evs.length ? evs.slice(0, 12).map(ev => {
+      const ts = ev.createdAt ? new Date(ev.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
+      const detail = ev.type === 'scroll' ? `${ev.scrollPct || 0}% max depth` : `${ev.selector || 'element'}${ev.label ? ` · "${ev.label}"` : ''}`;
+      return `
+        <tr>
+          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${tagCls[ev.type] || 'bg-slate-100 text-slate-600'}">${tagLbl[ev.type] || ev.type}</span></td>
+          <td class="py-2.5 px-4 font-mono text-[11px] text-slate-700">${ev.path || '/'}</td>
+          <td class="py-2.5 px-4 font-mono text-[11px] text-slate-600 truncate max-w-[240px]">${detail}</td>
+          <td class="py-2.5 px-4 text-slate-500">${ev.device || 'Desktop'}</td>
+          <td class="py-2.5 px-4 text-right tabular-nums text-slate-400">${ts}</td>
+        </tr>
+      `;
+    }).join('') : `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">No recent behavior events recorded yet.</td></tr>`;
   }
 }
 
@@ -10353,10 +10555,12 @@ function renderClarityView(opts = {}) {
 
   let pageObj = pages.find(p => p.path === clarityState.pagePath) || pages[0] || {
     path: clarityState.pagePath || '/',
-    behavior: { totalClicks: 0, rageClicks: 0, deadClicks: 0, avgScrollDepth: 0, scrollFunnel: { p25: 0, p50: 0, p75: 0, p100: 0 }, clickPoints: [], topElements: [] }
+    behavior: { totalClicks: 0, rageClicks: 0, deadClicks: 0, avgScrollDepth: 0, scrollFunnel: { p25: 0, p50: 0, p75: 0, p100: 0 }, clickPoints: [], topElements: [], deviceBehavior: [], recentEvents: [] }
   };
 
+  syncClarityLiveIframe();
   renderTrafficPageBehavior(pageObj);
+  renderClarityInsightsAndDetails(rec, pageObj);
 
   const fricEl = document.getElementById('clarity-friction-pages');
   if (fricEl) {
@@ -10386,6 +10590,18 @@ function seedSampleHeatmapForClarity() {
     activeTrafficPageObjRef = { path: clarityState.pagePath || '/', behavior: {} };
   }
   seedSampleHeatmapForPage();
+  activeTrafficPageObjRef.behavior.deviceBehavior = [
+    { device: 'Desktop', clicks: 26, avgScroll: 74 },
+    { device: 'Mobile', clicks: 19, avgScroll: 61 },
+    { device: 'Tablet', clicks: 3, avgScroll: 65 }
+  ];
+  activeTrafficPageObjRef.behavior.recentEvents = [
+    { type: 'rage_click', path: activeTrafficPageObjRef.path || '/', device: 'Mobile', selector: 'div.pricing-toggle', label: 'Annual billing', createdAt: new Date().toISOString() },
+    { type: 'dead_click', path: activeTrafficPageObjRef.path || '/', device: 'Desktop', selector: 'span.feature-badge', label: 'Included', createdAt: new Date().toISOString() },
+    { type: 'click', path: activeTrafficPageObjRef.path || '/', device: 'Desktop', selector: 'button.hero-primary', label: 'Get Started', createdAt: new Date().toISOString() },
+    { type: 'scroll', path: activeTrafficPageObjRef.path || '/', device: 'Mobile', scrollPct: 68, createdAt: new Date().toISOString() }
+  ];
+  renderClarityInsightsAndDetails({ behavior: activeTrafficPageObjRef.behavior, devices: [{ label: 'Mobile', pct: 40 }] }, activeTrafficPageObjRef);
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setTxt('clarity-kpi-clicks', '48');
   setTxt('clarity-kpi-scroll', '68%');

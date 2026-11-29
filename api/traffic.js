@@ -45,7 +45,13 @@ function createEmptyBehavior() {
     deadClicks: 0,
     scrollValues: [],
     clickPoints: [],
-    elementMap: {}
+    elementMap: {},
+    deviceMap: {
+      Desktop: { clicks: 0, scrolls: [] },
+      Mobile: { clicks: 0, scrolls: [] },
+      Tablet: { clicks: 0, scrolls: [] }
+    },
+    recentEvents: []
   };
 }
 
@@ -55,6 +61,11 @@ function finalizeBehavior(b) {
   const pctAt = (threshold) => scrollCnt
     ? Math.round((b.scrollValues.filter(v => v >= threshold).length / scrollCnt) * 100)
     : 0;
+  const deviceBehavior = ['Desktop', 'Mobile', 'Tablet'].map(dev => {
+    const d = b.deviceMap[dev] || { clicks: 0, scrolls: [] };
+    const avgSc = d.scrolls.length ? Math.round(d.scrolls.reduce((a, v) => a + v, 0) / d.scrolls.length) : 0;
+    return { device: dev, clicks: d.clicks, avgScroll: avgSc, scrollSamples: d.scrolls.length };
+  });
   return {
     totalClicks: b.totalClicks,
     rageClicks: b.rageClicks,
@@ -70,7 +81,9 @@ function finalizeBehavior(b) {
     clickPoints: b.clickPoints.slice(-400),
     topElements: Object.values(b.elementMap)
       .sort((a, b2) => b2.clicks - a.clicks)
-      .slice(0, 8)
+      .slice(0, 8),
+    deviceBehavior,
+    recentEvents: b.recentEvents.slice(-20).reverse()
   };
 }
 
@@ -179,6 +192,7 @@ function aggregateTrafficRows(rows, range) {
     const y = Math.max(0, Math.min(100, Number(meta.y) || 0));
     const selector = String(meta.selector || 'unknown');
     const label = String(meta.label || '');
+    const dev = ['Desktop', 'Mobile', 'Tablet'].includes(r.device) ? r.device : 'Desktop';
     const pKey = r.path || '/';
     const pm = ensurePageEntry(pKey, pKey);
 
@@ -187,7 +201,9 @@ function aggregateTrafficRows(rows, range) {
       b.totalClicks += 1;
       if (r.event_type === 'rage_click') b.rageClicks += 1;
       if (r.event_type === 'dead_click') b.deadClicks += 1;
-      b.clickPoints.push({ x, y, type: r.event_type, selector, label });
+      b.clickPoints.push({ x, y, type: r.event_type, selector, label, device: dev });
+      if (b.deviceMap[dev]) b.deviceMap[dev].clicks += 1;
+      b.recentEvents.push({ type: r.event_type, path: pKey, device: dev, selector, label, createdAt: r.created_at });
       const elKey = selector;
       if (!b.elementMap[elKey]) {
         b.elementMap[elKey] = { selector, label, clicks: 0, rageClicks: 0, deadClicks: 0 };
@@ -202,10 +218,14 @@ function aggregateTrafficRows(rows, range) {
   scrollEvents.forEach(r => {
     const meta = parseRowMeta(r);
     const pct = Math.max(0, Math.min(100, Number(meta.scrollPct ?? r.duration_sec) || 0));
+    const dev = ['Desktop', 'Mobile', 'Tablet'].includes(r.device) ? r.device : 'Desktop';
     const pKey = r.path || '/';
     const pm = ensurePageEntry(pKey, pKey);
-    siteBehavior.scrollValues.push(pct);
-    pm.behavior.scrollValues.push(pct);
+    [siteBehavior, pm.behavior].forEach(b => {
+      b.scrollValues.push(pct);
+      if (b.deviceMap[dev]) b.deviceMap[dev].scrolls.push(pct);
+      b.recentEvents.push({ type: 'scroll', path: pKey, device: dev, scrollPct: pct, createdAt: r.created_at });
+    });
   });
 
   const chLabelMapGlobal = { direct: 'Direct', ai: 'AI Traffic', referral: 'Referral', paid: 'Paid', social: 'Social', search: 'Search' };
