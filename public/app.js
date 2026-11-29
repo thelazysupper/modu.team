@@ -1310,7 +1310,7 @@ const universalChartConfigs = {
 
 const UNIVERSAL_CHART_SCHEMAS = {
   'channels-left': [
-    { key: 'metric', label: 'Metric', options: [['budget', 'Budget Share'], ['actual', 'Actual Spend']] },
+    { key: 'metric', label: 'Metric', options: [['budget', 'Budget Share'], ['actual', 'Actual Spend'], ['cpc', 'CPC per Channel']] },
     { key: 'view', label: 'Chart Type', options: [['donut', 'Donut'], ['bar', 'Bar']] }
   ],
   'channels-right': [
@@ -4599,11 +4599,12 @@ function renderChannelDetailView() {
   }).join('');
 }
 
-let channelsLeftChartMode = 'budget'; // 'budget' | 'actual'
+let channelsLeftChartMode = 'budget'; // 'budget' | 'actual' | 'cpc'
 let channelsRightChartMode = 'leads'; // 'leads' | 'value' | 'cpl'
 
 function cycleChannelsLeftChartMode() {
-  channelsLeftChartMode = channelsLeftChartMode === 'budget' ? 'actual' : 'budget';
+  const order = ['budget', 'actual', 'cpc'];
+  channelsLeftChartMode = order[(order.indexOf(channelsLeftChartMode) + 1) % order.length];
   renderChannelsView();
 }
 
@@ -4660,19 +4661,23 @@ function renderChannelsView() {
 
   const rows = channelsList.map((ch, idx) => {
     const budgetRow = yearObj[ch.name];
+    const mRow = (typeof reportsMetricsByYear === 'object' && reportsMetricsByYear[budgetYear]) ? reportsMetricsByYear[budgetYear][ch.name] : null;
     const budgetNok = budgetRow ? budgetRow.planned.reduce((a, b) => a + b, 0) : 0;
     const spendNok = budgetRow ? budgetRow.actual.reduce((a, b) => a + b, 0) : 0;
     const chLeads = leadEntries.filter(l => l.channel === ch.name);
     const leadCount = chLeads.length;
     const dealAmount = chLeads.reduce((acc, l) => acc + (Number(l.value) || 0), 0);
     const cpl = leadCount > 0 && spendNok > 0 ? Math.round(spendNok / leadCount) : 0;
-    return { ...ch, color: ch.color || CHANNEL_PALETTE[idx % CHANNEL_PALETTE.length], budgetNok, spendNok, leadCount, dealAmount, cpl };
+    const clicks = mRow && Array.isArray(mRow.clicks) ? mRow.clicks.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+    const cpc = clicks > 0 && spendNok > 0 ? Number((spendNok / clicks).toFixed(2)) : 0;
+    return { ...ch, color: ch.color || CHANNEL_PALETTE[idx % CHANNEL_PALETTE.length], budgetNok, spendNok, leadCount, dealAmount, cpl, clicks, cpc };
   }).sort((a, b) => (b.budgetNok - a.budgetNok) || (b.spendNok - a.spendNok) || (b.dealAmount - a.dealAmount) || (b.leadCount - a.leadCount));
 
   const totalChannelBudget = rows.reduce((a, r) => a + r.budgetNok, 0);
   const totalChannelSpend = rows.reduce((a, r) => a + r.spendNok, 0);
   const totalLeads = rows.reduce((a, r) => a + r.leadCount, 0);
   const totalDealAmt = rows.reduce((a, r) => a + r.dealAmount, 0);
+  const totalClicks = rows.reduce((a, r) => a + r.clicks, 0);
 
   // Update Quick Budget & Cost Control bar
   const qbYearEl = document.getElementById('ch-qb-year');
@@ -4698,56 +4703,96 @@ function renderChannelsView() {
     }
   }
 
-  // Left Chart: Budget Share vs Actual Spend Share
-  const leftIsActual = channelsLeftChartMode === 'actual';
+  // Left Chart: Budget Share vs Actual Spend Share vs CPC per Channel
+  const leftMode = channelsLeftChartMode;
+  const leftIsActual = leftMode === 'actual';
+  const leftIsCpc = leftMode === 'cpc';
   const leftTitle = document.getElementById('ch-left-chart-title');
   const leftSub = document.getElementById('ch-left-chart-sub');
-  if (leftTitle) leftTitle.textContent = leftIsActual ? 'Actual Spend Share' : 'Channel Share';
-  if (leftSub) leftSub.textContent = leftIsActual ? 'Actual spend share per channel' : 'Budget allocation share per channel';
-
-  const leftValKey = leftIsActual ? 'spendNok' : 'budgetNok';
-  const leftTotal = leftIsActual ? totalChannelSpend : totalChannelBudget;
   const budgetLbl = document.getElementById('channels-budget-total-label');
-  if (budgetLbl) budgetLbl.textContent = `${Math.round(leftTotal).toLocaleString('en-US')} kr`;
-
-  const budgetSegments = rows.filter(r => r[leftValKey] > 0).sort((a, b) => b[leftValKey] - a[leftValKey]).map(r => ({ label: r.name, value: r[leftValKey], color: r.color }));
   const leftView = universalChartConfigs['channels-left']?.view || 'donut';
-  if (leftView === 'bar') {
-    drawHorizontalBarChart('channelShareChart', budgetSegments);
-  } else {
-    drawChannelDonut(
-      'channelShareChart',
-      budgetSegments,
-      leftTotal > 0 ? `${Math.round(leftTotal).toLocaleString()}` : '0 kr',
-      leftTotal > 0 ? 'kr' : (leftIsActual ? 'No spend' : 'No budget'),
-      v => `${Math.round(v).toLocaleString('en-US')} kr`
-    );
-  }
-
   const budgetLegendEl = document.getElementById('channel-share-legend');
-  if (budgetLegendEl) {
-    if (budgetSegments.length === 0) {
-      budgetLegendEl.innerHTML = `<p class="text-xs text-slate-400">No channel ${leftIsActual ? 'spend' : 'budgets'} recorded for ${budgetYear} yet.</p>`;
+
+  if (leftIsCpc) {
+    if (leftTitle) leftTitle.textContent = 'Cost per Click (CPC)';
+    if (leftSub) leftSub.textContent = 'Average cost per click per channel (lower is better)';
+    const avgCpcAll = totalClicks > 0 && totalChannelSpend > 0 ? Number((totalChannelSpend / totalClicks).toFixed(2)) : 0;
+    if (budgetLbl) budgetLbl.textContent = avgCpcAll > 0 ? `Avg ${avgCpcAll.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}` : '—';
+    const cpcRows = rows.filter(r => r.cpc > 0).sort((a, b) => a.cpc - b.cpc);
+    const cpcSegs = cpcRows.map(r => ({ label: r.name, value: r.cpc, color: r.color }));
+    if (leftView === 'bar') {
+      drawHorizontalBarChart('channelShareChart', cpcSegs);
     } else {
-      budgetLegendEl.innerHTML = [...rows]
-        .filter(r => r[leftValKey] > 0)
-        .sort((a, b) => b[leftValKey] - a[leftValKey])
-        .map(r => {
-          const pct = leftTotal > 0 ? (r[leftValKey] / leftTotal) * 100 : 0;
-          const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-          return `
-            <div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5 transition-colors">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span>
-                <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
-              </div>
-              <div class="flex items-center gap-2 tabular-nums shrink-0">
-                <span class="text-slate-500">${Math.round(r[leftValKey]).toLocaleString('en-US')} kr</span>
-                <span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span>
-              </div>
+      drawChannelDonut(
+        'channelShareChart',
+        cpcSegs,
+        avgCpcAll > 0 ? `${avgCpcAll.toLocaleString('en-US', { maximumFractionDigits: 2 })}` : `0 ${currency}`,
+        `Avg CPC (${currency})`,
+        v => `${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}/click`
+      );
+    }
+    if (budgetLegendEl) {
+      budgetLegendEl.innerHTML = cpcRows.length ? cpcRows.map(r => {
+        const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+          <div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5 transition-colors">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span>
+              <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
             </div>
-          `;
-        }).join('');
+            <div class="flex items-center gap-2 tabular-nums shrink-0">
+              <span class="text-slate-500">${r.clicks.toLocaleString('en-US')} clicks</span>
+              <span class="font-semibold text-slate-900">${r.cpc.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}</span>
+            </div>
+          </div>
+        `;
+      }).join('') : `<p class="text-xs text-slate-400">Add spend &amp; clicks (via Sync or Channel Editor) to compare CPC across channels.</p>`;
+    }
+  } else {
+    if (leftTitle) leftTitle.textContent = leftIsActual ? 'Actual Spend Share' : 'Channel Share';
+    if (leftSub) leftSub.textContent = leftIsActual ? 'Actual spend share per channel' : 'Budget allocation share per channel';
+
+    const leftValKey = leftIsActual ? 'spendNok' : 'budgetNok';
+    const leftTotal = leftIsActual ? totalChannelSpend : totalChannelBudget;
+    if (budgetLbl) budgetLbl.textContent = `${Math.round(leftTotal).toLocaleString('en-US')} kr`;
+
+    const budgetSegments = rows.filter(r => r[leftValKey] > 0).sort((a, b) => b[leftValKey] - a[leftValKey]).map(r => ({ label: r.name, value: r[leftValKey], color: r.color }));
+    if (leftView === 'bar') {
+      drawHorizontalBarChart('channelShareChart', budgetSegments);
+    } else {
+      drawChannelDonut(
+        'channelShareChart',
+        budgetSegments,
+        leftTotal > 0 ? `${Math.round(leftTotal).toLocaleString()}` : '0 kr',
+        leftTotal > 0 ? 'kr' : (leftIsActual ? 'No spend' : 'No budget'),
+        v => `${Math.round(v).toLocaleString('en-US')} kr`
+      );
+    }
+
+    if (budgetLegendEl) {
+      if (budgetSegments.length === 0) {
+        budgetLegendEl.innerHTML = `<p class="text-xs text-slate-400">No channel ${leftIsActual ? 'spend' : 'budgets'} recorded for ${budgetYear} yet.</p>`;
+      } else {
+        budgetLegendEl.innerHTML = [...rows]
+          .filter(r => r[leftValKey] > 0)
+          .sort((a, b) => b[leftValKey] - a[leftValKey])
+          .map(r => {
+            const pct = leftTotal > 0 ? (r[leftValKey] / leftTotal) * 100 : 0;
+            const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
+              <div onclick="openChannelDetail('${escName}')" class="cursor-pointer flex items-center justify-between gap-2 text-xs hover:bg-slate-50 rounded px-1.5 py-0.5 -mx-1.5 transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span>
+                  <span class="font-medium text-slate-800 truncate hover:underline underline-offset-2">${r.name}</span>
+                </div>
+                <div class="flex items-center gap-2 tabular-nums shrink-0">
+                  <span class="text-slate-500">${Math.round(r[leftValKey]).toLocaleString('en-US')} kr</span>
+                  <span class="font-semibold text-slate-900 w-11 text-right">${pct.toFixed(1)}%</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+      }
     }
   }
 
