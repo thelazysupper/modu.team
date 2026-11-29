@@ -132,18 +132,19 @@ async function resolveIpCompany(ip) {
         }
       }
     } else {
-      const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,city,org,as,asname,isp`, { signal: ctrl.signal });
+      const r = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: ctrl.signal });
       if (r.ok) {
         const j = await r.json();
-        if (j.status === 'success') {
-          const org = cleanOrgName(j.org || j.asname || j.as || j.isp);
+        if (j.success !== false) {
+          const conn = j.connection || {};
+          const org = cleanOrgName(conn.org || conn.isp);
           if (org) {
             data = {
               org,
-              orgDomain: '',
+              orgDomain: conn.domain || '',
               city: j.city || '',
               countryName: j.country || '',
-              isIsp: looksLikeConsumerIsp(org) && (!j.org || j.org === j.isp)
+              isIsp: looksLikeConsumerIsp(org) && (!conn.org || conn.org === conn.isp)
             };
           }
         }
@@ -215,6 +216,11 @@ async function resolveIpCompany(ip) {
       if (meta && /meta/i.test(errTxt)) {
         const fallbackRow = { ...row };
         delete fallbackRow.meta;
+        if (eventType === 'pageview' && meta.org) {
+          const coTag = `||co:${JSON.stringify({ o: meta.org, d: meta.orgDomain || '', c: meta.city || '', k: meta.countryName || '', i: meta.isIsp ? 1 : 0 })}`;
+          const baseTitle = String(title || '').slice(0, Math.max(0, 200 - coTag.length));
+          fallbackRow.title = `${baseTitle}${coTag}`.slice(0, 200);
+        }
         r = await fetch(`${url}/rest/v1/traffic_events`, {
           method: 'POST',
           headers: {

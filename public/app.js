@@ -13418,7 +13418,8 @@ function getWorkspaceSnapshot() {
     appGroupsMigratedV2,
     buyerIntentAccounts,
     buyerIntentConfig,
-    buyerIntentLiveV1
+    buyerIntentLiveV1,
+    buyerIntentBizV2
   };
 }
 
@@ -13453,12 +13454,17 @@ function applyWorkspaceSnapshot(snap) {
     if (Array.isArray(snap.wishlistItems)) wishlistItems = snap.wishlistItems;
     if (snap.homeDashboardLayout && Array.isArray(snap.homeDashboardLayout.widgets)) homeDashboardLayout = snap.homeDashboardLayout;
     buyerIntentLiveV1 = Boolean(snap.buyerIntentLiveV1);
+    buyerIntentBizV2 = Boolean(snap.buyerIntentBizV2);
     if (Array.isArray(snap.buyerIntentAccounts)) {
-      buyerIntentAccounts = buyerIntentLiveV1
+      buyerIntentAccounts = buyerIntentBizV2
         ? snap.buyerIntentAccounts
-        : snap.buyerIntentAccounts.filter(a => !['int_1', 'int_2', 'int_3', 'int_4'].includes(a.id));
+        : snap.buyerIntentAccounts.filter(a => {
+            const id = String(a.id || '');
+            return !['int_1', 'int_2', 'int_3', 'int_4'].includes(id) && !id.startsWith('live_') && !id.startsWith('int_sig_');
+          });
     }
     buyerIntentLiveV1 = true;
+    buyerIntentBizV2 = true;
     if (snap.buyerIntentConfig && typeof snap.buyerIntentConfig === 'object') buyerIntentConfig = { ...buyerIntentConfig, ...snap.buyerIntentConfig };
 
     appGroupsMigratedV2 = Boolean(snap.appGroupsMigratedV2);
@@ -15551,6 +15557,7 @@ let buyerIntentConfig = {
 
 let buyerIntentAccounts = [];
 let buyerIntentLiveV1 = true;
+let buyerIntentBizV2 = true;
 let intentSyncedDomains = new Set();
 let intentSyncBusy = false;
 
@@ -15643,119 +15650,69 @@ async function syncBuyerIntentFromTraffic({ silent = false, forceFetch = false }
 
   try {
     let rec = (typeof trafficDataByDomain === 'object') ? trafficDataByDomain[dom] : null;
-    if (forceFetch || !rec || (!Array.isArray(rec.visitingCompanies) && !Array.isArray(rec.topPages))) {
+    if (forceFetch || !rec || !Array.isArray(rec.visitingCompanies)) {
       const res = await fetch(`/api/traffic?domain=${encodeURIComponent(dom)}&range=30d`);
       const json = await res.json().catch(() => ({}));
-      if (res.ok && json && (Array.isArray(json.visitingCompanies) || Array.isArray(json.topPages))) {
+      if (res.ok && json && Array.isArray(json.visitingCompanies)) {
         rec = json;
         if (typeof trafficDataByDomain === 'object') trafficDataByDomain[dom] = json;
       }
     }
 
+    // Remove legacy page-cohort rows so Company column only shows visiting businesses or manually tracked accounts
+    buyerIntentAccounts = buyerIntentAccounts.filter(a => {
+      const id = String(a.id || '');
+      return !id.startsWith('live_') && !id.startsWith('int_sig_');
+    });
+
     const visitingCompanies = Array.isArray(rec?.visitingCompanies) ? rec.visitingCompanies : [];
     let addedOrUpdated = 0;
 
-    if (visitingCompanies.length > 0) {
-      visitingCompanies.forEach(vc => {
-        const pages = Array.isArray(vc.pages) && vc.pages.length ? vc.pages : ['/'];
-        const highHits = pages.filter(pg =>
-          buyerIntentConfig.highIntentPaths.some(hp => String(pg).toLowerCase().includes(hp.toLowerCase()))
-        ).length;
-        const visits = Number(vc.visits) || 1;
-        const score = Math.min(
-          99,
-          (vc.isIsp ? 15 : 35) +
-          Math.min(30, visits * 4) +
-          Math.min(30, highHits * 15)
-        );
-        const sigId = `biz_${dom}_${String(vc.company).toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-        const loc = [vc.city, vc.country].filter(Boolean).join(', ');
-        const lastSeenStr = vc.lastSeen ? new Date(vc.lastSeen).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Live';
-        const existing = buyerIntentAccounts.find(a => a.id === sigId);
-        if (existing) {
-          existing.company = vc.company;
-          existing.domain = vc.domain || dom;
-          existing.country = loc || vc.country || '';
-          existing.industry = vc.isIsp ? 'ISP / Network' : 'Visiting Business';
-          existing.score = score;
-          existing.stage = getIntentStageFromScore(score);
-          existing.visits = visits;
-          existing.lastSeen = lastSeenStr;
-          existing.topPages = pages;
-          existing.source = vc.source || 'Direct';
-        } else {
-          buyerIntentAccounts.push({
-            id: sigId,
-            company: vc.company,
-            domain: vc.domain || dom,
-            country: loc || vc.country || '',
-            industry: vc.isIsp ? 'ISP / Network' : 'Visiting Business',
-            score,
-            stage: getIntentStageFromScore(score),
-            visits,
-            lastSeen: lastSeenStr,
-            topPages: pages,
-            source: vc.source || 'Direct',
-            addedToLeads: false
-          });
-        }
-        addedOrUpdated++;
-      });
-    } else {
-      const topPages = rec?.topPages || [];
-      const signals = topPages.filter(p => {
-        const isHighPath = buyerIntentConfig.highIntentPaths.some(hp => String(p.path || '').toLowerCase().includes(hp.toLowerCase()));
-        return isHighPath || (Number(p.visits) >= buyerIntentConfig.minVisits && Number(p.avgSec) >= 30);
-      });
-
-      signals.forEach(p => {
-        const isHighPath = buyerIntentConfig.highIntentPaths.some(hp => String(p.path || '').toLowerCase().includes(hp.toLowerCase()));
-        const visits = Number(p.visits) || 0;
-        const avgSec = Number(p.avgSec) || 0;
-        const bounce = Number(p.bounce) || 0;
-        const score = Math.min(
-          99,
-          (isHighPath ? 38 : 18) +
-          Math.min(30, visits * 2) +
-          (avgSec >= 60 ? 20 : Math.round(avgSec / 3)) +
-          (bounce < 50 ? 10 : 0)
-        );
-
-        const topRef = Array.isArray(p.referrers) && p.referrers[0] ? p.referrers[0] : null;
-        const topCountry = Array.isArray(p.countries) && p.countries[0] ? p.countries[0].name : (buyerIntentConfig.targetCountries[0] || '');
-        const sourceLabel = topRef ? (topRef.source && topRef.source !== '(direct)' ? `${topRef.source} (${topRef.type})` : topRef.type) : 'Direct';
-        const sigId = `live_${dom}_${p.path}`;
-        const label = p.title ? `${p.title} (${p.path})` : `${dom} · ${p.path}`;
-
-        const existing = buyerIntentAccounts.find(a => a.id === sigId);
-        if (existing) {
-          existing.company = label;
-          existing.country = topCountry;
-          existing.score = score;
-          existing.stage = getIntentStageFromScore(score);
-          existing.visits = visits;
-          existing.lastSeen = `${avgSec}s avg · Live`;
-          existing.topPages = [p.path];
-          existing.source = sourceLabel;
-        } else {
-          buyerIntentAccounts.push({
-            id: sigId,
-            company: label,
-            domain: dom,
-            country: topCountry,
-            industry: isHighPath ? 'High-Intent Page Signal' : 'Engaged Page Signal',
-            score,
-            stage: getIntentStageFromScore(score),
-            visits,
-            lastSeen: `${avgSec}s avg · Live`,
-            topPages: [p.path],
-            source: sourceLabel,
-            addedToLeads: false
-          });
-        }
-        addedOrUpdated++;
-      });
-    }
+    visitingCompanies.forEach(vc => {
+      const pages = Array.isArray(vc.pages) && vc.pages.length ? vc.pages : ['/'];
+      const highHits = pages.filter(pg =>
+        buyerIntentConfig.highIntentPaths.some(hp => String(pg).toLowerCase().includes(hp.toLowerCase()))
+      ).length;
+      const visits = Number(vc.visits) || 1;
+      const score = Math.min(
+        99,
+        (vc.isIsp ? 15 : 35) +
+        Math.min(30, visits * 4) +
+        Math.min(30, highHits * 15)
+      );
+      const sigId = `biz_${dom}_${String(vc.company).toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      const loc = [vc.city, vc.country].filter(Boolean).join(', ');
+      const lastSeenStr = vc.lastSeen ? new Date(vc.lastSeen).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Live';
+      const existing = buyerIntentAccounts.find(a => a.id === sigId);
+      if (existing) {
+        existing.company = vc.company;
+        existing.domain = vc.domain || dom;
+        existing.country = loc || vc.country || '';
+        existing.industry = vc.isIsp ? 'ISP / Network' : 'Visiting Business';
+        existing.score = score;
+        existing.stage = getIntentStageFromScore(score);
+        existing.visits = visits;
+        existing.lastSeen = lastSeenStr;
+        existing.topPages = pages;
+        existing.source = vc.source || 'Direct';
+      } else {
+        buyerIntentAccounts.push({
+          id: sigId,
+          company: vc.company,
+          domain: vc.domain || dom,
+          country: loc || vc.country || '',
+          industry: vc.isIsp ? 'ISP / Network' : 'Visiting Business',
+          score,
+          stage: getIntentStageFromScore(score),
+          visits,
+          lastSeen: lastSeenStr,
+          topPages: pages,
+          source: vc.source || 'Direct',
+          addedToLeads: false
+        });
+      }
+      addedOrUpdated++;
+    });
 
     intentSyncedDomains.add(dom);
     if (addedOrUpdated > 0 && typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
@@ -16031,16 +15988,16 @@ function renderIntentView() {
                 </td>
                 <td class="py-3 px-4 text-slate-600">${a.source || 'Direct'}</td>
                 <td class="py-3 px-4 text-right">
-                  <div class="inline-flex items-center gap-1.5">
+                  <div class="inline-flex items-center gap-1.5 whitespace-nowrap">
                     ${a.addedToLeads
-                      ? `<span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-medium">✓ In Leads</span>`
-                      : `<button type="button" onclick="pushIntentToLeads('${a.id}')" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Lead</button>`
+                      ? `<span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-medium whitespace-nowrap">✓ In Leads</span>`
+                      : `<button type="button" onclick="pushIntentToLeads('${a.id}')" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium whitespace-nowrap">+ Lead</button>`
                     }
                     <button type="button" onclick="deleteIntentAccount('${a.id}')" class="h-7 px-2 rounded-lg text-[11px] text-rose-500 hover:bg-rose-50">✕</button>
                   </div>
                 </td>
               </tr>
-            `).join('') : `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-400">No matching buyer intent signals. Click "+ Track Company" or "Scan Traffic".</td></tr>`}
+            `).join('') : `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-400">No visiting businesses identified on <strong>${dom || 'your site'}</strong> yet. New visits arriving via your tracking script are now resolved to organizations automatically — click <strong>↻ Sync Traffic</strong> once new visits arrive, or <strong>+ Track Company</strong>.</td></tr>`}
           </tbody>
         </table>
       </div>

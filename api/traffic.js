@@ -32,8 +32,17 @@ function getCountryName(code) {
 
 function parseRowMeta(r) {
   if (r.meta && typeof r.meta === 'object') return r.meta;
-  if (typeof r.title === 'string' && r.title.trim().startsWith('{')) {
-    try { return JSON.parse(r.title); } catch {}
+  if (typeof r.title === 'string') {
+    const idx = r.title.indexOf('||co:');
+    if (idx !== -1) {
+      try {
+        const c = JSON.parse(r.title.slice(idx + 5));
+        return { org: c.o || '', orgDomain: c.d || '', city: c.c || '', countryName: c.k || '', isIsp: Boolean(c.i) };
+      } catch {}
+    }
+    if (r.title.trim().startsWith('{')) {
+      try { return JSON.parse(r.title); } catch {}
+    }
   }
   return {};
 }
