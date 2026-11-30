@@ -2797,7 +2797,8 @@ async function syncApiConnection(id, btn) {
   }
 
   const isMeta = item.provider === 'Meta Ads' || String(item.key).startsWith('EAA');
-  if (!isMeta) {
+  const isGoogleAds = item.provider === 'Google Ads';
+  if (!isMeta && !isGoogleAds) {
     item.lastSyncedAt = new Date().toISOString();
     item.lastSyncSummary = `Connected to ${item.connectedApp || 'workspace'}`;
     persistWorkspaceApis();
@@ -2813,22 +2814,33 @@ async function syncApiConnection(id, btn) {
   }
 
   try {
-    const res = await fetch('/api/meta-sync', {
+    const syncEndpoint = isGoogleAds ? '/api/google-ads-sync' : '/api/meta-sync';
+    const syncPayload = isGoogleAds
+      ? {
+          accessToken: item.key,
+          developerToken: item.developerToken || item.endpoint || '',
+          customerId: item.accountId || '',
+          year: String(budgetYear)
+        }
+      : {
+          accessToken: item.key,
+          accountId: item.accountId || '',
+          year: String(budgetYear)
+        };
+    const res = await fetch(syncEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        accessToken: item.key,
-        accountId: item.accountId || '',
-        year: String(budgetYear)
-      })
+      body: JSON.stringify(syncPayload)
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
       throw new Error(data.error || `Sync failed (${res.status})`);
     }
 
-    const chName = (item.targetChannel || 'Meta Ads').trim() || 'Meta Ads';
-    if (typeof ensureChannelExists === 'function') ensureChannelExists(chName, 'Paid Social');
+    const defaultCh = isGoogleAds ? 'Google Ads' : 'Meta Ads';
+    const defaultCat = isGoogleAds ? 'Paid Search' : 'Paid Social';
+    const chName = (item.targetChannel || defaultCh).trim() || defaultCh;
+    if (typeof ensureChannelExists === 'function') ensureChannelExists(chName, defaultCat);
 
     if (typeof ensureReportsBudgetRow === 'function') {
       const bRow = ensureReportsBudgetRow(budgetYear, chName);
@@ -2940,7 +2952,7 @@ async function syncApiConnection(id, btn) {
 }
 
 async function syncConnectedApisForApp(appId, btn) {
-  const matches = workspaceApis.filter(a => a.enabled !== false && a.key && (!appId || a.connectedApp === appId || a.provider === 'Meta Ads'));
+  const matches = workspaceApis.filter(a => a.enabled !== false && a.key && (!appId || a.connectedApp === appId || a.provider === 'Meta Ads' || a.provider === 'Google Ads'));
   if (!matches.length) {
     if (typeof showToast === 'function') showToast('No active API connected yet. Add one in Settings → APIs.', 'error');
     return;
@@ -3263,19 +3275,19 @@ function renderSettingsView() {
               </div>
               <div>
                 <label class="block text-[11px] font-medium text-slate-600 mb-1">Target Channel (Optional)</label>
-                <input id="set-api-channel" type="text" value="${editingItem?.targetChannel || ''}" placeholder="e.g. Meta Ads" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+                <input id="set-api-channel" type="text" value="${editingItem?.targetChannel || ''}" placeholder="e.g. Meta Ads or Google Ads" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">API Key / Graph Token</label>
-                <input id="set-api-key" type="password" value="${editingItem?.key || ''}" placeholder="EAAa... or sk-..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">API Key / OAuth / Graph Token</label>
+                <input id="set-api-key" type="password" value="${editingItem?.key || ''}" placeholder="EAAa... (Meta) or ya29... (Google Ads OAuth)" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
               </div>
               <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Ad Account ID (Optional)</label>
-                <input id="set-api-account-id" type="text" value="${editingItem?.accountId || ''}" placeholder="act_123456 (auto-detected if blank)" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Ad Account / Customer ID (Optional)</label>
+                <input id="set-api-account-id" type="text" value="${editingItem?.accountId || ''}" placeholder="act_123456 or 123-456-7890" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 font-mono" />
               </div>
               <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Endpoint URL (Optional)</label>
-                <input id="set-api-endpoint" type="text" value="${editingItem?.endpoint || ''}" placeholder="https://api.example.com/v1" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Endpoint URL / Google Ads Dev Token</label>
+                <input id="set-api-endpoint" type="text" value="${editingItem?.endpoint || ''}" placeholder="https://api.example.com or Google Ads dev token" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
               </div>
             </div>
             <div class="flex justify-end gap-2 pt-1">
@@ -4357,11 +4369,25 @@ function updateChannelMonthCell(chName, field, monthIdx, rawVal) {
   if (field === 'planned' || field === 'actual') {
     const row = ensureReportsBudgetRow(budgetYear, chName);
     row[field][monthIdx] = val;
+    if (field === 'actual') {
+      const mRow = ensureReportsChannelMetrics(budgetYear, chName);
+      if (!Array.isArray(mRow.cpc) || mRow.cpc.length !== 12) mRow.cpc = Array(12).fill(0);
+      if (mRow.clicks[monthIdx] > 0) {
+        mRow.cpc[monthIdx] = Number((val / mRow.clicks[monthIdx]).toFixed(2));
+      }
+    }
   } else {
     const mRow = ensureReportsChannelMetrics(budgetYear, chName);
+    if (!Array.isArray(mRow.cpc) || mRow.cpc.length !== 12) mRow.cpc = Array(12).fill(0);
     if (mRow[field]) mRow[field][monthIdx] = val;
     if ((field === 'impressions' || field === 'clicks') && mRow.impressions[monthIdx] > 0) {
       mRow.ctr[monthIdx] = Number(((mRow.clicks[monthIdx] / mRow.impressions[monthIdx]) * 100).toFixed(2));
+    }
+    if (field === 'clicks') {
+      const bRow = ensureReportsBudgetRow(budgetYear, chName);
+      if (val > 0 && bRow.actual[monthIdx] > 0) {
+        mRow.cpc[monthIdx] = Number((bRow.actual[monthIdx] / val).toFixed(2));
+      }
     }
   }
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
@@ -4380,6 +4406,7 @@ function renderChannelDetailBudgetEditor(chObj) {
 
   const bRow = ensureReportsBudgetRow(budgetYear, ch.name);
   const mRow = ensureReportsChannelMetrics(budgetYear, ch.name);
+  if (!Array.isArray(mRow.cpc) || mRow.cpc.length !== 12) mRow.cpc = Array(12).fill(0);
   const totalPlanned = bRow.planned.reduce((a, b) => a + (Number(b) || 0), 0);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const escName = ch.name.replace(/'/g, "\\'");
@@ -4388,7 +4415,7 @@ function renderChannelDetailBudgetEditor(chObj) {
     <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
       <div>
         <h3 class="text-sm font-semibold text-slate-900">Edit ${ch.name} Budget &amp; Monthly Data (${budgetYear})</h3>
-        <p class="text-[11px] text-slate-500">Changes sync automatically with Budget, Reports, and Home.</p>
+        <p class="text-[11px] text-slate-500">Enter budget, spend, CTR, CPC, and conversions manually — syncs with Budget, Reports, and Home.</p>
       </div>
       <div class="flex items-center gap-2">
         <input id="ch-annual-budget-input" type="number" min="0" step="1000" value="${Math.round(totalPlanned)}" class="w-32 h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] text-xs text-slate-900 tabular-nums" placeholder="Annual budget" />
@@ -4401,24 +4428,38 @@ function renderChannelDetailBudgetEditor(chObj) {
         <thead>
           <tr class="text-[11px] text-slate-500 border-b border-slate-100">
             <th class="py-2 pr-3 text-left font-medium">Month</th>
-            <th class="py-2 px-2 text-right font-medium">Planned (${currency})</th>
-            <th class="py-2 px-2 text-right font-medium">Actual (${currency})</th>
-            <th class="py-2 px-2 text-right font-medium">Leads</th>
-            <th class="py-2 px-2 text-right font-medium">Impressions</th>
-            <th class="py-2 pl-2 text-right font-medium">Clicks</th>
+            <th class="py-2 px-1.5 text-right font-medium">Planned (${currency})</th>
+            <th class="py-2 px-1.5 text-right font-medium">Actual (${currency})</th>
+            <th class="py-2 px-1.5 text-right font-medium">Leads</th>
+            <th class="py-2 px-1.5 text-right font-medium">Impressions</th>
+            <th class="py-2 px-1.5 text-right font-medium">Clicks</th>
+            <th class="py-2 px-1.5 text-right font-medium">CTR (%)</th>
+            <th class="py-2 px-1.5 text-right font-medium">CPC (${currency})</th>
+            <th class="py-2 px-1.5 text-right font-medium">Conv.</th>
+            <th class="py-2 pl-1.5 text-right font-medium">ROAS (x)</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          ${months.map((mLbl, idx) => `
+          ${months.map((mLbl, idx) => {
+            const sp = Number(bRow.actual[idx]) || 0;
+            const imp = Number(mRow.impressions[idx]) || 0;
+            const clk = Number(mRow.clicks[idx]) || 0;
+            const ctrVal = Number(mRow.ctr[idx]) || (imp > 0 ? Number(((clk / imp) * 100).toFixed(2)) : 0);
+            const cpcVal = Number(mRow.cpc[idx]) || (clk > 0 && sp > 0 ? Number((sp / clk).toFixed(2)) : 0);
+            return `
             <tr class="hover:bg-slate-50/60">
               <td class="py-1.5 pr-3 font-medium text-slate-700">${mLbl}</td>
-              <td class="py-1.5 px-2 text-right"><input type="number" min="0" value="${Math.round(bRow.planned[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'planned', ${idx}, this.value)" class="w-24 h-7 px-2 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
-              <td class="py-1.5 px-2 text-right"><input type="number" min="0" value="${Math.round(bRow.actual[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'actual', ${idx}, this.value)" class="w-24 h-7 px-2 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
-              <td class="py-1.5 px-2 text-right"><input type="number" min="0" value="${Math.round(mRow.leads[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'leads', ${idx}, this.value)" class="w-16 h-7 px-2 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
-              <td class="py-1.5 px-2 text-right"><input type="number" min="0" value="${Math.round(mRow.impressions[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'impressions', ${idx}, this.value)" class="w-24 h-7 px-2 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
-              <td class="py-1.5 pl-2 text-right"><input type="number" min="0" value="${Math.round(mRow.clicks[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'clicks', ${idx}, this.value)" class="w-20 h-7 px-2 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
-            </tr>
-          `).join('')}
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" value="${Math.round(bRow.planned[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'planned', ${idx}, this.value)" class="w-20 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" value="${Math.round(sp)}" onchange="updateChannelMonthCell('${escName}', 'actual', ${idx}, this.value)" class="w-20 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" value="${Math.round(mRow.leads[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'leads', ${idx}, this.value)" class="w-14 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" value="${Math.round(imp)}" onchange="updateChannelMonthCell('${escName}', 'impressions', ${idx}, this.value)" class="w-20 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" value="${Math.round(clk)}" onchange="updateChannelMonthCell('${escName}', 'clicks', ${idx}, this.value)" class="w-16 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" step="0.01" value="${ctrVal}" onchange="updateChannelMonthCell('${escName}', 'ctr', ${idx}, this.value)" class="w-16 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" step="0.01" value="${cpcVal}" onchange="updateChannelMonthCell('${escName}', 'cpc', ${idx}, this.value)" class="w-16 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 px-1.5 text-right"><input type="number" min="0" value="${Math.round(mRow.conversions[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'conversions', ${idx}, this.value)" class="w-14 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+              <td class="py-1.5 pl-1.5 text-right"><input type="number" min="0" step="0.1" value="${Number(mRow.roas[idx] || 0)}" onchange="updateChannelMonthCell('${escName}', 'roas', ${idx}, this.value)" class="w-14 h-7 px-1.5 text-right rounded-md border border-slate-200 bg-white tabular-nums text-slate-900" /></td>
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>
     </div>
@@ -4649,8 +4690,15 @@ function renderChannelDetailAnalytics(ch) {
   const sumLds = sliceIdxs.reduce((s, i) => s + combinedLeads12[i], 0);
   const sumSpend = sliceIdxs.reduce((s, i) => s + (bRow.actual[i] || 0), 0);
   const sumPlanned = sliceIdxs.reduce((s, i) => s + (bRow.planned[i] || 0), 0);
-  const avgCtr = sumImp > 0 ? ((sumClk / sumImp) * 100).toFixed(2) : '0.00';
-  const avgCpc = sumClk > 0 ? (sumSpend / sumClk).toFixed(2) : '0';
+  const manualCtrs = sliceIdxs.map(i => Number(mRow.ctr?.[i]) || 0).filter(v => v > 0);
+  const manualCpcs = sliceIdxs.map(i => Number(mRow.cpc?.[i]) || 0).filter(v => v > 0);
+  const avgCtr = sumImp > 0
+    ? ((sumClk / sumImp) * 100).toFixed(2)
+    : (manualCtrs.length ? (manualCtrs.reduce((a, b) => a + b, 0) / manualCtrs.length).toFixed(2) : '0.00');
+  const hasCpc = (sumClk > 0 && sumSpend > 0) || manualCpcs.length > 0;
+  const avgCpc = (sumClk > 0 && sumSpend > 0)
+    ? (sumSpend / sumClk).toFixed(2)
+    : (manualCpcs.length ? (manualCpcs.reduce((a, b) => a + b, 0) / manualCpcs.length).toFixed(2) : '0');
   const avgCpl = sumLds > 0 ? Math.round(sumSpend / sumLds) : 0;
 
   let heroTotalStr = `${Math.round(sumSpend).toLocaleString()} ${currency}`;
@@ -4659,17 +4707,17 @@ function renderChannelDetailAnalytics(ch) {
   else if (metricKey === 'clicks') heroTotalStr = sumClk.toLocaleString();
   else if (metricKey === 'conversions') heroTotalStr = sumConv.toLocaleString();
   else if (metricKey === 'ctr') heroTotalStr = `${avgCtr}%`;
-  else if (metricKey === 'cpc') heroTotalStr = sumClk > 0 ? `${avgCpc} ${currency}` : '—';
+  else if (metricKey === 'cpc') heroTotalStr = hasCpc ? `${avgCpc} ${currency}` : '—';
   else if (metricKey === 'cpl') heroTotalStr = avgCpl > 0 ? `${avgCpl.toLocaleString()} ${currency}` : '—';
 
   const breakdownRows = [
     { label: 'Budget Pacing', val: `${Math.round(sumSpend).toLocaleString()} ${currency}`, pct: sumPlanned > 0 ? Math.min(100, Math.round((sumSpend / sumPlanned) * 100)) : 0, color: ch.color || '#0f172a' },
     { label: 'Click-Through Rate', val: `${avgCtr}%`, pct: Math.min(100, Math.round(Number(avgCtr) * 10)), color: '#f59e0b' },
-    { label: 'Cost per Click', val: sumClk > 0 ? `${avgCpc} ${currency}` : '—', pct: sumClk > 0 ? Math.min(100, Math.max(12, Math.round(100 - Math.min(85, Number(avgCpc))))) : 0, color: '#6366f1' },
+    { label: 'Cost per Click', val: hasCpc ? `${avgCpc} ${currency}` : '—', pct: hasCpc ? Math.min(100, Math.max(12, Math.round(100 - Math.min(85, Number(avgCpc))))) : 0, color: '#6366f1' },
     { label: 'Cost per Lead', val: avgCpl > 0 ? `${avgCpl.toLocaleString()} ${currency}` : '—', pct: avgCpl > 0 ? Math.min(100, Math.max(15, 75)) : 0, color: '#0ea5e9' }
   ];
 
-  const matchedApi = (workspaceApis || []).find(a => a.enabled !== false && a.lastSyncData && ((a.targetChannel || 'Meta Ads').toLowerCase() === ch.name.toLowerCase()));
+  const matchedApi = (workspaceApis || []).find(a => a.enabled !== false && a.lastSyncData && ((a.targetChannel || a.provider || 'Meta Ads').toLowerCase() === ch.name.toLowerCase()));
   const campaigns = matchedApi?.lastSyncData?.campaigns || [];
   const maxMonthSpend = Math.max(1, ...sliceIdxs.map(i => bRow.actual[i] || 0));
 
@@ -4766,7 +4814,7 @@ function renderChannelDetailAnalytics(ch) {
                 const sp = Math.round(bRow.actual[i] || 0);
                 const cl = Math.round(mRow.clicks[i] || 0);
                 const ld = combinedLeads12[i] || 0;
-                const cpcM = cl > 0 && sp > 0 ? (sp / cl).toFixed(2) : '—';
+                const cpcM = cl > 0 && sp > 0 ? (sp / cl).toFixed(2) : (Number(mRow.cpc?.[i]) > 0 ? Number(mRow.cpc[i]).toFixed(2) : '—');
                 const barW = Math.round((sp / maxMonthSpend) * 100);
                 return `
                   <tr class="hover:bg-slate-50/70 transition-colors">
@@ -4841,7 +4889,7 @@ function renderChannelDetailView() {
 
   const headerActions = document.getElementById('ch-detail-header-actions');
   if (headerActions) {
-    const hasConnectedApi = (workspaceApis || []).some(a => a.enabled !== false && a.key && (a.connectedApp === 'channels' || (a.targetChannel || '').toLowerCase() === ch.name.toLowerCase() || (a.provider === 'Meta Ads' && /meta/i.test(ch.name))));
+    const hasConnectedApi = (workspaceApis || []).some(a => a.enabled !== false && a.key && (a.connectedApp === 'channels' || (a.targetChannel || '').toLowerCase() === ch.name.toLowerCase() || (a.provider === 'Meta Ads' && /meta/i.test(ch.name)) || (a.provider === 'Google Ads' && /google/i.test(ch.name))));
     const escName = ch.name.replace(/'/g, "\\'");
     headerActions.innerHTML = `
       ${hasConnectedApi ? `<button type="button" onclick="syncConnectedApisForApp('channels', this)" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5"><span>↻ Sync</span></button>` : ''}
@@ -4877,7 +4925,10 @@ function renderChannelDetailView() {
   if (clicksEl) clicksEl.textContent = syncedClicks.toLocaleString('en-US');
   const cpcSubEl = document.getElementById('ch-detail-cpc-sub');
   if (cpcSubEl) {
-    const cpcVal = syncedClicks > 0 && actualNok > 0 ? (actualNok / syncedClicks).toFixed(2) : null;
+    const manualCpcs = mRow && Array.isArray(mRow.cpc) ? mRow.cpc.map(v => Number(v) || 0).filter(v => v > 0) : [];
+    const cpcVal = syncedClicks > 0 && actualNok > 0
+      ? (actualNok / syncedClicks).toFixed(2)
+      : (manualCpcs.length ? (manualCpcs.reduce((a, b) => a + b, 0) / manualCpcs.length).toFixed(2) : null);
     cpcSubEl.textContent = cpcVal ? `CPC: ${cpcVal} ${currency}` : 'CPC: —';
   }
 
@@ -12656,6 +12707,9 @@ function ensureReportsChannelMetrics(year, channel) {
       reportsMetricsByYear[year][channel][g.key] = Array(12).fill(0);
     }
   });
+  if (!Array.isArray(reportsMetricsByYear[year][channel].cpc) || reportsMetricsByYear[year][channel].cpc.length !== 12) {
+    reportsMetricsByYear[year][channel].cpc = Array(12).fill(0);
+  }
   return reportsMetricsByYear[year][channel];
 }
 
@@ -15777,7 +15831,7 @@ window.addEventListener('DOMContentLoaded', () => {
   attachExportMenus();
   setTimeout(() => {
     if (!isAuthenticated || !Array.isArray(workspaceApis)) return;
-    const pending = workspaceApis.filter(a => a.enabled !== false && a.key && !a.lastSyncedAt && (a.provider === 'Meta Ads' || String(a.key).startsWith('EAA')));
+    const pending = workspaceApis.filter(a => a.enabled !== false && a.key && !a.lastSyncedAt && (a.provider === 'Meta Ads' || a.provider === 'Google Ads' || String(a.key).startsWith('EAA')));
     pending.forEach(a => { syncApiConnection(a.id); });
   }, 1500);
 
@@ -15937,6 +15991,75 @@ async function applyGeminiWorkspaceActions(actions) {
       if (typeof renderHomeView === 'function') renderHomeView();
       if (typeof renderChannelsView === 'function') renderChannelsView();
       applied.push(`${chName} (${yr}) → ${Math.round(Number(act.amount)).toLocaleString('en-US')} ${currency}`);
+    } else if ((act.type === 'set_channel_data' || act.type === 'add_channel_data') && act.channel) {
+      const yr = String(act.year || budgetYear);
+      if (typeof ensureChannelExists === 'function') ensureChannelExists(act.channel);
+      const ch = (channelsList || []).find(c => String(c.name || '').toLowerCase() === String(act.channel).trim().toLowerCase());
+      const chName = ch ? ch.name : act.channel.trim();
+      const bRow = typeof ensureReportsBudgetRow === 'function' ? ensureReportsBudgetRow(yr, chName) : null;
+      const mRow = typeof ensureReportsChannelMetrics === 'function' ? ensureReportsChannelMetrics(yr, chName) : null;
+      const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      const rawMonth = String(act.month ?? '').trim().toLowerCase();
+      let targetMonths = [];
+      let isAll = rawMonth === 'all';
+      if (isAll) {
+        targetMonths = Array.from({ length: 12 }, (_, i) => i);
+      } else if (rawMonth) {
+        const numM = Number(rawMonth);
+        if (!isNaN(numM) && numM >= 1 && numM <= 12) {
+          targetMonths = [Math.round(numM) - 1];
+        } else {
+          const foundM = monthNames.findIndex(m => rawMonth.startsWith(m));
+          targetMonths = [foundM >= 0 ? foundM : new Date().getMonth()];
+        }
+      } else {
+        targetMonths = [new Date().getMonth()];
+      }
+      const n = targetMonths.length;
+      const setSplit = (arr, raw) => {
+        if (!arr || raw === undefined || isNaN(Number(raw))) return;
+        const total = Math.max(0, Number(raw));
+        if (n === 1) {
+          arr[targetMonths[0]] = total;
+        } else {
+          const base = Math.floor(total / n);
+          const rem = Math.round(total - base * n);
+          targetMonths.forEach((mIdx, idx) => { arr[mIdx] = base + (idx < rem ? 1 : 0); });
+        }
+      };
+      const setRate = (arr, raw) => {
+        if (!arr || raw === undefined || isNaN(Number(raw))) return;
+        const val = Math.max(0, Number(raw));
+        targetMonths.forEach(mIdx => { arr[mIdx] = val; });
+      };
+      if (bRow) {
+        setSplit(bRow.planned, act.planned);
+        setSplit(bRow.actual, act.actual ?? act.spend);
+      }
+      if (mRow) {
+        setSplit(mRow.impressions, act.impressions);
+        setSplit(mRow.clicks, act.clicks);
+        setSplit(mRow.leads, act.leads);
+        setSplit(mRow.conversions, act.conversions);
+        setRate(mRow.ctr, act.ctr);
+        setRate(mRow.cpc, act.cpc);
+        setRate(mRow.roas, act.roas);
+        targetMonths.forEach(mIdx => {
+          if (act.ctr === undefined && mRow.impressions[mIdx] > 0 && mRow.clicks[mIdx] > 0) {
+            mRow.ctr[mIdx] = Number(((mRow.clicks[mIdx] / mRow.impressions[mIdx]) * 100).toFixed(2));
+          }
+          if (act.cpc === undefined && bRow && bRow.actual[mIdx] > 0 && mRow.clicks[mIdx] > 0) {
+            mRow.cpc[mIdx] = Number((bRow.actual[mIdx] / mRow.clicks[mIdx]).toFixed(2));
+          }
+        });
+      }
+      if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+      if (typeof renderChannelDetailView === 'function') renderChannelDetailView();
+      if (typeof renderChannelsView === 'function') renderChannelsView();
+      if (typeof renderBudgetView === 'function') renderBudgetView();
+      if (typeof renderHomeView === 'function') renderHomeView();
+      const mLabel = isAll ? yr : `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][targetMonths[0]]} ${yr}`;
+      applied.push(`Updated ${chName} (${mLabel})`);
     } else if (act.type === 'set_currency' && act.currency) {
       currency = act.currency;
       if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();

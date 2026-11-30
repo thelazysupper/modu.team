@@ -174,6 +174,7 @@ Supported action objects you may include in "actions" ONLY when the user asks to
 - {"type":"set_theme","dark":true|false}
 - {"type":"set_budget","amount":500000,"year":"2026"}
 - {"type":"set_channel_budget","channel":"Meta Ads","amount":120000,"year":"2026"}
+- {"type":"set_channel_data","channel":"Google Ads","year":"2026","month":3,"planned":50000,"actual":45000,"impressions":120000,"clicks":3200,"ctr":2.67,"cpc":14.06,"leads":45,"conversions":18,"roas":3.2} (month is 1-12 or "all"; omit fields the user didn't specify)
 - {"type":"set_currency","currency":"kr"|"EUR"|"USD"|"SEK"|"DKK"}
 - {"type":"add_channel","name":"LinkedIn Ads","category":"Paid Social"|"Paid Search"|"Organic"|"Outbound"|"Partner"|"Direct"|"Other"}
 - {"type":"rename_channel","oldName":"Old Name","newName":"New Name"}
