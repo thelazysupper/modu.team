@@ -1932,6 +1932,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       <!-- VIEW 2F: COMPETITOR ANALYSIS APP -->
       <!-- VIEW 5: COMPETITORS APP -->
       <section id="view-competitors" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div id="competitors-overview-wrap" class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
           <div class="flex items-center gap-2 text-xs">
             <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
@@ -2152,73 +2153,138 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
         <!-- COMPETITORS BOARD / LIST -->
         <div id="competitors-grid" class="hidden"></div>
+        </div>
 
-        <!-- COMPETITOR DETAIL / EDIT MODAL -->
-        <div id="competitor-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div id="comp-detail-logo" class="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center shrink-0"></div>
-                <div class="min-w-0">
-                  <h3 id="comp-detail-title" class="text-sm font-bold text-slate-900 truncate">Competitor</h3>
-                  <div id="comp-detail-sub" class="text-[11px] text-slate-500 truncate"></div>
+        <!-- COMPETITOR DETAIL PAGE -->
+        <div id="competitor-detail-view" class="hidden space-y-6 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Apps</button>
+              <span class="text-slate-300">/</span>
+              <button onclick="closeCompetitorDetail()" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Competitors</button>
+              <span class="text-slate-300">/</span>
+              <span id="cd-crumb-name" class="font-semibold text-slate-900">Competitor</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="closeCompetitorDetail()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">← Back</button>
+              <button type="button" id="comp-detail-enrich-btn" onclick="enrichCompetitorDetailWithGemini()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 inline-flex items-center gap-1.5">
+                <span class="text-indigo-600">✦</span><span>Enrich with Gemini</span>
+              </button>
+              <button type="button" onclick="deleteCompetitorFromDetail()" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Delete</button>
+              <button type="button" onclick="saveCompetitorDetail()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Changes</button>
+            </div>
+          </div>
+
+          <!-- Header Hero -->
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div id="comp-detail-logo" class="w-12 h-12 rounded-2xl border border-slate-200 bg-white flex items-center justify-center shrink-0 card-shadow"></div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <h2 id="comp-detail-title" class="text-2xl font-bold tracking-tight text-slate-900 truncate">Competitor</h2>
+                  <span id="comp-detail-score-badge" class="px-2.5 py-0.5 rounded-full border text-xs font-semibold tabular-nums">0/100</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
+                  <span id="comp-detail-sub"></span>
+                  <a id="comp-detail-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden underline underline-offset-2 hover:text-slate-900">Website ↗</a>
                 </div>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button type="button" id="comp-detail-enrich-btn" onclick="enrichCompetitorDetailWithGemini()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1">
-                  <span class="text-indigo-600">✦</span><span>Enrich</span>
-                </button>
-                <button type="button" onclick="closeCompetitorDetailModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+          </div>
+
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-2">
+              <div class="flex items-center justify-between text-xs text-slate-500">
+                <span>Threat Score</span>
+                <span id="comp-detail-tier-lbl" class="text-[11px] font-medium">0–100</span>
+              </div>
+              <div id="comp-detail-kpi-score" class="text-xl font-bold tabular-nums text-slate-900">0 / 100</div>
+              <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div id="comp-detail-score-bar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
               </div>
             </div>
-            <div class="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto text-xs">
-              <input type="hidden" id="cd-id" value="" />
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
+              <div class="text-xs text-slate-500">Pricing</div>
+              <div id="comp-detail-kpi-pricing" class="text-xl font-bold text-slate-900 truncate">—</div>
+              <div class="text-[11px] text-slate-400">Public / estimated tier</div>
+            </div>
+            <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
+              <div class="text-xs text-slate-500">Country</div>
+              <div id="comp-detail-kpi-country" class="text-xl font-bold text-slate-900 truncate">—</div>
+              <div class="text-[11px] text-slate-400">Headquarters / market</div>
+            </div>
+            <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
+              <div class="text-xs text-slate-500">Active Channels</div>
+              <div id="comp-detail-kpi-channels" class="text-xl font-bold tabular-nums text-slate-900">0</div>
+              <div class="text-[11px] text-slate-400">Tracked acquisition channels</div>
+            </div>
+          </div>
+
+          <!-- Profile & SWOT Editor -->
+          <input type="hidden" id="cd-id" value="" />
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 text-xs">
+              <h3 class="text-sm font-semibold text-slate-900 pb-2.5 border-b border-slate-100">Company Profile</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
-                  <input id="cd-name" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                  <input id="cd-name" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-medium text-slate-600 mb-1">Website</label>
-                  <input id="cd-website" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                  <input id="cd-website" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
-                  <input id="cd-country" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                  <input id="cd-country" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-medium text-slate-600 mb-1">Score (0–100)</label>
-                  <input id="cd-score" type="number" min="0" max="100" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
+                  <input id="cd-score" type="number" min="0" max="100" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
-                  <input id="cd-positioning" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                  <input id="cd-positioning" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-medium text-slate-600 mb-1">Pricing</label>
-                  <input id="cd-pricing" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                  <input id="cd-pricing" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
                 </div>
               </div>
               <div>
                 <label class="block text-[11px] font-medium text-slate-600 mb-1">Summary</label>
-                <textarea id="cd-description" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Strengths</label>
-                  <textarea id="cd-strengths" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Weaknesses / Gaps</label>
-                  <textarea id="cd-weaknesses" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
-                </div>
+                <textarea id="cd-description" rows="3" class="w-full p-3 rounded-lg border border-slate-200 bg-white text-slate-900 leading-relaxed"></textarea>
               </div>
             </div>
-            <div class="px-5 py-3 border-t border-slate-100 bg-[#fbfcfd] flex items-center justify-between">
-              <button type="button" onclick="deleteCompetitorFromModal()" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Delete</button>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="closeCompetitorDetailModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
-                <button type="button" onclick="saveCompetitorDetailModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Changes</button>
+
+            <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 text-xs">
+              <h3 class="text-sm font-semibold text-slate-900 pb-2.5 border-b border-slate-100">SWOT, Channels &amp; Social</h3>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Strengths</label>
+                <textarea id="cd-strengths" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Weaknesses / Gaps</label>
+                <textarea id="cd-weaknesses" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-[11px] font-medium text-slate-600">Active Channels</label>
+                <div id="cd-channels-picker" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
+                <div class="sm:col-span-1">
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Social URL</label>
+                  <input id="cd-social-url" type="text" placeholder="https://..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Followers</label>
+                  <input id="cd-followers" type="text" placeholder="5.2K" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Posts</label>
+                  <input id="cd-posts" type="text" placeholder="84" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
               </div>
             </div>
           </div>

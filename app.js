@@ -908,7 +908,15 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (['contacts', 'leads', 'intent', 'clarity', 'integrations', 'competitors', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
+    if (head === 'competitors') {
+      openApp('competitors');
+      if (sub) {
+        const comp = (competitorsList || []).find(c => String(c.id) === sub || slugifyRouteSegment(c.name) === sub || String(c.name || '').toLowerCase() === sub.toLowerCase());
+        if (comp && typeof openCompetitorDetail === 'function') openCompetitorDetail(comp.id);
+      }
+      return;
+    }
+    if (['contacts', 'leads', 'intent', 'clarity', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
       openApp(head);
       return;
     }
@@ -2678,6 +2686,7 @@ function openApp(appId) {
     syncRouteUrl('/integrations');
   } else if (appId === 'competitors') {
     document.getElementById('view-competitors').classList.remove('hidden');
+    if (typeof closeCompetitorDetail === 'function') closeCompetitorDetail(true);
     renderCompetitorsView();
     syncRouteUrl('/competitors');
   } else if (appId === 'clarity') {
@@ -9795,23 +9804,95 @@ function getCompScoreTier(score) {
   return { id: 'low', label: 'Low / Emerging', range: '0–44', dot: '#64748b', badge: 'bg-slate-100 text-slate-700 border-slate-200' };
 }
 
-function openCompetitorDetailModal(id) {
-  const c = competitorsList.find(x => x.id === id);
-  const modal = document.getElementById('competitor-detail-modal');
-  if (!c || !modal) return;
+let activeCompetitorDetailId = null;
+let detailCompChannelsTemp = [];
+
+function renderDetailCompChannelsPicker() {
+  const wrap = document.getElementById('cd-channels-picker');
+  if (!wrap) return;
+  const chNames = typeof getChannelNames === 'function' ? getChannelNames() : (channelsList || []).map(c => c.name);
+  if (!chNames.length) {
+    wrap.innerHTML = '<span class="text-[11px] text-slate-400">No channels configured</span>';
+    return;
+  }
+  wrap.innerHTML = chNames.map(ch => {
+    const active = detailCompChannelsTemp.includes(ch);
+    const esc = ch.replace(/'/g, "\\'");
+    return `<button type="button" onclick="toggleDetailCompChannel('${esc}')" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${active ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${escHomeHtml(ch)}</button>`;
+  }).join('');
+}
+
+function toggleDetailCompChannel(chName) {
+  if (detailCompChannelsTemp.includes(chName)) {
+    detailCompChannelsTemp = detailCompChannelsTemp.filter(c => c !== chName);
+  } else {
+    detailCompChannelsTemp.push(chName);
+  }
+  renderDetailCompChannelsPicker();
+  const kpiCh = document.getElementById('comp-detail-kpi-channels');
+  if (kpiCh) kpiCh.textContent = String(detailCompChannelsTemp.length);
+}
+
+function openCompetitorDetail(id) {
+  const c = (competitorsList || []).find(x => String(x.id) === String(id));
+  const detailView = document.getElementById('competitor-detail-view');
+  const overviewWrap = document.getElementById('competitors-overview-wrap');
+  if (!c || !detailView || !overviewWrap) return;
+
+  activeCompetitorDetailId = c.id;
+  detailCompChannelsTemp = [...(c.channels || [])];
+  overviewWrap.classList.add('hidden');
+  detailView.classList.remove('hidden');
+
   const score = normalizeCompScore(c.score);
+  const tier = getCompScoreTier(score);
   const logoUrl = c.logo || getLogoUrl(c.website || c.socialUrl);
   const initials = (c.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+
   const logoEl = document.getElementById('comp-detail-logo');
   if (logoEl) {
     logoEl.innerHTML = logoUrl
-      ? `<img src="${logoUrl}" alt="${escHomeHtml(c.name)}" class="w-5 h-5 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[11px] font-bold text-slate-600\\'>${initials}</span>'" />`
-      : `<span class="text-[11px] font-bold text-slate-600">${initials}</span>`;
+      ? `<img src="${logoUrl}" alt="${escHomeHtml(c.name)}" class="w-7 h-7 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-xs font-bold text-slate-600\\'>${initials}</span>'" />`
+      : `<span class="text-xs font-bold text-slate-600">${initials}</span>`;
   }
+  const crumbEl = document.getElementById('cd-crumb-name');
+  if (crumbEl) crumbEl.textContent = c.name || 'Competitor';
   const titleEl = document.getElementById('comp-detail-title');
   if (titleEl) titleEl.textContent = c.name || 'Competitor';
   const subEl = document.getElementById('comp-detail-sub');
-  if (subEl) subEl.textContent = `${c.country ? `${c.country} · ` : ''}Score ${score}/100`;
+  if (subEl) subEl.textContent = [c.positioning, c.country].filter(Boolean).join(' · ') || 'Competitor profile';
+
+  const linkEl = document.getElementById('comp-detail-link');
+  if (linkEl) {
+    if (c.website) {
+      linkEl.href = c.website;
+      linkEl.textContent = `${getDomainFromUrl(c.website) || 'Website'} ↗`;
+      linkEl.classList.remove('hidden');
+    } else {
+      linkEl.classList.add('hidden');
+    }
+  }
+
+  const badgeEl = document.getElementById('comp-detail-score-badge');
+  if (badgeEl) {
+    badgeEl.className = `px-2.5 py-0.5 rounded-full border text-xs font-semibold tabular-nums ${tier.badge}`;
+    badgeEl.textContent = `${score}/100 · ${tier.label}`;
+  }
+  const tierLbl = document.getElementById('comp-detail-tier-lbl');
+  if (tierLbl) tierLbl.textContent = tier.label;
+  const kpiScore = document.getElementById('comp-detail-kpi-score');
+  if (kpiScore) kpiScore.textContent = `${score} / 100`;
+  const barEl = document.getElementById('comp-detail-score-bar');
+  if (barEl) {
+    barEl.style.width = `${score}%`;
+    barEl.style.background = tier.dot;
+  }
+  const kpiPricing = document.getElementById('comp-detail-kpi-pricing');
+  if (kpiPricing) kpiPricing.textContent = c.pricing || '—';
+  const kpiCountry = document.getElementById('comp-detail-kpi-country');
+  if (kpiCountry) kpiCountry.textContent = c.country || '—';
+  const kpiCh = document.getElementById('comp-detail-kpi-channels');
+  if (kpiCh) kpiCh.textContent = String(detailCompChannelsTemp.length);
 
   document.getElementById('cd-id').value = String(c.id);
   document.getElementById('cd-name').value = c.name || '';
@@ -9823,16 +9904,35 @@ function openCompetitorDetailModal(id) {
   document.getElementById('cd-description').value = c.description || '';
   document.getElementById('cd-strengths').value = c.strengths || '';
   document.getElementById('cd-weaknesses').value = c.weaknesses || '';
-  modal.classList.remove('hidden');
+  const socEl = document.getElementById('cd-social-url');
+  if (socEl) socEl.value = c.socialUrl || '';
+  const folEl = document.getElementById('cd-followers');
+  if (folEl) folEl.value = c.followers || '';
+  const pstEl = document.getElementById('cd-posts');
+  if (pstEl) pstEl.value = c.posts || '';
+  renderDetailCompChannelsPicker();
+
+  if (typeof syncRouteUrl === 'function' && c.name) {
+    syncRouteUrl(`/competitors/${slugifyRouteSegment(c.name)}`);
+  }
 }
 
-function closeCompetitorDetailModal() {
-  document.getElementById('competitor-detail-modal')?.classList.add('hidden');
+function openCompetitorDetailModal(id) {
+  return openCompetitorDetail(id);
 }
 
-function saveCompetitorDetailModal() {
+function closeCompetitorDetail(skipRoute = false) {
+  activeCompetitorDetailId = null;
+  document.getElementById('competitor-detail-view')?.classList.add('hidden');
+  document.getElementById('competitors-overview-wrap')?.classList.remove('hidden');
+  if (!skipRoute && typeof syncRouteUrl === 'function') {
+    syncRouteUrl('/competitors');
+  }
+}
+
+function saveCompetitorDetail() {
   const id = Number(document.getElementById('cd-id')?.value);
-  const c = competitorsList.find(x => x.id === id);
+  const c = (competitorsList || []).find(x => x.id === id);
   if (!c) return;
   const name = (document.getElementById('cd-name')?.value || '').trim();
   if (!name) return;
@@ -9846,18 +9946,28 @@ function saveCompetitorDetailModal() {
   c.description = (document.getElementById('cd-description')?.value || '').trim();
   c.strengths = (document.getElementById('cd-strengths')?.value || '').trim();
   c.weaknesses = (document.getElementById('cd-weaknesses')?.value || '').trim();
+  c.channels = [...detailCompChannelsTemp];
+  c.socialUrl = normalizeWebsiteUrl(document.getElementById('cd-social-url')?.value || '');
+  c.followers = (document.getElementById('cd-followers')?.value || '').trim();
+  c.posts = (document.getElementById('cd-posts')?.value || '').trim();
   if (c.website) c.logo = getLogoUrl(c.website);
 
-  closeCompetitorDetailModal();
+  openCompetitorDetail(c.id);
   renderCompetitorsView();
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
   if (typeof showToast === 'function') showToast('Competitor updated', 'success');
 }
 
-function deleteCompetitorFromModal() {
+function deleteCompetitorFromDetail() {
   const id = Number(document.getElementById('cd-id')?.value);
-  closeCompetitorDetailModal();
-  if (id) deleteCompetitor(id);
+  if (!id) return;
+  const c = (competitorsList || []).find(x => x.id === id);
+  confirmDeleteAction(`Delete competitor "${c?.name || 'this competitor'}"?`, () => {
+    competitorsList = (competitorsList || []).filter(x => x.id !== id);
+    closeCompetitorDetail();
+    renderCompetitorsView();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  });
 }
 
 async function enrichCompetitorDetailWithGemini() {
