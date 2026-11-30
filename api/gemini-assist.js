@@ -65,14 +65,15 @@ Return ONLY a valid JSON object (no markdown prose outside JSON) with these exac
 {
   "name": "Official company name",
   "website": "https://...",
-  "description": "Short 1-sentence summary of what the company does",
+  "country": "Headquarters country name (e.g. Norway, Sweden, United States)",
+  "description": "Concise 1-2 sentence summary of what the company does and their market focus",
   "positioning": "Short 3-6 word market positioning",
   "pricing": "Public pricing summary or 'Custom / Enterprise'",
-  "score": 7,
+  "score": 78,
   "strengths": "Concise 1-sentence key advantages",
   "weaknesses": "Concise 1-sentence gaps or weaknesses"
 }
-Keep "score" as an integer 1-10 representing competitive strength.`;
+Keep "score" as an integer 0-100 representing overall competitive threat & market strength.`;
 
     const result = await runInteraction(prompt, apiKey, true);
     if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
@@ -81,6 +82,8 @@ Keep "score" as an integer 1-10 representing competitive strength.`;
     if (!profile) {
       return res.status(502).json({ ok: false, error: 'Could not parse structured competitor profile from Gemini.' });
     }
+    const rawScore = Number(profile.score);
+    profile.score = !isNaN(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore <= 10 && rawScore > 0 ? rawScore * 10 : rawScore))) : 65;
     return res.status(200).json({ ok: true, model: result.model, profile });
   }
 

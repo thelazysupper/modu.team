@@ -488,7 +488,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <button type="button" id="sh-hub-tab-traffic" onclick="switchSearchHubTab('traffic')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Traffic</button>
           <button type="button" id="sh-hub-tab-seo-audit" onclick="switchSearchHubTab('seo-audit')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">SEO</button>
           <button type="button" id="sh-hub-tab-aeo-seo" onclick="switchSearchHubTab('aeo-seo')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">AEO</button>
-          <button type="button" id="sh-hub-tab-competitors" onclick="switchSearchHubTab('competitors')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Competitors</button>
         </div>
         <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
           <span>Quick jump</span>
@@ -1931,6 +1930,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       </section>
 
       <!-- VIEW 2F: COMPETITOR ANALYSIS APP -->
+      <!-- VIEW 5: COMPETITORS APP -->
       <section id="view-competitors" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
           <div class="flex items-center gap-2 text-xs">
@@ -1941,7 +1941,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <span>Apps</span>
             </button>
             <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Competitor Analysis</span>
+            <span class="font-semibold text-slate-900">Competitors</span>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -1956,6 +1956,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               </svg>
             </button>
             <button
+              type="button"
+              id="comp-enrich-all-btn"
+              onclick="enrichAllCompetitorsWithGemini()"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            >
+              <span class="text-indigo-600">✦</span>
+              <span>Enrich All</span>
+            </button>
+            <button
               onclick="toggleCompetitorForm(true)"
               title="Add Competitor"
               aria-label="Add Competitor"
@@ -1968,24 +1977,63 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
         </div>
 
-        <h2 class="text-xl font-bold tracking-tight text-slate-900">Competitor Analysis</h2>
-
-        <!-- CHART ON TOP -->
-        <div id="competitors-chart-card" class="hidden rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70">
-            <div>
-              <h3 class="text-sm font-semibold text-slate-900">Competitor Strength & Channel Overlap</h3>
-              <p class="text-[11px] text-slate-500">Hover bars to inspect strength score and active channel overlap</p>
-            </div>
-            <div class="flex items-center gap-3 text-[11px] text-slate-500">
-              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#7c3aed]"></span>Strength (%)</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>Channel Overlap (%)</span>
-              <button type="button" onclick="openUniversalChartPopover(this, 'competitors-bar')" title="Chart options" aria-label="Chart options" class="h-7 w-7 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-xl font-bold tracking-tight text-slate-900">Competitors</h2>
+          <div class="flex items-center gap-2">
+            <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+              <button type="button" id="comp-view-board-btn" onclick="setCompetitorsViewMode('board')" title="Board View" class="h-7 px-2.5 rounded-md text-xs font-medium bg-[#0f172a] text-white inline-flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1" stroke-width="1.8"/><rect x="10" y="4" width="5" height="12" rx="1" stroke-width="1.8"/><rect x="17" y="4" width="4" height="14" rx="1" stroke-width="1.8"/></svg>
+                <span>Board</span>
+              </button>
+              <button type="button" id="comp-view-list-btn" onclick="setCompetitorsViewMode('list')" title="List View" class="h-7 px-2.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <span>List</span>
               </button>
             </div>
+            <button type="button" id="comp-expand-btn" onclick="toggleCompetitorsBoardExpand()" title="Expand or collapse height" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 9l-7 7-7-7"/></svg>
+              <span>Expand</span>
+            </button>
           </div>
-          <canvas id="competitorsChart" height="200" class="w-full"></canvas>
+        </div>
+
+        <!-- 4 KPI CARDS (Leads-style) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span>Competitors</span>
+              <span class="text-[11px] text-slate-400">Tracked</span>
+            </div>
+            <div id="comp-sum-count" class="text-xl font-bold tabular-nums text-slate-900">0</div>
+            <div class="text-[11px] text-slate-400">Active profiles</div>
+          </div>
+
+          <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span>Avg. Score</span>
+              <span class="text-[11px] text-slate-400">0–100</span>
+            </div>
+            <div id="comp-sum-score" class="text-xl font-bold tabular-nums text-slate-900">0 / 100</div>
+            <div class="text-[11px] text-slate-400">Market threat index</div>
+          </div>
+
+          <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span>High Threat (75+)</span>
+              <span class="text-[11px] text-rose-500 font-medium">Priority</span>
+            </div>
+            <div id="comp-sum-high" class="text-xl font-bold tabular-nums text-slate-900">0</div>
+            <div class="text-[11px] text-slate-400">Top competitors</div>
+          </div>
+
+          <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span>Enriched</span>
+              <span class="text-[11px] text-indigo-600 font-medium">✦ Gemini</span>
+            </div>
+            <div id="comp-sum-enriched" class="text-xl font-bold tabular-nums text-slate-900">0</div>
+            <div id="comp-sum-top-channel-sub" class="text-[11px] text-slate-400">With AI summary &amp; score</div>
+          </div>
         </div>
 
         <!-- ADD / EDIT COMPETITOR FORM -->
@@ -1993,71 +2041,50 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
             <h3 id="competitor-form-title" class="text-sm font-semibold text-slate-900">Add Competitor</h3>
             <div class="flex items-center gap-2">
-              <button type="button" id="comp-gemini-autofill-btn" onclick="autoFillCompetitorWithGemini()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-medium inline-flex items-center gap-1 transition-colors">
-                <span>✨ Auto-fill with Gemini</span>
+              <button type="button" id="comp-gemini-autofill-btn" onclick="autoFillCompetitorWithGemini()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-medium inline-flex items-center gap-1 transition-colors">
+                <span class="text-indigo-600">✦</span>
+                <span>Enrich with Gemini</span>
               </button>
               <button onclick="toggleCompetitorForm(false)" class="text-xs text-slate-400 hover:text-slate-700">✕ Close</button>
             </div>
           </div>
 
           <input type="hidden" id="comp-edit-id" value="" />
+          <input type="hidden" id="comp-logo" value="" />
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Website / Domain</label>
+              <input id="comp-website" type="text" placeholder="https://competitor.com" onblur="autoEnrichCompetitorOnDomainBlur()" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
               <input id="comp-name" type="text" placeholder="e.g. Acme Corp" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
             <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Website</label>
-              <input id="comp-website" type="text" placeholder="https://..." onblur="autoDeriveCompetitorLogo()" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
+              <input id="comp-country" type="text" placeholder="e.g. Norway" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
             <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
-              <input id="comp-positioning" type="text" placeholder="e.g. Enterprise ERP" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Score (0–100)</label>
+              <input id="comp-score" type="number" min="0" max="100" step="1" placeholder="75" class="w-full h-9 px-3 text-xs tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Pricing</label>
               <input id="comp-pricing" type="text" placeholder="e.g. 4,900 kr/mo" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Strength Score (1–10)</label>
-              <input id="comp-score" type="number" min="1" max="10" step="1" placeholder="7" class="w-full h-9 px-3 text-xs tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Summary</label>
+              <input id="comp-description" type="text" placeholder="Auto-filled by Gemini from domain..." class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
+              <input id="comp-positioning" type="text" placeholder="e.g. Enterprise Cloud ERP" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
           </div>
-
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Short Description</label>
-            <input id="comp-description" type="text" placeholder="Brief 1-sentence overview of the company..." class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
-          </div>
-
-          <input type="hidden" id="comp-logo" value="" />
-
-          <div class="space-y-1.5">
-            <label class="block text-[11px] font-medium text-slate-600">Active Channels (from Channels app)</label>
-            <div id="comp-channels-picker" class="flex flex-wrap gap-1.5"></div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1 border-t border-slate-200/60">
-            <div class="lg:col-span-2">
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Social Link (LinkedIn, Instagram, etc.)</label>
-              <div class="flex items-center gap-1.5">
-                <input id="comp-social-url" type="text" placeholder="https://linkedin.com/company/..." onkeydown="if(event.key==='Enter'){event.preventDefault();fetchCompetitorSocialInfo();}" class="flex-1 min-w-0 h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
-                <button type="button" id="comp-fetch-btn" onclick="fetchCompetitorSocialInfo()" class="h-9 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 shrink-0">Fetch Info</button>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2 lg:col-span-2">
-              <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Followers</label>
-                <input id="comp-followers" type="text" placeholder="e.g. 5.2K" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Posts</label>
-                <input id="comp-posts" type="text" placeholder="e.g. 84" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
-              </div>
-            </div>
-          </div>
-
-          <div id="comp-social-status" class="hidden text-[11px] text-slate-500"></div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
@@ -2066,9 +2093,33 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Weaknesses / Gaps</label>
-              <input id="comp-weaknesses" type="text" placeholder="Where Modu wins..." class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+              <input id="comp-weaknesses" type="text" placeholder="Where you win..." class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
           </div>
+
+          <div class="space-y-1.5">
+            <label class="block text-[11px] font-medium text-slate-600">Active Channels</label>
+            <div id="comp-channels-picker" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1 border-t border-slate-200/60">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Social Link (optional)</label>
+              <div class="flex items-center gap-1.5">
+                <input id="comp-social-url" type="text" placeholder="https://linkedin.com/company/..." onkeydown="if(event.key==='Enter'){event.preventDefault();fetchCompetitorSocialInfo();}" class="flex-1 min-w-0 h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+                <button type="button" id="comp-fetch-btn" onclick="fetchCompetitorSocialInfo()" class="h-9 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 shrink-0">Fetch</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Followers</label>
+              <input id="comp-followers" type="text" placeholder="e.g. 5.2K" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Posts</label>
+              <input id="comp-posts" type="text" placeholder="e.g. 84" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            </div>
+          </div>
+          <div id="comp-social-status" class="hidden text-[11px] text-slate-500"></div>
 
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/70">
             <button onclick="toggleCompetitorForm(false)" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600">
@@ -2089,7 +2140,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
           <div class="text-sm font-semibold text-slate-900">No competitors tracked yet</div>
           <p class="text-xs text-slate-500 max-w-sm mt-1 mb-4">
-            Add competitors to compare positioning, pricing, strengths, weaknesses, and channel overlap.
+            Add a competitor domain to auto-enrich summary, country, positioning, and competitive score with Gemini.
           </p>
           <button
             onclick="toggleCompetitorForm(true)"
@@ -2099,45 +2150,77 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </button>
         </div>
 
-        <!-- COMPETITORS GRID -->
-        <div id="competitors-grid" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        <!-- COMPETITORS BOARD / LIST -->
+        <div id="competitors-grid" class="hidden"></div>
 
-        <!-- 4 SUMMARY CARDS UNDERNEATH -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
-            <div class="flex items-center justify-between text-xs text-slate-500">
-              <span>Competitors</span>
-              <span class="text-[11px] text-slate-400">Tracked</span>
+        <!-- COMPETITOR DETAIL / EDIT MODAL -->
+        <div id="competitor-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+          <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div id="comp-detail-logo" class="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center shrink-0"></div>
+                <div class="min-w-0">
+                  <h3 id="comp-detail-title" class="text-sm font-bold text-slate-900 truncate">Competitor</h3>
+                  <div id="comp-detail-sub" class="text-[11px] text-slate-500 truncate"></div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="comp-detail-enrich-btn" onclick="enrichCompetitorDetailWithGemini()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1">
+                  <span class="text-indigo-600">✦</span><span>Enrich</span>
+                </button>
+                <button type="button" onclick="closeCompetitorDetailModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+              </div>
             </div>
-            <div id="comp-sum-count" class="text-lg font-bold tabular-nums text-slate-900">0</div>
-            <div class="text-[11px] text-slate-400">Active profiles</div>
-          </div>
-
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
-            <div class="flex items-center justify-between text-xs text-slate-500">
-              <span>Avg. Strength</span>
-              <span class="text-[11px] text-slate-400">Score</span>
+            <div class="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto text-xs">
+              <input type="hidden" id="cd-id" value="" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
+                  <input id="cd-name" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Website</label>
+                  <input id="cd-website" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
+                  <input id="cd-country" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Score (0–100)</label>
+                  <input id="cd-score" type="number" min="0" max="100" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
+                  <input id="cd-positioning" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Pricing</label>
+                  <input id="cd-pricing" type="text" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Summary</label>
+                <textarea id="cd-description" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Strengths</label>
+                  <textarea id="cd-strengths" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Weaknesses / Gaps</label>
+                  <textarea id="cd-weaknesses" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+                </div>
+              </div>
             </div>
-            <div id="comp-sum-score" class="text-lg font-bold tabular-nums text-slate-900">0.0 / 10</div>
-            <div class="text-[11px] text-slate-400">Market threat index</div>
-          </div>
-
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
-            <div class="flex items-center justify-between text-xs text-slate-500">
-              <span>Avg. Channel Overlap</span>
-              <span class="text-[11px] text-slate-400">Sync</span>
+            <div class="px-5 py-3 border-t border-slate-100 bg-[#fbfcfd] flex items-center justify-between">
+              <button type="button" onclick="deleteCompetitorFromModal()" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Delete</button>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="closeCompetitorDetailModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+                <button type="button" onclick="saveCompetitorDetailModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Changes</button>
+              </div>
             </div>
-            <div id="comp-sum-overlap" class="text-lg font-bold tabular-nums text-slate-900">0.0%</div>
-            <div class="text-[11px] text-slate-400">Of your Channels</div>
-          </div>
-
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
-            <div class="flex items-center justify-between text-xs text-slate-500">
-              <span>Most Crowded Channel</span>
-              <span class="text-[11px] text-slate-400">Presence</span>
-            </div>
-            <div id="comp-sum-top-channel" class="text-lg font-bold text-slate-900 truncate">—</div>
-            <div id="comp-sum-top-channel-sub" class="text-[11px] text-slate-400">No channel data yet</div>
           </div>
         </div>
       </section>
@@ -2180,22 +2263,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <!-- AUDIT INPUT BAR -->
         <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-4">
+            <div class="md:col-span-6">
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Domain</label>
               <input id="audit-primary-domain" type="text" placeholder="e.g. bxsoftware.no" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
-            <div class="md:col-span-4">
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Competitor Domains (comma-separated)</label>
-              <input id="audit-competitor-domains" type="text" onchange="onCompetitorDomainsInputChange('seo', this.value)" placeholder="e.g. comp1.no, comp2.com" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
-            </div>
-            <div class="md:col-span-4">
+            <div class="md:col-span-6">
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Keyword (Suggest + Live SERP)</label>
               <input id="audit-keyword" type="text" placeholder="e.g. lagersystem" class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
             </div>
-          </div>
-          <div id="audit-competitor-chips-wrap" class="flex flex-wrap items-center gap-1.5 pt-1">
-            <span class="text-[11px] text-slate-400 mr-1">From Competitors:</span>
-            <div id="audit-competitor-chips" class="flex flex-wrap items-center gap-1.5"></div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
@@ -2268,7 +2343,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
                 <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
-                  <h3 class="text-sm font-semibold text-slate-900">Competitor Readiness Comparison</h3>
+                  <h3 class="text-sm font-semibold text-slate-900">Readiness Comparison</h3>
                 </div>
                 <div id="audit-compare-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-600"></div>
                 <canvas id="auditCompareCanvas" height="220" class="w-full"></canvas>
@@ -2330,15 +2405,9 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
-                <h3 class="text-sm font-semibold text-slate-900">Schema.org Matrix &amp; Missing Types</h3>
-                <div id="audit-schemas-body" class="space-y-2.5 text-xs overflow-x-auto"></div>
-              </div>
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
-                <h3 class="text-sm font-semibold text-slate-900">Competitor Content Gaps (H2/H3)</h3>
-                <div id="audit-gaps-body" class="space-y-2 text-xs"></div>
-              </div>
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+              <h3 class="text-sm font-semibold text-slate-900">Schema.org Matrix &amp; Missing Types</h3>
+              <div id="audit-schemas-body" class="space-y-2.5 text-xs overflow-x-auto"></div>
             </div>
           </div>
 
@@ -2414,7 +2483,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
             <button type="button" onclick="toggleLiveAeoPanel(false)" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Domain</label>
               <input id="aeo-live-domain" type="text" placeholder="bxsoftware.no" class="w-full h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-lg" />
@@ -2422,11 +2491,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Brand Name</label>
               <input id="aeo-live-brand" type="text" placeholder="BX Software" class="w-full h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-lg" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-medium text-slate-600 mb-1">Competitors (comma-sep)</label>
-              <input id="aeo-live-competitors" type="text" onchange="onCompetitorDomainsInputChange('aeo', this.value)" placeholder="comp1.no, comp2.com" class="w-full h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-lg" />
-              <div id="aeo-competitor-chips" class="flex flex-wrap items-center gap-1.5 mt-1.5"></div>
             </div>
             <div>
               <label class="block text-[11px] font-medium text-slate-600 mb-1">Gemini API Key (optional if env set)</label>
@@ -2535,7 +2599,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
             <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
               <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
-                <h3 class="text-sm font-semibold text-slate-900">Competitor Visibility</h3>
+                <h3 class="text-sm font-semibold text-slate-900">Visibility Trend</h3>
               </div>
               <div id="aeo-trend-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-600"></div>
               <canvas id="aeoCompTrendCanvas" height="220" class="w-full"></canvas>
@@ -2674,14 +2738,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
         <!-- AEO TAB 3: CITATIONS -->
         <div id="aeo-tab-panel-citations" class="hidden space-y-5">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
               <div class="text-[11px] text-slate-500">Own Domain Citations</div>
               <div id="aeo-cit-own" class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">0</div>
-            </div>
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-              <div class="text-[11px] text-slate-500">Competitor Citations</div>
-              <div id="aeo-cit-comp" class="text-2xl font-bold text-amber-600 tabular-nums mt-1">0</div>
             </div>
             <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
               <div class="text-[11px] text-slate-500">Third-Party Citations</div>

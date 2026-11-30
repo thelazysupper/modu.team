@@ -243,9 +243,9 @@ const apps = [
   {
     id: 'competitors',
     groupId: 1,
-    title: 'Competitor Analysis',
+    title: 'Competitors',
     status: 'Active',
-    description: 'Track competitors, positioning, pricing, strengths, weaknesses, and channel overlap synced with Channels.',
+    description: 'Track competitors with Gemini enrichment, threat scores (0–100), country, positioning, and SWOT.',
     illustration: illustrations.competitors,
     actionType: 'open'
   },
@@ -2600,7 +2600,7 @@ function switchSeoTab(tab = 'overview') {
 function syncSearchHubBar(activeTab) {
   const bar = document.getElementById('search-hub-bar');
   if (bar) bar.classList.remove('hidden');
-  ['traffic', 'seo-audit', 'aeo-seo', 'competitors'].forEach(t => {
+  ['traffic', 'seo-audit', 'aeo-seo'].forEach(t => {
     const btn = document.getElementById(`sh-hub-tab-${t}`);
     if (btn) {
       btn.className = t === activeTab
@@ -2614,7 +2614,6 @@ function switchSearchHubTab(tab = 'aeo-seo') {
   activeSearchHubTab = tab;
   if (tab === 'traffic') return openApp('traffic');
   if (tab === 'seo-audit') return openApp('seo-audit');
-  if (tab === 'competitors') return openApp('competitors');
   return openApp('aeo-seo');
 }
 
@@ -2678,7 +2677,6 @@ function openApp(appId) {
     renderIntegrationsView();
     syncRouteUrl('/integrations');
   } else if (appId === 'competitors') {
-    syncSearchHubBar('competitors');
     document.getElementById('view-competitors').classList.remove('hidden');
     renderCompetitorsView();
     syncRouteUrl('/competitors');
@@ -9190,6 +9188,13 @@ function toggleCompetitorChannelTemp(ch) {
   renderCompetitorChannelsPicker();
 }
 
+function normalizeCompScore(raw) {
+  const n = Number(raw);
+  if (isNaN(n) || n <= 0) return 65;
+  if (n <= 10) return Math.min(100, Math.round(n * 10));
+  return Math.min(100, Math.max(0, Math.round(n)));
+}
+
 function toggleCompetitorForm(show, editId = null) {
   const panel = document.getElementById('competitor-form-panel');
   if (!panel) return;
@@ -9204,8 +9209,10 @@ function toggleCompetitorForm(show, editId = null) {
     if (!item) return;
     document.getElementById('competitor-form-title').textContent = 'Edit Competitor';
     document.getElementById('comp-edit-id').value = String(item.id);
-    document.getElementById('comp-name').value = item.name;
+    document.getElementById('comp-name').value = item.name || '';
     document.getElementById('comp-website').value = item.website || '';
+    const ctryEl = document.getElementById('comp-country');
+    if (ctryEl) ctryEl.value = item.country || '';
     document.getElementById('comp-social-url').value = item.socialUrl || '';
     document.getElementById('comp-logo').value = item.logo || getLogoUrl(item.website || item.socialUrl) || '';
     document.getElementById('comp-followers').value = item.followers || '';
@@ -9213,7 +9220,7 @@ function toggleCompetitorForm(show, editId = null) {
     document.getElementById('comp-description').value = item.description || '';
     document.getElementById('comp-positioning').value = item.positioning || '';
     document.getElementById('comp-pricing').value = item.pricing || '';
-    document.getElementById('comp-score').value = String(item.score || 7);
+    document.getElementById('comp-score').value = String(normalizeCompScore(item.score));
     document.getElementById('comp-strengths').value = item.strengths || '';
     document.getElementById('comp-weaknesses').value = item.weaknesses || '';
     selectedCompChannelsTemp = [...(item.channels || [])];
@@ -9222,6 +9229,8 @@ function toggleCompetitorForm(show, editId = null) {
     document.getElementById('comp-edit-id').value = '';
     document.getElementById('comp-name').value = '';
     document.getElementById('comp-website').value = '';
+    const ctryEl = document.getElementById('comp-country');
+    if (ctryEl) ctryEl.value = '';
     document.getElementById('comp-social-url').value = '';
     document.getElementById('comp-logo').value = '';
     document.getElementById('comp-followers').value = '';
@@ -9229,7 +9238,7 @@ function toggleCompetitorForm(show, editId = null) {
     document.getElementById('comp-description').value = '';
     document.getElementById('comp-positioning').value = '';
     document.getElementById('comp-pricing').value = '';
-    document.getElementById('comp-score').value = '7';
+    document.getElementById('comp-score').value = '75';
     document.getElementById('comp-strengths').value = '';
     document.getElementById('comp-weaknesses').value = '';
     selectedCompChannelsTemp = [];
@@ -9240,7 +9249,7 @@ function toggleCompetitorForm(show, editId = null) {
     socialStatusEl.classList.add('hidden');
   }
   renderCompetitorChannelsPicker();
-  document.getElementById('comp-name').focus();
+  (document.getElementById('comp-website') || document.getElementById('comp-name'))?.focus();
 }
 
 function autoDeriveCompetitorLogo() {
@@ -9252,28 +9261,48 @@ function autoDeriveCompetitorLogo() {
   if (derived) logoEl.value = derived;
 }
 
+let compAutoEnrichInFlight = false;
+async function autoEnrichCompetitorOnDomainBlur() {
+  autoDeriveCompetitorLogo();
+  const website = (document.getElementById('comp-website')?.value || '').trim();
+  const desc = (document.getElementById('comp-description')?.value || '').trim();
+  const ctry = (document.getElementById('comp-country')?.value || '').trim();
+  if (!website || (desc && ctry) || compAutoEnrichInFlight) return;
+  if (typeof getSavedGeminiKeyForAssist === 'function' && !getSavedGeminiKeyForAssist()) return;
+  compAutoEnrichInFlight = true;
+  try {
+    await autoFillCompetitorWithGemini(true);
+  } finally {
+    compAutoEnrichInFlight = false;
+  }
+}
+
 function getSavedGeminiKeyForAssist() {
   const inp = document.getElementById('live-aeo-api-key');
   const v = (inp?.value || '').trim();
   if (v) return v;
+  if (typeof getGeminiChatApiKey === 'function') {
+    const k = getGeminiChatApiKey();
+    if (k) return k;
+  }
   try { return (window.localStorage.getItem('modu_gemini_api_key') || '').trim(); } catch { return ''; }
 }
 
-async function autoFillCompetitorWithGemini() {
+async function autoFillCompetitorWithGemini(silent = false) {
   const nameEl = document.getElementById('comp-name');
   const webEl = document.getElementById('comp-website');
   const btn = document.getElementById('comp-gemini-autofill-btn');
   const name = (nameEl?.value || '').trim();
   const website = (webEl?.value || '').trim();
   if (!name && !website) {
-    if (typeof showToast === 'function') showToast('Enter a Company Name or Website first', 'error');
-    nameEl?.focus();
+    if (!silent && typeof showToast === 'function') showToast('Enter a Website / Domain or Company Name first', 'error');
+    webEl?.focus();
     return;
   }
   const prevHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '✨ Researching...';
+    btn.textContent = '✦ Enriching...';
   }
   try {
     const r = await fetch('/api/gemini-assist', {
@@ -9288,27 +9317,84 @@ async function autoFillCompetitorWithGemini() {
     });
     const data = await r.json();
     if (!r.ok || !data?.ok || !data.profile) {
-      throw new Error(data?.error || 'Gemini auto-fill failed');
+      throw new Error(data?.error || 'Gemini enrichment failed');
     }
     const p = data.profile;
     const setIf = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined && val !== null && String(val).trim()) el.value = String(val).trim(); };
     setIf('comp-name', p.name);
     setIf('comp-website', p.website);
+    setIf('comp-country', p.country);
     autoDeriveCompetitorLogo();
     setIf('comp-description', p.description);
     setIf('comp-positioning', p.positioning);
     setIf('comp-pricing', p.pricing);
-    setIf('comp-score', p.score);
+    if (p.score !== undefined && p.score !== null) setIf('comp-score', normalizeCompScore(p.score));
     setIf('comp-strengths', p.strengths);
     setIf('comp-weaknesses', p.weaknesses);
-    if (typeof showToast === 'function') showToast('Competitor profile auto-filled with Gemini', 'success');
+    if (!silent && typeof showToast === 'function') showToast('Competitor enriched with Gemini', 'success');
   } catch (err) {
-    if (typeof showToast === 'function') showToast(err.message || 'Gemini auto-fill failed', 'error');
+    if (!silent && typeof showToast === 'function') showToast(err.message || 'Gemini enrichment failed', 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = prevHtml || '<span>✨ Auto-fill with Gemini</span>';
+      btn.innerHTML = prevHtml || '<span class="text-indigo-600">✦</span><span>Enrich with Gemini</span>';
     }
+  }
+}
+
+async function enrichAllCompetitorsWithGemini() {
+  const targets = (competitorsList || []).filter(c => !c.description || !c.country || !c.strengths).slice(0, 10);
+  const list = targets.length ? targets : (competitorsList || []).slice(0, 10);
+  if (!list.length) {
+    if (typeof showToast === 'function') showToast('Add competitors first', 'info');
+    return;
+  }
+  const btn = document.getElementById('comp-enrich-all-btn');
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="animate-spin inline-block">✦</span><span>Enriching...</span>';
+  }
+  let count = 0;
+  for (const c of list) {
+    try {
+      const r = await fetch('/api/gemini-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'enrich_competitor',
+          name: c.name || '',
+          website: c.website || '',
+          geminiApiKey: getSavedGeminiKeyForAssist()
+        })
+      });
+      const data = await r.json();
+      if (r.ok && data?.ok && data.profile) {
+        const p = data.profile;
+        if (p.name) c.name = p.name;
+        if (p.website) c.website = normalizeWebsiteUrl(p.website);
+        if (p.country) c.country = p.country;
+        if (p.description) c.description = p.description;
+        if (p.positioning) c.positioning = p.positioning;
+        if (p.pricing) c.pricing = p.pricing;
+        if (p.score !== undefined) c.score = normalizeCompScore(p.score);
+        if (p.strengths) c.strengths = p.strengths;
+        if (p.weaknesses) c.weaknesses = p.weaknesses;
+        if (c.website && !c.logo) c.logo = getLogoUrl(c.website);
+        count++;
+      }
+    } catch {}
+  }
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = prevHtml;
+  }
+  if (count > 0) {
+    renderCompetitorsView();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+    if (typeof showToast === 'function') showToast(`Enriched ${count} competitor${count === 1 ? '' : 's'}`, 'success');
+  } else if (typeof showToast === 'function') {
+    showToast('Could not enrich competitors — check Gemini API key in Settings', 'error');
   }
 }
 
@@ -9467,6 +9553,7 @@ function saveCompetitor() {
   const editId = document.getElementById('comp-edit-id').value;
   const name = (document.getElementById('comp-name').value || '').trim();
   const website = normalizeWebsiteUrl(document.getElementById('comp-website').value);
+  const country = (document.getElementById('comp-country')?.value || '').trim();
   const socialUrl = normalizeWebsiteUrl(document.getElementById('comp-social-url')?.value || '');
   const logo = (document.getElementById('comp-logo')?.value || '').trim() || getLogoUrl(website || socialUrl) || '';
   const followers = (document.getElementById('comp-followers')?.value || '').trim();
@@ -9474,7 +9561,8 @@ function saveCompetitor() {
   const description = (document.getElementById('comp-description')?.value || '').trim();
   const positioning = (document.getElementById('comp-positioning').value || '').trim();
   const pricing = (document.getElementById('comp-pricing').value || '').trim();
-  const score = Math.min(10, Math.max(1, parseInt(document.getElementById('comp-score').value, 10) || 5));
+  const rawScore = parseInt(document.getElementById('comp-score').value, 10);
+  const score = !isNaN(rawScore) ? Math.min(100, Math.max(0, rawScore)) : 65;
   const strengths = (document.getElementById('comp-strengths').value || '').trim();
   const weaknesses = (document.getElementById('comp-weaknesses').value || '').trim();
 
@@ -9487,6 +9575,7 @@ function saveCompetitor() {
     id: editId ? Number(editId) : Date.now(),
     name,
     website,
+    country,
     socialUrl,
     logo,
     followers,
@@ -9509,7 +9598,7 @@ function saveCompetitor() {
 
   toggleCompetitorForm(false);
   renderCompetitorsView();
-  syncCompetitorsEverywhere();
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
 function deleteCompetitor(id) {
@@ -9662,35 +9751,169 @@ function drawCompetitorsChart(rows) {
   }
 }
 
+let competitorsViewMode = 'board';
+let competitorsBoardExpanded = false;
+
+function setCompetitorsViewMode(mode) {
+  competitorsViewMode = mode === 'list' ? 'list' : 'board';
+  renderCompetitorsView();
+}
+
+function toggleCompetitorsBoardExpand(forceState) {
+  competitorsBoardExpanded = typeof forceState === 'boolean' ? forceState : !competitorsBoardExpanded;
+  renderCompetitorsView();
+}
+
+function getCompScoreTier(score) {
+  const s = normalizeCompScore(score);
+  if (s >= 75) return { id: 'high', label: 'High Threat', range: '75–100', dot: '#e11d48', badge: 'bg-rose-50 text-rose-700 border-rose-200' };
+  if (s >= 45) return { id: 'medium', label: 'Medium Threat', range: '45–74', dot: '#0284c7', badge: 'bg-sky-50 text-sky-700 border-sky-200' };
+  return { id: 'low', label: 'Low / Emerging', range: '0–44', dot: '#64748b', badge: 'bg-slate-100 text-slate-700 border-slate-200' };
+}
+
+function openCompetitorDetailModal(id) {
+  const c = competitorsList.find(x => x.id === id);
+  const modal = document.getElementById('competitor-detail-modal');
+  if (!c || !modal) return;
+  const score = normalizeCompScore(c.score);
+  const logoUrl = c.logo || getLogoUrl(c.website || c.socialUrl);
+  const initials = (c.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+  const logoEl = document.getElementById('comp-detail-logo');
+  if (logoEl) {
+    logoEl.innerHTML = logoUrl
+      ? `<img src="${logoUrl}" alt="${escHomeHtml(c.name)}" class="w-5 h-5 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[11px] font-bold text-slate-600\\'>${initials}</span>'" />`
+      : `<span class="text-[11px] font-bold text-slate-600">${initials}</span>`;
+  }
+  const titleEl = document.getElementById('comp-detail-title');
+  if (titleEl) titleEl.textContent = c.name || 'Competitor';
+  const subEl = document.getElementById('comp-detail-sub');
+  if (subEl) subEl.textContent = `${c.country ? `${c.country} · ` : ''}Score ${score}/100`;
+
+  document.getElementById('cd-id').value = String(c.id);
+  document.getElementById('cd-name').value = c.name || '';
+  document.getElementById('cd-website').value = c.website || '';
+  document.getElementById('cd-country').value = c.country || '';
+  document.getElementById('cd-score').value = String(score);
+  document.getElementById('cd-positioning').value = c.positioning || '';
+  document.getElementById('cd-pricing').value = c.pricing || '';
+  document.getElementById('cd-description').value = c.description || '';
+  document.getElementById('cd-strengths').value = c.strengths || '';
+  document.getElementById('cd-weaknesses').value = c.weaknesses || '';
+  modal.classList.remove('hidden');
+}
+
+function closeCompetitorDetailModal() {
+  document.getElementById('competitor-detail-modal')?.classList.add('hidden');
+}
+
+function saveCompetitorDetailModal() {
+  const id = Number(document.getElementById('cd-id')?.value);
+  const c = competitorsList.find(x => x.id === id);
+  if (!c) return;
+  const name = (document.getElementById('cd-name')?.value || '').trim();
+  if (!name) return;
+  c.name = name;
+  c.website = normalizeWebsiteUrl(document.getElementById('cd-website')?.value || '');
+  c.country = (document.getElementById('cd-country')?.value || '').trim();
+  const rawScore = parseInt(document.getElementById('cd-score')?.value, 10);
+  c.score = !isNaN(rawScore) ? Math.min(100, Math.max(0, rawScore)) : normalizeCompScore(c.score);
+  c.positioning = (document.getElementById('cd-positioning')?.value || '').trim();
+  c.pricing = (document.getElementById('cd-pricing')?.value || '').trim();
+  c.description = (document.getElementById('cd-description')?.value || '').trim();
+  c.strengths = (document.getElementById('cd-strengths')?.value || '').trim();
+  c.weaknesses = (document.getElementById('cd-weaknesses')?.value || '').trim();
+  if (c.website) c.logo = getLogoUrl(c.website);
+
+  closeCompetitorDetailModal();
+  renderCompetitorsView();
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  if (typeof showToast === 'function') showToast('Competitor updated', 'success');
+}
+
+function deleteCompetitorFromModal() {
+  const id = Number(document.getElementById('cd-id')?.value);
+  closeCompetitorDetailModal();
+  if (id) deleteCompetitor(id);
+}
+
+async function enrichCompetitorDetailWithGemini() {
+  const btn = document.getElementById('comp-detail-enrich-btn');
+  const name = (document.getElementById('cd-name')?.value || '').trim();
+  const website = (document.getElementById('cd-website')?.value || '').trim();
+  if (!name && !website) return;
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '✦ Enriching...';
+  }
+  try {
+    const r = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'enrich_competitor',
+        name,
+        website,
+        geminiApiKey: getSavedGeminiKeyForAssist()
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || !data?.ok || !data.profile) throw new Error(data?.error || 'Enrichment failed');
+    const p = data.profile;
+    if (p.name) document.getElementById('cd-name').value = p.name;
+    if (p.website) document.getElementById('cd-website').value = p.website;
+    if (p.country) document.getElementById('cd-country').value = p.country;
+    if (p.score !== undefined) document.getElementById('cd-score').value = String(normalizeCompScore(p.score));
+    if (p.positioning) document.getElementById('cd-positioning').value = p.positioning;
+    if (p.pricing) document.getElementById('cd-pricing').value = p.pricing;
+    if (p.description) document.getElementById('cd-description').value = p.description;
+    if (p.strengths) document.getElementById('cd-strengths').value = p.strengths;
+    if (p.weaknesses) document.getElementById('cd-weaknesses').value = p.weaknesses;
+    if (typeof showToast === 'function') showToast('Enriched with Gemini — click Save Changes to apply', 'success');
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err.message || 'Enrichment failed', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+    }
+  }
+}
+
 function renderCompetitorsView() {
-  const totalChannels = Math.max(1, getChannelNames().length);
-  const rows = competitorsList.map(c => {
-    const strengthPct = (c.score / 10) * 100;
-    const overlapPct = (c.channels.length / totalChannels) * 100;
-    return { ...c, strengthPct, overlapPct, totalChannels: getChannelNames().length };
-  }).sort((a, b) => (b.score - a.score) || (b.overlapPct - a.overlapPct));
+  const rows = (competitorsList || []).map(c => ({
+    ...c,
+    score100: normalizeCompScore(c.score)
+  })).sort((a, b) => b.score100 - a.score100);
 
-  drawCompetitorsChart(rows);
+  const countEl = document.getElementById('comp-sum-count');
+  if (countEl) countEl.textContent = String(rows.length);
+  const avgScore = rows.length > 0 ? Math.round(rows.reduce((a, r) => a + r.score100, 0) / rows.length) : 0;
+  const scoreEl = document.getElementById('comp-sum-score');
+  if (scoreEl) scoreEl.textContent = `${avgScore} / 100`;
+  const highEl = document.getElementById('comp-sum-high');
+  if (highEl) highEl.textContent = String(rows.filter(r => r.score100 >= 75).length);
+  const enrEl = document.getElementById('comp-sum-enriched');
+  if (enrEl) enrEl.textContent = String(rows.filter(r => r.description && (r.country || r.strengths)).length);
 
-  document.getElementById('comp-sum-count').textContent = String(rows.length);
-  const avgScore = rows.length > 0 ? rows.reduce((a, r) => a + r.score, 0) / rows.length : 0;
-  document.getElementById('comp-sum-score').textContent = `${avgScore.toFixed(1)} / 10`;
-  const avgOverlap = rows.length > 0 ? rows.reduce((a, r) => a + r.overlapPct, 0) / rows.length : 0;
-  document.getElementById('comp-sum-overlap').textContent = `${avgOverlap.toFixed(1)}%`;
-
-  const chCounts = {};
-  rows.forEach(r => r.channels.forEach(ch => { chCounts[ch] = (chCounts[ch] || 0) + 1; }));
-  const sortedCh = Object.entries(chCounts).sort((a, b) => b[1] - a[1]);
-  if (sortedCh.length > 0) {
-    document.getElementById('comp-sum-top-channel').textContent = sortedCh[0][0];
-    document.getElementById('comp-sum-top-channel-sub').textContent = `${sortedCh[0][1]} competitor${sortedCh[0][1] === 1 ? '' : 's'} active`;
-  } else {
-    document.getElementById('comp-sum-top-channel').textContent = '—';
-    document.getElementById('comp-sum-top-channel-sub').textContent = 'No channel data yet';
+  const boardBtn = document.getElementById('comp-view-board-btn');
+  const listBtn = document.getElementById('comp-view-list-btn');
+  if (boardBtn && listBtn) {
+    const activeCls = 'h-7 px-2.5 rounded-md text-xs font-medium bg-[#0f172a] text-white inline-flex items-center gap-1.5 transition-colors';
+    const idleCls = 'h-7 px-2.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition-colors';
+    boardBtn.className = competitorsViewMode === 'board' ? activeCls : idleCls;
+    listBtn.className = competitorsViewMode === 'list' ? activeCls : idleCls;
+  }
+  const expBtn = document.getElementById('comp-expand-btn');
+  if (expBtn) {
+    expBtn.innerHTML = competitorsBoardExpanded
+      ? '<svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 15l7-7 7 7"/></svg><span>Collapse</span>'
+      : '<svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 9l-7 7-7-7"/></svg><span>Expand</span>';
   }
 
   const emptyEl = document.getElementById('competitors-empty-state');
   const gridEl = document.getElementById('competitors-grid');
+  if (!emptyEl || !gridEl) return;
   if (rows.length === 0) {
     emptyEl.classList.remove('hidden');
     gridEl.classList.add('hidden');
@@ -9699,72 +9922,111 @@ function renderCompetitorsView() {
   emptyEl.classList.add('hidden');
   gridEl.classList.remove('hidden');
 
-  gridEl.innerHTML = rows.map(c => {
+  const maxHCls = competitorsBoardExpanded ? '' : 'max-h-[540px] overflow-y-auto';
+
+  const renderLogo = (c) => {
     const logoUrl = c.logo || getLogoUrl(c.website || c.socialUrl);
-    const domain = getDomainFromUrl(c.website);
-    const socialDomain = getDomainFromUrl(c.socialUrl);
-    const initials = c.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
-    const logoHtml = logoUrl
-      ? `<div class="w-9 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
-           <img src="${logoUrl}" alt="${c.name}" class="w-6 h-6 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[11px] font-bold text-slate-600\\'>${initials}</span>'" />
-         </div>`
-      : `<div class="w-9 h-9 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 flex items-center justify-center text-xs font-bold shrink-0">${initials}</div>`;
+    const initials = (c.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+    return logoUrl
+      ? `<div class="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0"><img src="${logoUrl}" alt="${escHomeHtml(c.name)}" class="w-5 h-5 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[10px] font-bold text-slate-600\\'>${initials}</span>'" /></div>`
+      : `<div class="w-8 h-8 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 flex items-center justify-center text-[10px] font-bold shrink-0">${initials}</div>`;
+  };
 
-    const chPills = c.channels.length > 0
-      ? c.channels.map(ch => `
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200/70">
-            <span class="w-1.5 h-1.5 rounded-full" style="background:${getChannelColor(ch)}"></span>
-            ${ch}
-          </span>
-        `).join('')
-      : `<span class="text-[11px] text-slate-400">No channels selected</span>`;
+  if (competitorsViewMode === 'list') {
+    gridEl.className = `rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden ${maxHCls}`;
+    gridEl.innerHTML = `
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-[11px] text-slate-500">
+              <th class="py-3 px-4 font-medium">Competitor</th>
+              <th class="py-3 px-4 font-medium">Country</th>
+              <th class="py-3 px-4 font-medium">Score</th>
+              <th class="py-3 px-4 font-medium">Summary</th>
+              <th class="py-3 px-4 font-medium">Pricing</th>
+              <th class="py-3 px-4 font-medium text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(c => {
+              const tier = getCompScoreTier(c.score100);
+              const domain = getDomainFromUrl(c.website);
+              return `
+                <tr onclick="openCompetitorDetailModal(${c.id})" class="cursor-pointer hover:bg-slate-50/70 transition-colors">
+                  <td class="py-3 px-4">
+                    <div class="flex items-center gap-2.5">
+                      ${renderLogo(c)}
+                      <div class="min-w-0">
+                        <div class="font-semibold text-slate-900 truncate">${escHomeHtml(c.name)}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${escHomeHtml(domain || c.positioning || '')}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-slate-600">${escHomeHtml(c.country || '—')}</td>
+                  <td class="py-3 px-4">
+                    <div class="inline-flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold tabular-nums ${tier.badge}">${c.score100}/100</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-slate-600 max-w-xs"><div class="line-clamp-2">${escHomeHtml(c.description || '—')}</div></td>
+                  <td class="py-3 px-4 text-slate-700 font-medium whitespace-nowrap">${escHomeHtml(c.pricing || '—')}</td>
+                  <td class="py-3 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                    <button type="button" onclick="openCompetitorDetailModal(${c.id})" class="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 mr-1">Edit</button>
+                    <button type="button" onclick="deleteCompetitor(${c.id})" class="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">✕</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
 
-    const socialStatsHtml = (c.followers || c.posts)
-      ? `<div class="flex flex-wrap items-center gap-1.5">
-           ${c.followers ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200/70">Followers: ${c.followers}</span>` : ''}
-           ${c.posts ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200/70">Posts: ${c.posts}</span>` : ''}
-         </div>`
-      : '';
+  // Board view (Leads-style Kanban columns by Threat Score Tier)
+  const tiers = [
+    { id: 'high', label: 'High Threat (75–100)', dot: '#e11d48', filter: r => r.score100 >= 75 },
+    { id: 'medium', label: 'Medium Threat (45–74)', dot: '#0284c7', filter: r => r.score100 >= 45 && r.score100 < 75 },
+    { id: 'low', label: 'Low / Emerging (0–44)', dot: '#64748b', filter: r => r.score100 < 45 }
+  ];
 
+  gridEl.className = `grid grid-cols-1 md:grid-cols-3 gap-4 items-start ${maxHCls}`;
+  gridEl.innerHTML = tiers.map(t => {
+    const colRows = rows.filter(t.filter);
     return `
-      <div class="group rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            ${logoHtml}
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <h4 class="text-sm font-bold text-slate-900 truncate">${c.name}</h4>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[#ede9fe] text-[#7c3aed]">${c.score}/10</span>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                ${c.positioning ? `<span class="truncate">${c.positioning}</span>` : ''}
-                ${c.website ? `<a href="${c.website}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-slate-900 shrink-0">${domain || 'Website'} ↗</a>` : ''}
-                ${domain ? `<button type="button" onclick="drillDownCompetitorTo('seo-audit', '${domain}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200/80 text-[10px] font-medium text-slate-700 transition-colors">SEO →</button><button type="button" onclick="drillDownCompetitorTo('aeo-seo', '${domain}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200/80 text-[10px] font-medium text-slate-700 transition-colors">AEO →</button>` : ''}
-                ${c.socialUrl ? `<a href="${c.socialUrl}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-slate-900 shrink-0">${socialDomain || 'Social'} ↗</a>` : ''}
-              </div>
-            </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full" style="background:${t.dot}"></span>
+            <span class="text-xs font-semibold text-slate-900">${t.label}</span>
           </div>
-          ${renderActionMenuHtml(`toggleCompetitorForm(true, ${c.id})`, `deleteCompetitor(${c.id})`, 'shrink-0')}
+          <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 tabular-nums">${colRows.length}</span>
         </div>
-
-        ${c.description ? `<p class="text-xs text-slate-600 leading-relaxed">${c.description}</p>` : ''}
-
-        ${socialStatsHtml}
-        <div class="flex flex-wrap items-center gap-1.5">${chPills}</div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-200/70 text-[11px]">
-          <div>
-            <div class="text-slate-400">Pricing</div>
-            <div class="font-medium text-slate-800">${c.pricing || '—'}</div>
-          </div>
-          <div>
-            <div class="text-slate-400">Strengths</div>
-            <div class="text-slate-700">${c.strengths || '—'}</div>
-          </div>
-          <div>
-            <div class="text-slate-400">Weaknesses</div>
-            <div class="text-slate-700">${c.weaknesses || '—'}</div>
-          </div>
+        <div class="space-y-2.5">
+          ${colRows.length ? colRows.map(c => {
+            const tier = getCompScoreTier(c.score100);
+            const domain = getDomainFromUrl(c.website);
+            return `
+              <div onclick="openCompetitorDetailModal(${c.id})" class="cursor-pointer rounded-xl border border-slate-200/80 bg-white p-3.5 card-shadow hover:border-slate-300 transition-colors space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${renderLogo(c)}
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-slate-900 truncate">${escHomeHtml(c.name)}</div>
+                      <div class="text-[11px] text-slate-400 truncate">${escHomeHtml(domain || c.positioning || '—')}</div>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold tabular-nums shrink-0 ${tier.badge}">${c.score100}/100</span>
+                </div>
+                ${c.description ? `<p class="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">${escHomeHtml(c.description)}</p>` : ''}
+                <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                  ${c.country ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium">${escHomeHtml(c.country)}</span>` : ''}
+                  ${c.pricing ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium truncate max-w-[140px]">${escHomeHtml(c.pricing)}</span>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('') : `<div class="rounded-xl border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-400">No competitors in this tier</div>`}
         </div>
       </div>
     `;
