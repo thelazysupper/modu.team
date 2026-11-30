@@ -3499,17 +3499,41 @@ function deleteSettingsChannel(id) {
   const ch = channelsList.find(c => String(c.id) === String(id));
   if (!ch) return;
   const chName = ch.name;
+  const needle = String(chName || '').trim().toLowerCase();
   channelsList = channelsList.filter(c => String(c.id) !== String(id));
-  Object.keys(budgetData || {}).forEach(yr => {
-    if (budgetData[yr]?.[chName]) delete budgetData[yr][chName];
-  });
-  if (typeof reportsMetricsByYear === 'object') {
-    Object.keys(reportsMetricsByYear).forEach(yr => {
-      if (reportsMetricsByYear[yr]?.[chName]) delete reportsMetricsByYear[yr][chName];
+
+  const deleteMatchingKey = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    Object.keys(obj).forEach(k => {
+      if (String(k).trim().toLowerCase() === needle) delete obj[k];
+    });
+  };
+
+  Object.keys(budgetData || {}).forEach(yr => deleteMatchingKey(budgetData[yr]));
+  if (typeof reportsMetricsByYear === 'object' && reportsMetricsByYear) {
+    Object.keys(reportsMetricsByYear).forEach(yr => deleteMatchingKey(reportsMetricsByYear[yr]));
+  }
+  deleteMatchingKey(channelAccountsByName);
+  deleteMatchingKey(channelGoalsByName);
+
+  if (Array.isArray(leadEntries)) {
+    leadEntries.forEach(l => {
+      if (String(l.channel || '').trim().toLowerCase() === needle) l.channel = '';
     });
   }
-  if (channelAccountsByName?.[chName]) delete channelAccountsByName[chName];
-  if (channelGoalsByName?.[chName]) delete channelGoalsByName[chName];
+  if (Array.isArray(competitorsList)) {
+    competitorsList.forEach(c => {
+      if (Array.isArray(c.channels)) {
+        c.channels = c.channels.filter(cn => String(cn || '').trim().toLowerCase() !== needle);
+      }
+    });
+  }
+  if (Array.isArray(workspaceApis)) {
+    workspaceApis.forEach(a => {
+      if (String(a.targetChannel || '').trim().toLowerCase() === needle) a.targetChannel = '';
+    });
+  }
+
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
   renderSettingsView();
   if (typeof renderChannelsView === 'function') renderChannelsView();
@@ -4312,10 +4336,10 @@ function saveChannel() {
 }
 
 function deleteChannel(id) {
-  const ch = channelsList.find(c => c.id === id);
-  confirmDeleteAction(`Delete channel "${ch?.name || 'this channel'}"?`, () => {
-    channelsList = channelsList.filter(c => c.id !== id);
-    renderChannelsView();
+  const ch = channelsList.find(c => String(c.id) === String(id));
+  if (!ch) return;
+  confirmDeleteAction(`Delete channel "${ch.name || 'this channel'}"?`, () => {
+    deleteSettingsChannel(ch.id);
   });
 }
 
