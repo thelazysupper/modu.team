@@ -206,5 +206,43 @@ Supported action objects you may include in "actions" ONLY when the user asks to
     });
   }
 
+  if (action === 'home_brief') {
+    const context = body.context && typeof body.context === 'object' ? body.context : {};
+    const prompt = `You are a growth & content strategist for a B2B marketing team.
+Based on the workspace's past 14 days data, competitors, traffic, buyer intent, and errors, generate concrete content ideas and strategic insights.
+Workspace context:
+${JSON.stringify(context, null, 2)}
+
+Return ONLY valid JSON with this exact shape:
+{
+  "contentSuggestions": [
+    {
+      "title": "Specific, high-converting content title",
+      "format": "Comparison" | "Guide" | "Case Study" | "LinkedIn Post" | "Landing Page",
+      "angle": "Competitor / Market angle in 1 short phrase",
+      "reason": "1 concise sentence explaining why this will perform based on competitors/market/intent"
+    }
+  ],
+  "insights": [
+    "1 concise, actionable insight based on the 14-day metrics, channel efficiency, or market signals"
+  ]
+}
+Provide 4 contentSuggestions and 3 insights.`;
+
+    const result = await runInteraction(prompt, apiKey, false);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+
+    const parsed = extractJsonBlock(result.text);
+    if (!parsed) {
+      return res.status(200).json({ ok: true, model: result.model, contentSuggestions: [], insights: [] });
+    }
+    return res.status(200).json({
+      ok: true,
+      model: result.model,
+      contentSuggestions: Array.isArray(parsed.contentSuggestions) ? parsed.contentSuggestions.slice(0, 5) : [],
+      insights: Array.isArray(parsed.insights) ? parsed.insights.slice(0, 4) : []
+    });
+  }
+
   return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
 }

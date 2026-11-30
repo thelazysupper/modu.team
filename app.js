@@ -1690,7 +1690,466 @@ function drawHomeBarChart(canvasId, labels, plannedArr, actualArr, opts = {}) {
   canvas.onmouseleave = () => tip?.classList.add('hidden');
 }
 
+let homeAiBriefCache = null;
+let homeAiBriefBusy = false;
+
+function escHomeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function getHome14dSnapshot() {
+  const now = Date.now();
+  const cutoff = now - 14 * 86400000;
+  const leads = Array.isArray(leadEntries) ? leadEntries : [];
+  const leads14d = leads.filter(l => {
+    const t = l.createdAt ? new Date(l.createdAt).getTime() : 0;
+    return t >= cutoff;
+  });
+  const leads14dValue = leads14d.reduce((a, l) => a + (Number(l.value) || 0), 0);
+  const totalPipelineVal = leads.reduce((a, l) => a + (Number(l.value) || 0), 0);
+  const highQuality14d = leads14d.filter(l => String(l.quality || '').toLowerCase() === 'high').length;
+  const unenrichedLeads = leads.filter(l => !l.summary || !l.country || !l.quality);
+
+  const domainKey = activeTrafficDomain || (Array.isArray(trafficDomains) && trafficDomains[0]) || Object.keys(trafficDataByDomain || {})[0] || Object.keys(trafficLiveCache || {})[0] || '';
+  const activeTraffic = (domainKey && (trafficLiveCache?.[domainKey] || trafficDataByDomain?.[domainKey])) || null;
+  const trafficVisits = Number(activeTraffic?.totalVisits) || 0;
+  const trafficUnique = Number(activeTraffic?.uniqueVisitors) || 0;
+  const trafficBounce = Number(activeTraffic?.bounceRate) || 0;
+  const rageClicks = Number(activeTraffic?.behavior?.rageClicks) || 0;
+  const deadClicks = Number(activeTraffic?.behavior?.deadClicks) || 0;
+  const avgScroll = Number(activeTraffic?.behavior?.avgScrollDepth) || 0;
+
+  const intentList = Array.isArray(buyerIntentAccounts) ? buyerIntentAccounts : [];
+  const intent14d = intentList.filter(a => {
+    const t = new Date(a.lastSeenAt || a.updatedAt || a.createdAt || 0).getTime();
+    return !t || t >= cutoff;
+  });
+  const highIntent14d = intent14d.filter(a => Number(a.score) >= 70 || String(a.intent || '').toLowerCase() === 'high');
+  const topIntent = [...intent14d].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))[0] || null;
+
+  const yearObj = budgetData[budgetYear] || {};
+  const metricsObj = (typeof reportsMetricsByYear === 'object' && reportsMetricsByYear[budgetYear]) ? reportsMetricsByYear[budgetYear] : {};
+  let totalPlanned = 0;
+  let totalActual = 0;
+  let totalClicks = 0;
+  let totalImpressions = 0;
+  let totalConversions = 0;
+  const manualCtrs = [];
+  const manualCpcs = [];
+  const channelStats = [];
+
+  (channelsList || []).forEach(ch => {
+    const bRow = yearObj[ch.name];
+    const mRow = metricsObj[ch.name];
+    const planned = bRow ? bRow.planned.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+    const actual = bRow ? bRow.actual.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+    const clicks = mRow && Array.isArray(mRow.clicks) ? mRow.clicks.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+    const impressions = mRow && Array.isArray(mRow.impressions) ? mRow.impressions.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+    const conversions = mRow && Array.isArray(mRow.conversions) ? mRow.conversions.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+    const chLeads = Math.max(
+      leads.filter(l => String(l.channel || '').toLowerCase() === ch.name.toLowerCase()).length,
+      mRow && Array.isArray(mRow.leads) ? mRow.leads.reduce((a, b) => a + (Number(b) || 0), 0) : 0
+    );
+    if (mRow && Array.isArray(mRow.ctr)) mRow.ctr.forEach(v => { if (Number(v) > 0) manualCtrs.push(Number(v)); });
+    if (mRow && Array.isArray(mRow.cpc)) mRow.cpc.forEach(v => { if (Number(v) > 0) manualCpcs.push(Number(v)); });
+    totalPlanned += planned;
+    totalActual += actual;
+    totalClicks += clicks;
+    totalImpressions += impressions;
+    totalConversions += conversions;
+    channelStats.push({
+      name: ch.name,
+      actual,
+      planned,
+      clicks,
+      impressions,
+      conversions,
+      leads: chLeads,
+      cpl: chLeads > 0 && actual > 0 ? Math.round(actual / chLeads) : 0
+    });
+  });
+
+  const avgCtr = totalImpressions > 0
+    ? Number(((totalClicks / totalImpressions) * 100).toFixed(2))
+    : (manualCtrs.length ? Number((manualCtrs.reduce((a, b) => a + b, 0) / manualCtrs.length).toFixed(2)) : 0);
+  const avgCpc = totalClicks > 0 && totalActual > 0
+    ? Number((totalActual / totalClicks).toFixed(2))
+    : (manualCpcs.length ? Number((manualCpcs.reduce((a, b) => a + b, 0) / manualCpcs.length).toFixed(2)) : 0);
+
+  let seoSnapshot = null;
+  try {
+    const rawAudit = localStorage.getItem('modu_seo_audit_latest') || localStorage.getItem('modu_last_seo_audit');
+    if (rawAudit) seoSnapshot = JSON.parse(rawAudit);
+  } catch {}
+
+  const comps = Array.isArray(competitorsList) ? competitorsList : [];
+  const aeoRecs = Array.isArray(aeoRecommendations) ? aeoRecommendations : [];
+  const aeoEntries = Array.isArray(aeoSeoEntries) ? aeoSeoEntries : [];
+
+  return {
+    leads14d,
+    leads14dValue,
+    totalLeads: leads.length,
+    totalPipelineVal,
+    highQuality14d,
+    unenrichedLeads,
+    domainKey,
+    activeTraffic,
+    trafficVisits,
+    trafficUnique,
+    trafficBounce,
+    rageClicks,
+    deadClicks,
+    avgScroll,
+    intent14d,
+    highIntent14d,
+    topIntent,
+    totalPlanned,
+    totalActual,
+    totalClicks,
+    totalImpressions,
+    totalConversions,
+    avgCtr,
+    avgCpc,
+    channelStats,
+    seoSnapshot,
+    comps,
+    aeoRecs,
+    aeoEntries
+  };
+}
+
+async function generateHomeAiBrief() {
+  if (homeAiBriefBusy) return;
+  homeAiBriefBusy = true;
+  const btn = document.getElementById('home-ai-brief-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="animate-spin inline-block">✦</span><span>Generating...</span>';
+  }
+  const snap = getHome14dSnapshot();
+  const context = {
+    workspace: workspaceSettings?.name || 'Workspace',
+    website: workspaceSettings?.website || snap.domainKey || '',
+    past14Days: {
+      newLeads: snap.leads14d.length,
+      pipelineAdded: snap.leads14dValue,
+      trafficVisits: snap.trafficVisits,
+      uniqueVisitors: snap.trafficUnique,
+      bounceRate: snap.trafficBounce,
+      buyerIntentBusinesses: snap.intent14d.length,
+      highIntentBusinesses: snap.highIntent14d.length,
+      topIntentCompany: snap.topIntent?.name || snap.topIntent?.company || '',
+      channelSpend: snap.totalActual,
+      clicks: snap.totalClicks,
+      avgCtr: snap.avgCtr,
+      avgCpc: snap.avgCpc
+    },
+    competitors: snap.comps.slice(0, 8).map(c => ({
+      name: c.name,
+      website: c.website || c.url || '',
+      summary: c.summary || c.description || ''
+    })),
+    topChannels: snap.channelStats.slice(0, 6),
+    aeoRecommendations: snap.aeoRecs.slice(0, 5),
+    uxErrors: { rageClicks: snap.rageClicks, deadClicks: snap.deadClicks },
+    unenrichedLeadsCount: snap.unenrichedLeads.length
+  };
+
+  try {
+    const r = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'home_brief',
+        context,
+        geminiApiKey: typeof getGeminiChatApiKey === 'function' ? getGeminiChatApiKey() : ''
+      })
+    });
+    const data = await r.json();
+    if (!r.ok || !data.ok) {
+      if (typeof showToast === 'function') showToast(data?.error || 'Add your Gemini API key in Settings → APIs & Keys', 'error');
+    } else {
+      homeAiBriefCache = {
+        contentSuggestions: Array.isArray(data.contentSuggestions) ? data.contentSuggestions : [],
+        insights: Array.isArray(data.insights) ? data.insights : [],
+        generatedAt: new Date().toISOString()
+      };
+      renderHome14DayBrief();
+      if (typeof showToast === 'function') showToast('AI brief updated from workspace data', 'success');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err?.message || 'Failed to generate AI brief', 'error');
+  } finally {
+    homeAiBriefBusy = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span class="text-indigo-600">✦</span><span>AI Brief</span>';
+    }
+  }
+}
+
+function renderHome14DayBrief() {
+  const el = document.getElementById('home-14d-brief');
+  if (!el) return;
+  const s = getHome14dSnapshot();
+
+  // Build deterministic content suggestions from competitors & market if no AI brief cached yet
+  const autoContent = [];
+  const brand = workspaceSettings?.name || 'Your product';
+  s.comps.slice(0, 2).forEach(c => {
+    autoContent.push({
+      title: `${brand} vs ${c.name}: 2026 Feature & Pricing Comparison`,
+      format: 'Comparison',
+      angle: `Competitor gap · ${c.name}`,
+      reason: c.summary
+        ? `Target buyers researching ${c.name} (${String(c.summary).slice(0, 80)}...) with a clear side-by-side breakdown.`
+        : `Capture high-intent searchers comparing ${c.name} alternatives.`
+    });
+  });
+  if (s.topIntent) {
+    const pages = Array.isArray(s.topIntent.topPages) && s.topIntent.topPages.length ? s.topIntent.topPages[0] : '/pricing';
+    autoContent.push({
+      title: `ROI Case Study & Buyer Guide for ${s.topIntent.industry || s.topIntent.country || 'High-Intent'} Teams`,
+      format: 'Case Study',
+      angle: `Market intent · ${s.topIntent.name || s.topIntent.company || 'Active visitor'}`,
+      reason: `Businesses are actively visiting ${pages}; publish proof and ROI benchmarks to convert them.`
+    });
+  }
+  if (s.aeoRecs.length) {
+    autoContent.push({
+      title: String(s.aeoRecs[0].title || s.aeoRecs[0].topic || 'Answer-Engine Optimization FAQ Hub'),
+      format: 'Guide',
+      angle: 'AEO & AI Search Visibility',
+      reason: 'Structured Q&A content increases brand citations in ChatGPT, Perplexity, and Gemini.'
+    });
+  }
+  if (autoContent.length < 3) {
+    autoContent.push({
+      title: `How ${brand} Solves Top Workflow Bottlenecks in 2026`,
+      format: 'LinkedIn Post',
+      angle: 'Market demand & organic reach',
+      reason: s.comps.length
+        ? `Stand out from ${s.comps.map(c => c.name).slice(0, 2).join(' & ')} with concrete customer outcomes.`
+        : 'Add competitors in Competitors to unlock tailored comparison & differentiation ideas.'
+    });
+  }
+  const contentList = (homeAiBriefCache?.contentSuggestions?.length ? homeAiBriefCache.contentSuggestions : autoContent).slice(0, 4);
+
+  // Build Errors to Fix list
+  const errors = [];
+  if (s.rageClicks > 0 || s.deadClicks > 0) {
+    errors.push({
+      severity: 'critical',
+      title: `${s.rageClicks} rage click${s.rageClicks === 1 ? '' : 's'} & ${s.deadClicks} dead click${s.deadClicks === 1 ? '' : 's'} detected`,
+      desc: 'Visitors are clicking unresponsive UI elements on your site.',
+      actionLabel: 'Inspect Clarity',
+      onclick: "openApp('clarity')"
+    });
+  }
+  if (s.seoSnapshot?.seo_comparison?.[0]) {
+    const prim = s.seoSnapshot.seo_comparison[0];
+    if (prim.onPage?.isLikelyCSR) {
+      errors.push({
+        severity: 'critical',
+        title: `Client-side rendering detected on ${prim.domain || 'your site'}`,
+        desc: 'AI crawlers and search bots may miss page content without SSR/prerendering.',
+        actionLabel: 'Open SEO Audit',
+        onclick: "openApp('seo-audit')"
+      });
+    }
+    if (!prim.sitemap?.found) {
+      errors.push({
+        severity: 'warning',
+        title: 'Missing or unreachable XML sitemap',
+        desc: 'Add /sitemap.xml so search engines & AI bots index all pages.',
+        actionLabel: 'Open SEO Audit',
+        onclick: "openApp('seo-audit')"
+      });
+    }
+  } else {
+    errors.push({
+      severity: 'info',
+      title: 'No recent SEO & AEO technical audit',
+      desc: 'Run a live audit to catch broken meta tags, CSR issues, and blocked AI bots.',
+      actionLabel: 'Run SEO Audit',
+      onclick: "openApp('seo-audit')"
+    });
+  }
+  if (s.unenrichedLeads.length > 0) {
+    errors.push({
+      severity: 'warning',
+      title: `${s.unenrichedLeads.length} lead${s.unenrichedLeads.length === 1 ? '' : 's'} missing country, quality, or summary`,
+      desc: 'Enrich leads with Gemini so your pipeline scoring stays accurate.',
+      actionLabel: 'Open Leads',
+      onclick: "openApp('leads')"
+    });
+  }
+  const unsyncedApis = (workspaceApis || []).filter(a => a.enabled !== false && a.key && !a.lastSyncedAt);
+  if (unsyncedApis.length > 0) {
+    errors.push({
+      severity: 'warning',
+      title: `${unsyncedApis.length} connected API${unsyncedApis.length === 1 ? '' : 's'} not synced yet`,
+      desc: `${unsyncedApis.map(a => a.name).slice(0, 2).join(', ')} waiting for initial sync.`,
+      actionLabel: 'Sync in Settings',
+      onclick: "openSection('settings')"
+    });
+  }
+  if (s.comps.length === 0) {
+    errors.push({
+      severity: 'info',
+      title: 'No competitors tracked yet',
+      desc: 'Add competitors to get market-gap content ideas and positioning alerts.',
+      actionLabel: 'Add Competitors',
+      onclick: "openApp('competitors')"
+    });
+  }
+
+  // Other insights
+  const topChannel = [...s.channelStats].sort((a, b) => (b.conversions + b.leads) - (a.conversions + a.leads) || b.clicks - a.clicks)[0] || null;
+  const topLead = [...(leadEntries || [])].sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))[0] || null;
+  const aiTrafficVisits = Number(s.activeTraffic?.channels?.ai) || 0;
+  const defaultInsights = [
+    topChannel
+      ? `${topChannel.name} leads channel volume with ${topChannel.leads} leads and ${topChannel.clicks.toLocaleString()} clicks${topChannel.cpl > 0 ? ` (CPL ${topChannel.cpl.toLocaleString()} ${currency})` : ''}.`
+      : 'Connect Meta Ads, Google Ads, or enter monthly metrics to surface top-performing channels.',
+    s.topIntent
+      ? `High-intent account: ${s.topIntent.name || s.topIntent.company} (score ${s.topIntent.score || '—'}) — prioritize outreach.`
+      : (topLead ? `Largest open deal: ${topLead.company} (${Math.round(Number(topLead.value) || 0).toLocaleString()} ${currency}).` : 'Add leads or enable Buyer Intent tracking to surface hot accounts.'),
+    aiTrafficVisits > 0
+      ? `${aiTrafficVisits.toLocaleString()} visits came from AI search engines — optimize comparison & FAQ pages.`
+      : `Budget pacing: ${s.totalPlanned > 0 ? Math.round((s.totalActual / s.totalPlanned) * 100) : 0}% of ${budgetYear} planned spend used (${Math.round(s.totalActual).toLocaleString()} ${currency}).`
+  ];
+  const insightsList = (homeAiBriefCache?.insights?.length ? homeAiBriefCache.insights : defaultInsights).slice(0, 3);
+
+  const sevBadge = (sev) => {
+    if (sev === 'critical') return 'bg-rose-50 text-rose-700 border-rose-200';
+    if (sev === 'warning') return 'bg-amber-50 text-amber-700 border-amber-200';
+    return 'bg-slate-100 text-slate-600 border-slate-200';
+  };
+
+  el.innerHTML = `
+    <!-- Past 14 Days KPI Summary -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div onclick="openApp('leads')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
+          <span>New Leads (14d)</span>
+          <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-semibold">${s.highQuality14d} high</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${s.leads14d.length}</div>
+        <div class="text-[11px] text-slate-500 mt-1 tabular-nums">${Math.round(s.leads14dValue).toLocaleString()} ${escHomeHtml(currency)} added · ${s.totalLeads} total</div>
+      </div>
+
+      <div onclick="openApp('traffic')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
+          <span>Traffic &amp; UX (14d)</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">${s.trafficBounce ? `${s.trafficBounce}% bounce` : 'Live'}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${s.trafficVisits.toLocaleString()}</div>
+        <div class="text-[11px] text-slate-500 mt-1 tabular-nums">${s.trafficUnique.toLocaleString()} unique · ${s.avgScroll ? `${s.avgScroll}% scroll` : (s.domainKey || 'Connect site')}</div>
+      </div>
+
+      <div onclick="openApp('intent')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
+          <span>Buyer Intent (14d)</span>
+          <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">${s.highIntent14d.length} hot</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${s.intent14d.length}</div>
+        <div class="text-[11px] text-slate-500 mt-1 truncate">${s.topIntent ? `Top: ${escHomeHtml(s.topIntent.name || s.topIntent.company || '')}` : 'Businesses visiting site'}</div>
+      </div>
+
+      <div onclick="openApp('channels')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
+          <span>Ad Spend &amp; Efficiency</span>
+          <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${s.avgCtr}% CTR</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(s.totalActual).toLocaleString()} <span class="text-sm font-semibold text-slate-500">${escHomeHtml(currency)}</span></div>
+        <div class="text-[11px] text-slate-500 mt-1 tabular-nums">${s.totalClicks.toLocaleString()} clicks · ${s.avgCpc > 0 ? `CPC ${s.avgCpc} ${escHomeHtml(currency)}` : `${s.totalConversions} conv.`}</div>
+      </div>
+    </div>
+
+    <!-- Content Suggestions + Errors to Fix -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold text-slate-900">Content to Make Next</h2>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${homeAiBriefCache ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${homeAiBriefCache ? '✦ Gemini Brief' : 'Competitors & Market'}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Topics prioritized from tracked competitors, buyer intent, and AEO gaps.</p>
+          </div>
+          <button type="button" onclick="generateHomeAiBrief()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">✦ Refresh with Gemini</button>
+        </div>
+        <div class="space-y-2.5">
+          ${contentList.map(item => `
+            <div class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] p-3 hover:border-slate-300 transition-colors">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-900">${escHomeHtml(item.title)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-medium text-slate-700 shrink-0">${escHomeHtml(item.format || 'Guide')}</span>
+              </div>
+              <div class="text-[11px] font-medium text-indigo-600 mt-0.5">${escHomeHtml(item.angle || '')}</div>
+              <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">${escHomeHtml(item.reason || '')}</p>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
+        <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Errors &amp; Fixes</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">UX friction, SEO gaps, and workspace data issues.</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${errors.some(e => e.severity === 'critical') ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}">${errors.length} item${errors.length === 1 ? '' : 's'}</span>
+        </div>
+        ${errors.length ? `
+          <div class="space-y-2.5">
+            ${errors.slice(0, 5).map(err => `
+              <div class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] p-3 flex items-start justify-between gap-3">
+                <div class="min-w-0 space-y-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold uppercase ${sevBadge(err.severity)}">${err.severity}</span>
+                    <span class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(err.title)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-relaxed">${escHomeHtml(err.desc)}</p>
+                </div>
+                <button type="button" onclick="${err.onclick}" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 shrink-0">${escHomeHtml(err.actionLabel)}</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-xs text-emerald-800 font-medium">
+            ✓ Everything looks healthy — no critical UX, SEO, or data errors detected.
+          </div>
+        `}
+      </div>
+    </div>
+
+    <!-- Other Insights -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h2 class="text-sm font-semibold text-slate-900">Other Insights</h2>
+        <span class="text-[11px] text-slate-400">Live workspace signals</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        ${insightsList.map((txt, idx) => `
+          <div class="rounded-xl border border-slate-200/70 bg-[#fbfcfd] p-3 text-xs text-slate-700 leading-relaxed flex items-start gap-2">
+            <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+            <span>${escHomeHtml(txt)}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderHomeView() {
+  renderHome14DayBrief();
   const cols = Number(homeDashboardLayout.cols) === 2 ? 2 : 3;
   const colSel = document.getElementById('home-grid-cols');
   if (colSel) colSel.value = String(cols);
