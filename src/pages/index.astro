@@ -2546,58 +2546,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <!-- Saved Keywords Table -->
           <div id="kwc-table-wrap" class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow"></div>
         </div>
-
-        <!-- KEYWORD CTR PERFORMANCE HISTORY MODAL -->
-        <div id="kwc-history-modal" onclick="if(event.target===this) closeKwcHistoryModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
-              <div class="min-w-0">
-                <h3 id="kwc-hist-title" class="text-sm font-bold text-slate-900 truncate">Keyword Performance</h3>
-                <div id="kwc-hist-sub" class="text-[11px] text-slate-500 mt-0.5"></div>
-              </div>
-              <button type="button" onclick="closeKwcHistoryModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
-            </div>
-            <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-              <input type="hidden" id="kwc-hist-id" value="" />
-              <!-- Trend Chart -->
-              <div id="kwc-hist-chart" class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-4"></div>
-
-              <!-- Log CTR % Form -->
-              <div class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 flex flex-wrap items-end gap-2.5">
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Date</label>
-                  <input id="kwc-log-date" type="date" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">CTR (%)</label>
-                  <input id="kwc-log-ctr" type="number" min="0" max="100" step="0.01" placeholder="4.25" class="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
-                </div>
-                <div class="flex-1 min-w-[140px]">
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Note / URL (optional)</label>
-                  <input id="kwc-log-note" type="text" placeholder="e.g. Updated meta title" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-                <button type="button" onclick="addKwcCtrLog()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Log CTR %</button>
-              </div>
-
-              <!-- History Log Table -->
-              <div id="kwc-hist-table" class="rounded-xl border border-slate-200/80 overflow-hidden"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- KEYWORD INSIGHT & WEBSITE SCORE MODAL -->
-        <div id="kwc-insight-modal" onclick="if(event.target===this) closeKwcInsightModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
-              <div class="min-w-0">
-                <h3 id="kwc-ins-title" class="text-sm font-bold text-slate-900 truncate">Keyword Insight</h3>
-                <div id="kwc-ins-sub" class="text-[11px] text-slate-500 mt-0.5 truncate"></div>
-              </div>
-              <button type="button" onclick="closeKwcInsightModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
-            </div>
-            <div id="kwc-ins-body" class="p-5 space-y-4 max-h-[78vh] overflow-y-auto text-xs"></div>
-          </div>
-        </div>
       </section>
 
       <!-- VIEW 7: AEO APP -->
@@ -4502,6 +4450,53 @@ notify pgrst, 'reload schema';</pre>
   </div>
 
   <div id="export-toast" class="hidden fixed bottom-5 right-5 z-[60] px-4 py-2.5 rounded-xl bg-[#0f172a] text-white text-xs font-medium shadow-lg"></div>
+  <!-- KEYWORD CTR PERFORMANCE HISTORY MODAL -->
+  <div id="kwc-history-modal" onclick="if(event.target===this) closeKwcHistoryModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
+        <div class="min-w-0">
+          <h3 id="kwc-hist-title" class="text-sm font-bold text-slate-900 truncate">Keyword Performance</h3>
+          <div id="kwc-hist-sub" class="text-[11px] text-slate-500 mt-0.5"></div>
+        </div>
+        <button type="button" onclick="closeKwcHistoryModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+        <input type="hidden" id="kwc-hist-id" value="" />
+        <div id="kwc-hist-chart" class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-4"></div>
+        <div class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 flex flex-wrap items-end gap-2.5">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Date</label>
+            <input id="kwc-log-date" type="date" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">CTR (%)</label>
+            <input id="kwc-log-ctr" type="number" min="0" max="100" step="0.01" placeholder="4.25" class="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
+          </div>
+          <div class="flex-1 min-w-[140px]">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Note / URL (optional)</label>
+            <input id="kwc-log-note" type="text" placeholder="e.g. Updated meta title" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <button type="button" onclick="addKwcCtrLog()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Log CTR %</button>
+        </div>
+        <div id="kwc-hist-table" class="rounded-xl border border-slate-200/80 overflow-hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEYWORD INSIGHT & WEBSITE SCORE MODAL -->
+  <div id="kwc-insight-modal" onclick="if(event.target===this) closeKwcInsightModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
+        <div class="min-w-0">
+          <h3 id="kwc-ins-title" class="text-sm font-bold text-slate-900 truncate">Keyword Insight</h3>
+          <div id="kwc-ins-sub" class="text-[11px] text-slate-500 mt-0.5 truncate"></div>
+        </div>
+        <button type="button" onclick="closeKwcInsightModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div id="kwc-ins-body" class="p-5 space-y-4 max-h-[78vh] overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
   <div id="modu-toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Global Quick Jump (Cmd/Ctrl+K) -->
