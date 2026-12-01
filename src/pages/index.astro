@@ -223,15 +223,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button
-              id="home-ai-brief-btn"
-              type="button"
-              onclick="generateHomeAiBrief()"
-              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-            >
-              <span class="text-indigo-600">✦</span>
-              <span>AI Brief</span>
-            </button>
             <select id="home-year-select" onchange="requestYearChange(this.value, this)" title="Year" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
               <option value="2025">2025</option>
               <option value="2026" selected>2026</option>
@@ -247,31 +238,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-              </svg>
-            </button>
-
-            <button
-              id="home-edit-toggle-btn"
-              type="button"
-              onclick="toggleHomeEditMode()"
-              title="Edit Layout"
-              aria-label="Edit Layout"
-              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-              </svg>
-            </button>
-
-            <button
-              type="button"
-              onclick="toggleHomeWidgetPicker()"
-              title="Add Widget"
-              aria-label="Add Widget"
-              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
               </svg>
             </button>
           </div>
@@ -320,10 +286,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
         <div id="home-14d-brief" class="space-y-5"></div>
 
-        <div class="pt-2 flex items-center justify-between">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Workspace Widgets</span>
-        </div>
-
+        <div class="hidden">
         <div id="home-empty-state" class="hidden rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 flex flex-col items-center justify-center text-center min-h-[260px]">
           <div class="text-sm font-semibold text-slate-900">Your Home dashboard is empty</div>
           <p class="text-xs text-slate-500 max-w-sm mt-1 mb-4">Add charts, tables, and KPIs from across your workspace to build your custom overview.</p>
@@ -331,6 +294,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
 
         <div id="home-widgets-grid" ondragover="onHomeCanvasDragOver(event)" ondrop="onHomeCanvasDrop(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch"></div>
+        </div>
 
         <div id="home-canvas-dock" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] rounded-2xl border border-slate-200 bg-white/95 backdrop-blur-md shadow-2xl px-3 py-2 flex items-center gap-2 overflow-x-auto animate-fade">
           <span class="text-[11px] font-semibold text-slate-500 px-1.5 shrink-0">Drag or click to add:</span>

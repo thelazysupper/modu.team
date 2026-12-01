@@ -874,7 +874,11 @@ function navigateToRoute(rawPath, { push = false } = {}) {
   const parts = clean.slice(1).split('/').filter(Boolean).map(p => decodeURIComponent(p));
   isRestoringRoute = true;
   try {
-    if (parts.length === 0 || (parts.length === 1 && parts[0] === 'apps')) {
+    if (parts.length === 0 || (parts.length === 1 && parts[0] === 'home')) {
+      openHome();
+      return;
+    }
+    if (parts.length === 1 && parts[0] === 'apps') {
       openHub();
       return;
     }
@@ -996,7 +1000,7 @@ function openHome() {
   hideAllViews();
   document.getElementById('view-home').classList.remove('hidden');
   setActiveNavHighlight('nav-home');
-  syncRouteUrl('/home');
+  syncRouteUrl('/');
   renderHomeView();
 }
 
@@ -1896,7 +1900,7 @@ async function generateHomeAiBrief() {
     homeAiBriefBusy = false;
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<span class="text-indigo-600">✦</span><span>AI Brief</span>';
+      btn.innerHTML = '<span class="text-indigo-600">✦</span><span>Refresh with Gemini</span>';
     }
   }
 }
@@ -2055,7 +2059,7 @@ function renderHome14DayBrief() {
       <div onclick="openApp('traffic')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow hover:border-slate-300 transition-colors">
         <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
           <span>Traffic &amp; UX (14d)</span>
-          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">${s.trafficBounce ? `${s.trafficBounce}% bounce` : 'Live'}</span>
+          <span class="px-2 py-0.5 rounded-full ${s.trafficBounce >= 70 ? 'bg-rose-50 text-rose-700' : (s.trafficBounce >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')} text-[10px] font-semibold">${s.trafficBounce ? `${s.trafficBounce}% bounce` : 'Live'}</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${s.trafficVisits.toLocaleString()}</div>
         <div class="text-[11px] text-slate-500 mt-1 tabular-nums">${s.trafficUnique.toLocaleString()} unique · ${s.avgScroll ? `${s.avgScroll}% scroll` : (s.domainKey || 'Connect site')}</div>
@@ -2064,7 +2068,7 @@ function renderHome14DayBrief() {
       <div onclick="openApp('intent')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow hover:border-slate-300 transition-colors">
         <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
           <span>Buyer Intent (14d)</span>
-          <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">${s.highIntent14d.length} hot</span>
+          <span class="px-2 py-0.5 rounded-full ${s.highIntent14d.length > 0 ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'} text-[10px] font-semibold">${s.highIntent14d.length > 0 ? `${s.highIntent14d.length} hot` : '14d'}</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${s.intent14d.length}</div>
         <div class="text-[11px] text-slate-500 mt-1 truncate">${s.topIntent ? `Top: ${escHomeHtml(s.topIntent.name || s.topIntent.company || '')}` : 'Businesses visiting site'}</div>
@@ -2091,7 +2095,7 @@ function renderHome14DayBrief() {
             </div>
             <p class="text-[11px] text-slate-500 mt-0.5">Topics prioritized from tracked competitors, buyer intent, and AEO gaps.</p>
           </div>
-          <button type="button" onclick="generateHomeAiBrief()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">✦ Refresh with Gemini</button>
+          <button id="home-ai-brief-btn" type="button" onclick="generateHomeAiBrief()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 transition-colors"><span class="text-indigo-600">✦</span><span>Refresh with Gemini</span></button>
         </div>
         <div class="space-y-2.5">
           ${contentList.map(item => `
@@ -2120,9 +2124,9 @@ function renderHome14DayBrief() {
             ${errors.slice(0, 5).map(err => `
               <div class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] p-3 flex items-start justify-between gap-3">
                 <div class="min-w-0 space-y-1">
-                  <div class="flex items-center gap-1.5">
-                    <span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold uppercase ${sevBadge(err.severity)}">${err.severity}</span>
-                    <span class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(err.title)}</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold uppercase shrink-0 ${sevBadge(err.severity)}">${err.severity}</span>
+                    <span class="text-xs font-semibold text-slate-900 leading-snug">${escHomeHtml(err.title)}</span>
                   </div>
                   <p class="text-[11px] text-slate-500 leading-relaxed">${escHomeHtml(err.desc)}</p>
                 </div>
@@ -2520,7 +2524,7 @@ function openHub() {
   hideAllViews();
   document.getElementById('view-hub').classList.remove('hidden');
   setActiveNavHighlight('nav-hub');
-  syncRouteUrl('/');
+  syncRouteUrl('/apps');
 }
 
 let activeChannelsHubTab = 'channels';
