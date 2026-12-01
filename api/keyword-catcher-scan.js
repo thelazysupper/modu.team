@@ -173,7 +173,69 @@ export default async function handler(req, res) {
   const serpList = await Promise.all(serpTargets.map(kw => fetchDdgSerp(kw)));
   serpTargets.forEach((kw, idx) => { serpByKw[kw] = serpList[idx] || []; });
 
-  const results = keywords.map(kw => {
+  async function scoreKeywordOnPage(keyword, url, usRank) {
+    const tokens = String(keyword || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9æøåäöüß\s-]/gi, ' ')
+      .split(/\s+/)
+      .filter(t => t.length >= 2);
+    const hasAll = (haystack) => {
+      const h = String(haystack || '').toLowerCase();
+      if (!h || !tokens.length) return false;
+      const hits = tokens.filter(t => h.includes(t)).length;
+      return hits / tokens.length >= 0.6;
+    };
+
+    if (!url) {
+      return {
+        presentationScore: 0,
+        recommendedStatus: 'no',
+        onPageSignals: { inUrl: false, inTitle: false, inH1: false, inMeta: false, inBody: false, pageTitle: '', pageH1: '' }
+      };
+    }
+
+    const inUrl = hasAll(url.replace(/^https?:\/\/[^/]+/, ''));
+    let inTitle = false, inH1 = false, inMeta = false, inBody = false;
+    let pageTitle = '', pageH1 = '';
+
+    try {
+      const r = await fetchWithTimeout(url, { redirect: 'follow', headers: { 'User-Agent': 'ModuSEO/1.0 (+https://modu.team)' } }, 4500);
+      if (r.ok) {
+        const html = await r.text();
+        const titleM = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        pageTitle = titleM ? titleM[1].replace(/\s+/g, ' ').trim() : '';
+        const h1M = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+        pageH1 = h1M ? h1M[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
+        const metaM = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
+          || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i);
+        const metaDesc = metaM ? metaM[1].trim() : '';
+        const bodyTxt = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+        inTitle = hasAll(pageTitle);
+        inH1 = hasAll(pageH1);
+        inMeta = hasAll(metaDesc);
+        inBody = hasAll(bodyTxt);
+      }
+    } catch {}
+
+    let score = 20; // base for existing page
+    if (inUrl) score += 15;
+    if (inTitle) score += 25;
+    if (inH1) score += 20;
+    if (inMeta) score += 10;
+    if (inBody) score += 10;
+    if (usRank && usRank <= 3) score = Math.min(100, score + 10);
+    score = Math.min(100, Math.max(0, score));
+
+    const recommendedStatus = score >= 65 ? 'yes' : 'needs_update';
+    return {
+      presentationScore: score,
+      recommendedStatus,
+      onPageSignals: { inUrl, inTitle, inH1, inMeta, inBody, pageTitle, pageH1 }
+    };
+  }
+
+  const results = await Promise.all(keywords.map(async kw => {
     const serp = serpByKw[kw] || [];
     const usSerp = serp.find(r => r.domain === primaryDomain || r.domain.endsWith(`.${primaryDomain}`));
     const usSitemapUrl = matchKeywordInUrls(kw, sitemapByDomain[primaryDomain]);
@@ -199,6 +261,7 @@ export default async function handler(req, res) {
 
     const recommendedType = suggestContentType(kw);
     const nextAction = buildNextSuggestion({ keyword: kw, usExists, usRank, compHits, recommendedType });
+    const onPage = await scoreKeywordOnPage(kw, usUrl, usRank);
 
     return {
       keyword: kw,
@@ -208,9 +271,12 @@ export default async function handler(req, res) {
       competitors: compHits,
       usVsThem,
       recommendedType,
-      nextAction
+      nextAction,
+      presentationScore: onPage.presentationScore,
+      recommendedStatus: onPage.recommendedStatus,
+      onPageSignals: onPage.onPageSignals
     };
-  });
+  }));
 
   // 3. Optional Gemini refinement if API key is available
   const apiKey = String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();

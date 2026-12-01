@@ -2674,7 +2674,8 @@ function saveKwcKeyword() {
   }
   const adGroup = (agInp?.value || '').trim();
   const category = categorizeKeywordFromAdGroup(adGroup, keyword);
-  const hasContent = exSel?.value === 'yes';
+  const contentStatus = ['yes', 'no', 'needs_update'].includes(exSel?.value) ? exSel.value : 'no';
+  const hasContent = contentStatus !== 'no';
   const contentType = ['Ordbok', 'FAQ', 'Artikkel'].includes(tySel?.value) ? tySel.value : 'Artikkel';
   const newId = Date.now() + Math.floor(Math.random() * 1000);
   seoKeywordCatcher.unshift({
@@ -2682,6 +2683,7 @@ function saveKwcKeyword() {
     keyword,
     adGroup,
     category,
+    contentStatus,
     hasContent,
     contentType,
     ctrLogs: [],
@@ -2830,12 +2832,18 @@ async function scanKwcKeywords(targetIds = null) {
     data.results.forEach(res => {
       const item = (seoKeywordCatcher || []).find(k => String(k.keyword || '').trim().toLowerCase() === String(res.keyword || '').trim().toLowerCase());
       if (!item) return;
-      item.hasContent = Boolean(res.usExists);
+      const recStatus = ['yes', 'no', 'needs_update'].includes(res.recommendedStatus)
+        ? res.recommendedStatus
+        : (res.usExists ? 'yes' : 'no');
+      item.contentStatus = recStatus;
+      item.hasContent = recStatus !== 'no';
       item.usUrl = res.usUrl || '';
       item.usRank = res.usRank || null;
+      item.presentationScore = typeof res.presentationScore === 'number' ? res.presentationScore : null;
+      item.onPageSignals = res.onPageSignals && typeof res.onPageSignals === 'object' ? res.onPageSignals : null;
       item.competitorHits = Array.isArray(res.competitors) ? res.competitors : [];
       item.usVsThem = res.usVsThem || (item.hasContent ? 'Winning' : 'Untapped');
-      if (!item.hasContent && ['Ordbok', 'FAQ', 'Artikkel'].includes(res.recommendedType)) {
+      if (recStatus === 'no' && ['Ordbok', 'FAQ', 'Artikkel'].includes(res.recommendedType)) {
         item.contentType = res.recommendedType;
       }
       item.nextAction = res.nextAction || '';
@@ -2869,12 +2877,134 @@ function handleKwcCsvSelected(event) {
   reader.readAsText(file);
 }
 
-function toggleKwcHasContent(id, hasContent) {
+function getKwcStatus(k) {
+  if (k && ['yes', 'no', 'needs_update'].includes(k.contentStatus)) return k.contentStatus;
+  return (k && k.hasContent) ? 'yes' : 'no';
+}
+
+function setKwcContentStatus(id, status) {
   const item = (seoKeywordCatcher || []).find(k => String(k.id) === String(id));
   if (!item) return;
-  item.hasContent = typeof hasContent === 'boolean' ? hasContent : !item.hasContent;
+  const next = ['yes', 'no', 'needs_update'].includes(status) ? status : 'no';
+  item.contentStatus = next;
+  item.hasContent = next !== 'no';
   persistKwcLocal();
   renderKeywordCatcher();
+}
+
+function closeKwcInsightModal() {
+  const modal = document.getElementById('kwc-insight-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+function openKwcInsightModal(id) {
+  const item = (seoKeywordCatcher || []).find(k => String(k.id) === String(id));
+  if (!item) return;
+  const modal = document.getElementById('kwc-insight-modal');
+  const titleEl = document.getElementById('kwc-ins-title');
+  const subEl = document.getElementById('kwc-ins-sub');
+  const bodyEl = document.getElementById('kwc-ins-body');
+  if (!modal || !bodyEl) return;
+  modal.classList.remove('hidden');
+
+  const status = getKwcStatus(item);
+  const statusLabels = { yes: 'Yes (Covered)', needs_update: 'Needs Update', no: 'No (Missing)' };
+  const score = typeof item.presentationScore === 'number' ? item.presentationScore : null;
+  const scoreColor = score === null ? '#64748b' : (score >= 70 ? '#059669' : (score >= 40 ? '#d97706' : '#dc2626'));
+  const scoreBg = score === null ? '#f8fafc' : (score >= 70 ? '#ecfdf5' : (score >= 40 ? '#fffbeb' : '#fef2f2'));
+
+  if (titleEl) titleEl.textContent = item.keyword || 'Keyword Insight';
+  if (subEl) {
+    const parts = [item.category || 'Core Keywords', `Status: ${statusLabels[status]}`];
+    if (item.scannedAt) parts.push(`Scanned: ${new Date(item.scannedAt).toLocaleString()}`);
+    subEl.textContent = parts.join(' · ');
+  }
+
+  const sig = item.onPageSignals || {};
+  const sigRow = (label, present) => {
+    const ok = Boolean(present);
+    return `<div class="flex items-center justify-between px-3 py-2 rounded-xl border ${ok ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'}">
+      <span class="text-xs font-medium text-slate-700">${label}</span>
+      <span class="text-[11px] font-semibold ${ok ? 'text-emerald-700' : 'text-slate-400'}">${ok ? '✓ Present' : '✕ Missing'}</span>
+    </div>`;
+  };
+
+  const comps = Array.isArray(item.competitorHits) ? item.competitorHits : [];
+  const compHtml = comps.length
+    ? comps.map(c => `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-slate-900">${escHomeHtml(c.domain || '')}${c.rank ? ` <span class="text-indigo-600">(#${c.rank})</span>` : ''}</div>
+          ${c.url ? `<div class="text-[11px] text-slate-500 truncate max-w-[380px]">${escHomeHtml(c.url)}</div>` : ''}
+        </div>
+        ${c.url ? `<a href="${escHomeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-600 hover:underline shrink-0">Open ↗</a>` : ''}
+      </div>`).join('')
+    : '<div class="text-xs text-slate-400 py-1">No competitor hits recorded yet.</div>';
+
+  bodyEl.innerHTML = `
+    <div class="space-y-4">
+      <div class="p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4 flex-wrap" style="background:${scoreBg};">
+        <div class="flex-1 min-w-[200px]">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Website Presentation Score</div>
+          <div class="text-xs text-slate-600 mt-1">Measures how prominently this keyword is presented on bxlogistics.no (URL, Title, H1, Meta, Body &amp; Rank).</div>
+          <div class="mt-2.5 h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all" style="width:${score !== null ? Math.max(0, Math.min(100, score)) : 0}%;background:${scoreColor};"></div>
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-3xl font-extrabold leading-none tabular-nums" style="color:${scoreColor};">${score !== null ? `${score} / 100` : '—'}</div>
+          <div class="text-[11px] font-semibold text-slate-500 mt-1">${score === null ? 'Not scanned yet' : (score >= 70 ? 'Strong coverage' : (score >= 40 ? 'Needs optimization' : 'Weak / Missing'))}</div>
+        </div>
+      </div>
+
+      ${item.usUrl ? `<div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+        <div class="text-[11px] font-bold uppercase text-slate-500">Matched Page on bxlogistics.no ${item.usRank ? `(Rank #${item.usRank})` : ''}</div>
+        <a href="${escHomeHtml(item.usUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:underline break-all">${escHomeHtml(item.usUrl)}</a>
+        ${sig.pageTitle ? `<div class="text-xs text-slate-800 pt-1"><strong>Title:</strong> ${escHomeHtml(sig.pageTitle)}</div>` : ''}
+        ${sig.pageH1 ? `<div class="text-xs text-slate-800"><strong>H1:</strong> ${escHomeHtml(sig.pageH1)}</div>` : ''}
+      </div>` : ''}
+
+      <div>
+        <div class="text-xs font-semibold text-slate-900 mb-2">On-Page Keyword Signals</div>
+        ${item.onPageSignals ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          ${sigRow('In URL Slug', sig.inUrl)}
+          ${sigRow('In Title Tag', sig.inTitle)}
+          ${sigRow('In H1 Heading', sig.inH1)}
+          ${sigRow('In Meta Desc', sig.inMeta)}
+          ${sigRow('In Body Copy', sig.inBody)}
+        </div>` : '<div class="text-xs text-slate-400">Run "Scan Site &amp; Competitors" to inspect on-page signals.</div>'}
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="p-3 rounded-xl border border-slate-200 bg-white">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Us vs Them</div>
+          <div class="text-sm font-bold text-slate-900 mt-1">${escHomeHtml(item.usVsThem || 'Untapped')}</div>
+        </div>
+        <div class="p-3 rounded-xl border border-slate-200 bg-white">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Recommended Content Type</div>
+          <div class="text-sm font-bold text-indigo-600 mt-1">${escHomeHtml(item.contentType || 'Ordbok')}</div>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/70">
+        <div class="text-[11px] font-bold uppercase text-indigo-700 mb-1">What To Do Next</div>
+        <div class="text-xs text-indigo-950 leading-relaxed">${escHomeHtml(item.nextAction || (status === 'yes' ? 'Log CTR % to monitor performance.' : `Create or update ${item.contentType || 'Artikkel'} for "${item.keyword}".`))}</div>
+      </div>
+
+      <div>
+        <div class="text-xs font-semibold text-slate-900 mb-2">Competitors Ranking (${comps.length})</div>
+        <div class="space-y-1.5">${compHtml}</div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+        <button type="button" onclick="closeKwcInsightModal();openKwcHistoryModal(${item.id})" class="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">CTR History</button>
+        <button type="button" onclick="closeKwcInsightModal();scanKwcKeywords([${item.id}])" class="h-8 px-3.5 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-xs font-semibold text-white">Re-scan Keyword</button>
+      </div>
+    </div>
+  `;
+  modal.style.display = 'flex';
 }
 
 function setKwcContentType(id, type) {
@@ -3021,8 +3151,9 @@ function renderKeywordCatcher() {
   const tblEl = document.getElementById('kwc-table-wrap');
   if (!tblEl) return;
 
-  const yesCount = list.filter(k => k.hasContent).length;
-  const noList = list.filter(k => !k.hasContent);
+  const yesCount = list.filter(k => getKwcStatus(k) === 'yes').length;
+  const needsUpdateCount = list.filter(k => getKwcStatus(k) === 'needs_update').length;
+  const noList = list.filter(k => getKwcStatus(k) === 'no');
   const ctrs = list.map(k => {
     const sorted = [...(k.ctrLogs || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     return sorted[0] ? Number(sorted[0].ctr) : null;
@@ -3039,7 +3170,7 @@ function renderKeywordCatcher() {
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="text-[11px] font-medium text-slate-500">Content Exists (Yes)</div>
         <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${yesCount}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${list.length ? Math.round((yesCount / list.length) * 100) : 0}% coverage</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${list.length ? Math.round((yesCount / list.length) * 100) : 0}% coverage · ${needsUpdateCount} needs update</div>
       </div>
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="text-[11px] font-medium text-slate-500">Needs Content (No)</div>
@@ -3082,7 +3213,7 @@ function renderKeywordCatcher() {
         </div>
         <div class="pt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
           ${topNext.map(it => `
-            <div class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] p-2.5 text-[11px] space-y-1">
+            <div onclick="openKwcInsightModal(${it.id})" class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] hover:bg-slate-50 p-2.5 text-[11px] space-y-1 cursor-pointer transition-colors">
               <div class="font-semibold text-slate-900 truncate">${escHomeHtml(it.keyword)}</div>
               <div class="text-slate-600 leading-relaxed">${escHomeHtml(it.nextAction || '')}</div>
             </div>
@@ -3133,25 +3264,25 @@ function renderKeywordCatcher() {
             <th class="py-3 px-4 font-medium">Exists?</th>
             <th class="py-3 px-4 font-medium">Us vs Them</th>
             <th class="py-3 px-4 font-medium">Performance / Type</th>
-            <th class="py-3 px-4 font-medium">What to do next</th>
             <th class="py-3 px-4 font-medium text-right">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           ${filtered.length ? filtered.map(k => {
+            const status = getKwcStatus(k);
             const logs = [...(k.ctrLogs || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
             const latest = logs[0] || null;
             const prev = logs[1] || null;
             const delta = (latest && prev) ? Number((latest.ctr - prev.ctr).toFixed(2)) : null;
-            const perfOrTypeHtml = k.hasContent
+            const perfOrTypeHtml = status === 'yes'
               ? `<div class="flex flex-wrap items-center gap-1.5">
                    ${latest ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold tabular-nums">${latest.ctr}%</span>` : '<span class="text-slate-400">No CTR</span>'}
                    ${delta !== null ? `<span class="text-[11px] font-semibold tabular-nums ${delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${delta >= 0 ? '+' : ''}${delta}%</span>` : ''}
-                   <button type="button" onclick="openKwcHistoryModal(${k.id})" class="h-6 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${logs.length ? `History (${logs.length})` : '+ Log CTR'}</button>
+                   <button type="button" onclick="event.stopPropagation();openKwcHistoryModal(${k.id})" class="h-6 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${logs.length ? `History (${logs.length})` : '+ Log CTR'}</button>
                  </div>`
               : `<div class="inline-flex items-center gap-1">
                    ${['Ordbok', 'FAQ', 'Artikkel'].map(t => `
-                     <button type="button" onclick="setKwcContentType(${k.id}, '${t}')" class="px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${k.contentType === t ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${t}</button>
+                     <button type="button" onclick="event.stopPropagation();setKwcContentType(${k.id}, '${t}')" class="px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${k.contentType === t ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${t}</button>
                    `).join('')}
                  </div>`;
             const compHits = Array.isArray(k.competitorHits) ? k.competitorHits : [];
@@ -3161,29 +3292,37 @@ function renderKeywordCatcher() {
                    ${compHits.length ? `<div class="text-[10px] text-slate-500 truncate max-w-[160px]" title="${compHits.map(c => `${c.domain}${c.rank ? ` #${c.rank}` : ''}`).join(', ')}">vs ${compHits.map(c => `${escHomeHtml(c.domain)}${c.rank ? ` #${c.rank}` : ''}`).join(', ')}</div>` : ''}
                  </div>`
               : `<span class="text-[11px] text-slate-400">Not scanned</span>`;
+            const statusSelectCls = status === 'yes'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              : (status === 'needs_update' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-white text-slate-700');
+            const score = typeof k.presentationScore === 'number' ? k.presentationScore : null;
+            const scorePill = score !== null
+              ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${score >= 70 ? 'bg-emerald-100 text-emerald-700' : (score >= 40 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700')}">${score}/100</span>`
+              : '';
             return `
-              <tr class="hover:bg-slate-50/70 transition-colors">
+              <tr onclick="openKwcInsightModal(${k.id})" class="hover:bg-slate-50/70 transition-colors cursor-pointer">
                 <td class="py-3 px-4">
                   <div class="font-semibold text-slate-900">${escHomeHtml(k.keyword)}</div>
-                  ${k.usUrl ? `<a href="${escHomeHtml(k.usUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-emerald-600 hover:underline truncate block max-w-[190px]">${escHomeHtml(k.usUrl.replace(/^https?:\/\/[^/]+/, '') || '/')} ↗</a>` : ''}
+                  ${k.usUrl ? `<a href="${escHomeHtml(k.usUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] text-emerald-600 hover:underline truncate block max-w-[190px]">${escHomeHtml(k.usUrl.replace(/^https?:\/\/[^/]+/, '') || '/')} ↗</a>` : ''}
                 </td>
                 <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">${escHomeHtml(k.category || 'Core Keywords')}</span></td>
-                <td class="py-3 px-4">
-                  <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
-                    <button type="button" onclick="toggleKwcHasContent(${k.id}, true)" class="px-2 py-0.5 rounded text-[11px] font-medium ${k.hasContent ? 'bg-emerald-600 text-white' : 'text-slate-500 hover:text-slate-900'}">Yes</button>
-                    <button type="button" onclick="toggleKwcHasContent(${k.id}, false)" class="px-2 py-0.5 rounded text-[11px] font-medium ${!k.hasContent ? 'bg-amber-500 text-white' : 'text-slate-500 hover:text-slate-900'}">No</button>
-                  </div>
+                <td class="py-3 px-4" onclick="event.stopPropagation()">
+                  <select onchange="setKwcContentStatus(${k.id}, this.value)" class="h-7 px-2 rounded-lg border text-[11px] font-semibold outline-none cursor-pointer ${statusSelectCls}">
+                    <option value="yes" ${status === 'yes' ? 'selected' : ''}>Yes</option>
+                    <option value="needs_update" ${status === 'needs_update' ? 'selected' : ''}>Needs Update</option>
+                    <option value="no" ${status === 'no' ? 'selected' : ''}>No</option>
+                  </select>
                 </td>
                 <td class="py-3 px-4">${usVsThemHtml}</td>
                 <td class="py-3 px-4">${perfOrTypeHtml}</td>
-                <td class="py-3 px-4 max-w-[230px]"><div class="text-[11px] text-slate-600 leading-snug">${escHomeHtml(k.nextAction || (k.hasContent ? 'Log CTR % to monitor performance.' : `Create ${k.contentType || 'Artikkel'} for "${k.keyword}".`))}</div></td>
-                <td class="py-3 px-4 text-right whitespace-nowrap">
+                <td class="py-3 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                  <button type="button" onclick="openKwcInsightModal(${k.id})" class="h-7 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700 mr-1 inline-flex items-center">Insights${scorePill}</button>
                   <button type="button" onclick="openKwcHistoryModal(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 mr-1">CTR Log</button>
                   <button type="button" onclick="deleteKwcKeyword(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">✕</button>
                 </td>
               </tr>
             `;
-          }).join('') : `<tr><td colspan="7" class="py-10 px-4 text-center text-xs text-slate-400">No saved keywords yet. Click <strong>Import .csv</strong> or <strong>+ Add Keyword</strong> to start.</td></tr>`}
+          }).join('') : `<tr><td colspan="6" class="py-10 px-4 text-center text-xs text-slate-400">No saved keywords yet. Click <strong>Import .csv</strong> or <strong>+ Add Keyword</strong> to start.</td></tr>`}
         </tbody>
       </table>
     </div>
