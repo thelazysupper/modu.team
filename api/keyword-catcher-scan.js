@@ -278,9 +278,9 @@ export default async function handler(req, res) {
     };
   }));
 
-  // 3. Optional Gemini refinement if API key is available
+  // 3. Optional Gemini refinement if API key is available and AI is not paused
   const apiKey = String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
-  if (apiKey && results.length > 0) {
+  if (!body.aiPaused && apiKey && results.length > 0) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const prompt = `You are an SEO strategist for ${primaryDomain}.

@@ -3774,11 +3774,155 @@ if (typeof document !== 'undefined') {
   }
 }
 
+const AI_PAUSED_STORAGE_KEY = 'modu_ai_paused_v1';
+const AI_USAGE_LOGS_STORAGE_KEY = 'modu_ai_usage_logs_v1';
+
+function isAiUsagePaused() {
+  try {
+    return window.localStorage.getItem(AI_PAUSED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setAiUsagePaused(paused) {
+  try {
+    window.localStorage.setItem(AI_PAUSED_STORAGE_KEY, paused ? '1' : '0');
+  } catch {}
+  if (typeof showToast === 'function') {
+    showToast(paused ? 'AI usage paused — AI requests are blocked' : 'AI usage resumed', paused ? 'info' : 'success');
+  }
+  if (typeof renderSettingsView === 'function' && !document.getElementById('view-settings')?.classList.contains('hidden')) {
+    renderSettingsView();
+  }
+}
+
+function toggleAiUsagePaused() {
+  setAiUsagePaused(!isAiUsagePaused());
+}
+
+function getAiUsageLogs() {
+  try {
+    const raw = window.localStorage.getItem(AI_USAGE_LOGS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordAiUsageLog(entry) {
+  try {
+    const logs = getAiUsageLogs();
+    logs.unshift({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      ts: new Date().toISOString(),
+      endpoint: entry.endpoint || '',
+      feature: entry.feature || 'Gemini AI',
+      model: entry.model || 'Gemini',
+      estTokens: Number(entry.estTokens) || 0,
+      status: entry.status || 'success'
+    });
+    window.localStorage.setItem(AI_USAGE_LOGS_STORAGE_KEY, JSON.stringify(logs.slice(0, 200)));
+    if (typeof activeSettingsCategory !== 'undefined' && activeSettingsCategory === 'ai-usage' && typeof renderSettingsView === 'function' && !document.getElementById('view-settings')?.classList.contains('hidden')) {
+      renderSettingsView();
+    }
+  } catch {}
+}
+
+function clearAiUsageLogs() {
+  try {
+    window.localStorage.removeItem(AI_USAGE_LOGS_STORAGE_KEY);
+  } catch {}
+  if (typeof showToast === 'function') showToast('AI usage history cleared', 'success');
+  if (typeof renderSettingsView === 'function') renderSettingsView();
+}
+
+function inferAiFeatureName(url, bodyObj) {
+  if (url.includes('/api/aeo-check')) return 'AEO Live Scan';
+  if (url.includes('/api/keyword-catcher-scan')) return 'Keyword Catcher AI';
+  const action = String(bodyObj?.action || '').trim();
+  const map = {
+    chat: 'AI Assistant Chat',
+    enrich_competitor: 'Competitor Autofill',
+    enrich_lead: 'Lead Enrichment',
+    seo_fixes: 'SEO Fixes',
+    seo_audit: 'SEO Audit AI',
+    budget_insight: 'Budget Insights'
+  };
+  if (map[action]) return map[action];
+  if (action) return action.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  return 'Gemini Assist';
+}
+
+(function installAiUsageFetchInterceptor() {
+  if (typeof window === 'undefined' || window.__moduAiFetchWrapped || typeof window.fetch !== 'function') return;
+  window.__moduAiFetchWrapped = true;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const isPureAi = url.includes('/api/gemini-assist') || url.includes('/api/aeo-check');
+    const isKwc = url.includes('/api/keyword-catcher-scan');
+    if (!isPureAi && !isKwc) {
+      return origFetch(input, init);
+    }
+
+    let bodyObj = {};
+    let bodyStr = '';
+    try {
+      if (init && typeof init.body === 'string') {
+        bodyStr = init.body;
+        bodyObj = JSON.parse(init.body);
+      }
+    } catch {}
+    const feature = inferAiFeatureName(url, bodyObj);
+    const paused = isAiUsagePaused();
+
+    if (paused && isPureAi) {
+      recordAiUsageLog({ endpoint: url, feature, model: 'Gemini', estTokens: 0, status: 'blocked' });
+      if (typeof showToast === 'function') showToast('AI is paused. Resume in Settings → AI Usage.', 'info');
+      return new Response(JSON.stringify({ ok: false, paused: true, error: 'AI usage is paused in Settings → AI Usage.' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    let nextInit = init;
+    if (paused && isKwc && init && typeof init.body === 'string') {
+      try {
+        const cloned = { ...bodyObj, geminiApiKey: '', aiPaused: true };
+        nextInit = { ...init, body: JSON.stringify(cloned) };
+      } catch {}
+    }
+
+    const resp = await origFetch(input, nextInit);
+    if (!paused || isPureAi) {
+      try {
+        const clone = resp.clone();
+        const respText = await clone.text();
+        let data = {};
+        try { data = JSON.parse(respText); } catch {}
+        const estTokens = Math.max(1, Math.ceil((bodyStr.length + respText.length) / 4));
+        recordAiUsageLog({
+          endpoint: url,
+          feature,
+          model: data?.model || (isKwc ? 'gemini-2.5-flash' : 'Gemini'),
+          estTokens,
+          status: resp.ok && data?.ok !== false ? 'success' : 'error'
+        });
+      } catch {}
+    }
+    return resp;
+  };
+})();
+
 function getSettingsCategories() {
   const dark = typeof isDarkTheme === 'function' && isDarkTheme();
   const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : (workspaceSettings.website || 'modu.team');
   const curBudget = Math.round(budgetTotalByYear[budgetYear] || 0).toLocaleString('en-US');
   const activeApiCnt = workspaceApis.filter(a => a.enabled !== false).length;
+  const aiPaused = isAiUsagePaused();
+  const aiLogs = getAiUsageLogs();
   return [
     {
       id: 'workspace',
@@ -3793,6 +3937,13 @@ function getSettingsCategories() {
       desc: 'Add and manage API keys, ad platforms, and webhook endpoints',
       summary: `${activeApiCnt} active`,
       icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>'
+    },
+    {
+      id: 'ai-usage',
+      title: 'AI Usage',
+      desc: 'Monitor Gemini AI requests, estimated tokens, and pause AI features',
+      summary: aiPaused ? 'Paused' : `${aiLogs.length} call${aiLogs.length === 1 ? '' : 's'}`,
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/>'
     },
     {
       id: 'appearance',
@@ -4533,6 +4684,123 @@ function renderSettingsView() {
               </div>
             </div>
           `).join('') : `<div class="p-8 text-center text-xs text-slate-400">No APIs added yet. Click "+ Add API" to connect Meta Graph API, Gemini, or webhooks to an app.</div>`}
+        </div>
+      </div>
+    `;
+  } else if (cat.id === 'ai-usage') {
+    const paused = isAiUsagePaused();
+    const logs = getAiUsageLogs();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayCalls = logs.filter(l => String(l.ts || '').startsWith(todayStr) && l.status !== 'blocked').length;
+    const blockedCalls = logs.filter(l => l.status === 'blocked').length;
+    const totalTokens = logs.reduce((s, l) => s + (Number(l.estTokens) || 0), 0);
+    const byFeature = {};
+    logs.forEach(l => {
+      const f = l.feature || 'Gemini AI';
+      if (!byFeature[f]) byFeature[f] = { count: 0, tokens: 0, blocked: 0 };
+      if (l.status === 'blocked') byFeature[f].blocked += 1;
+      else byFeature[f].count += 1;
+      byFeature[f].tokens += Number(l.estTokens) || 0;
+    });
+    const featureRows = Object.entries(byFeature).sort((a, b) => (b[1].count + b[1].blocked) - (a[1].count + a[1].blocked));
+    const statusBadge = (st) => {
+      if (st === 'blocked') return '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold">Paused</span>';
+      if (st === 'error') return '<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold">Error</span>';
+      return '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">Success</span>';
+    };
+
+    subBody.innerHTML = `
+      <div class="space-y-4">
+        <div class="rounded-2xl border ${paused ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200/80 bg-white'} p-5 card-shadow flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 min-w-[220px] flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-slate-900">AI Features Status</span>
+              <span id="settings-ai-status-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${paused ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">${paused ? 'Paused' : 'Active'}</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              ${paused
+                ? 'All Gemini AI requests (AI Chat, AEO Live Scan, Lead/Competitor Enrichment, SEO Fixes, and Keyword Catcher AI) are currently paused.'
+                : 'AI features are active. Every Gemini request made from this workspace is tracked below.'}
+            </p>
+          </div>
+          <button id="settings-ai-pause-btn" type="button" onclick="toggleAiUsagePaused()" class="h-9 px-4 rounded-xl text-xs font-semibold transition-colors shrink-0 ${paused ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-[#0f172a] hover:bg-slate-800 text-white'}">
+            ${paused ? 'Resume AI' : 'Pause AI'}
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+            <div class="text-[11px] font-medium text-slate-500">Total AI Calls</div>
+            <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${logs.length - blockedCalls}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${blockedCalls ? `${blockedCalls} blocked while paused` : 'Recorded locally'}</div>
+          </div>
+          <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+            <div class="text-[11px] font-medium text-slate-500">Calls Today</div>
+            <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${todayCalls}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${todayStr}</div>
+          </div>
+          <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+            <div class="text-[11px] font-medium text-slate-500">Est. Tokens Used</div>
+            <div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${totalTokens.toLocaleString('en-US')}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Prompt + output est.</div>
+          </div>
+          <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+            <div class="text-[11px] font-medium text-slate-500">Active Features</div>
+            <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${featureRows.length}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Distinct AI workflows</div>
+          </div>
+        </div>
+
+        ${featureRows.length ? `
+          <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+            <div class="text-xs font-semibold text-slate-900">Usage by Feature</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${featureRows.map(([name, info]) => `
+                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200/80 bg-[#fbfcfd]">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(name)}</div>
+                    <div class="text-[11px] text-slate-500">${info.tokens.toLocaleString('en-US')} est. tokens</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold tabular-nums">${info.count} call${info.count === 1 ? '' : 's'}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div class="text-xs font-semibold text-slate-900">Recent AI Activity</div>
+            ${logs.length ? `<button type="button" onclick="clearAiUsageLogs()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600">Clear History</button>` : ''}
+          </div>
+          ${logs.length ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-[#fbfcfd] border-b border-slate-200/80 text-[11px] text-slate-500">
+                    <th class="py-2.5 px-4 font-medium">Time</th>
+                    <th class="py-2.5 px-4 font-medium">Feature</th>
+                    <th class="py-2.5 px-4 font-medium">Model</th>
+                    <th class="py-2.5 px-4 font-medium">Est. Tokens</th>
+                    <th class="py-2.5 px-4 font-medium text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${logs.slice(0, 50).map(l => `
+                    <tr>
+                      <td class="py-2.5 px-4 text-[11px] text-slate-500 whitespace-nowrap">${new Date(l.ts).toLocaleString()}</td>
+                      <td class="py-2.5 px-4 font-medium text-slate-900">${escHomeHtml(l.feature || 'Gemini AI')}</td>
+                      <td class="py-2.5 px-4 text-[11px] text-slate-600">${escHomeHtml(l.model || 'Gemini')}</td>
+                      <td class="py-2.5 px-4 text-[11px] text-slate-600 tabular-nums">${(Number(l.estTokens) || 0).toLocaleString('en-US')}</td>
+                      <td class="py-2.5 px-4 text-right">${statusBadge(l.status)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `<div class="p-8 text-center text-xs text-slate-400">No AI requests recorded yet. Use AI Assistant, AEO Live Scan, or Enrichment to see usage here.</div>`}
         </div>
       </div>
     `;
