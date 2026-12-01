@@ -8802,21 +8802,79 @@ function moveLeadToStage(leadId, newStageId) {
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
+let draggedStageId = null;
+
+function moveLeadStageOrder(stageId, delta) {
+  const idx = leadStages.findIndex(s => String(s.id) === String(stageId));
+  if (idx === -1) return;
+  const targetIdx = idx + delta;
+  if (targetIdx < 0 || targetIdx >= leadStages.length) return;
+  const [moved] = leadStages.splice(idx, 1);
+  leadStages.splice(targetIdx, 0, moved);
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderLeadsView();
+}
+
+function reorderLeadStageTo(sourceStageId, targetStageId) {
+  const fromIdx = leadStages.findIndex(s => String(s.id) === String(sourceStageId));
+  const toIdx = leadStages.findIndex(s => String(s.id) === String(targetStageId));
+  if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+  const [moved] = leadStages.splice(fromIdx, 1);
+  leadStages.splice(toIdx, 0, moved);
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderLeadsView();
+}
+
+function onLeadStageDragStart(e, stageId) {
+  draggedStageId = stageId;
+  draggedLeadId = null;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/stage', String(stageId));
+  }
+}
+
+function onLeadStageDragEnd() {
+  draggedStageId = null;
+  document.querySelectorAll('[data-lead-stage-col]').forEach(el => {
+    el.classList.remove('ring-2', 'ring-slate-400');
+  });
+}
+
 function onLeadDragStart(e, leadId) {
+  e.stopPropagation();
   draggedLeadId = leadId;
+  draggedStageId = null;
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', String(leadId));
   }
 }
 
-function onLeadDragOver(e) {
+function onLeadDragOver(e, stageId = null) {
   e.preventDefault();
   if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  if (draggedStageId && stageId && String(draggedStageId) !== String(stageId)) {
+    document.querySelectorAll('[data-lead-stage-col]').forEach(el => {
+      el.classList.toggle('ring-2', el.getAttribute('data-lead-stage-col') === String(stageId));
+      el.classList.toggle('ring-slate-400', el.getAttribute('data-lead-stage-col') === String(stageId));
+    });
+  }
 }
 
 function onLeadDrop(e, stageId) {
   e.preventDefault();
+  document.querySelectorAll('[data-lead-stage-col]').forEach(el => {
+    el.classList.remove('ring-2', 'ring-slate-400');
+  });
+  if (draggedStageId !== null) {
+    const src = draggedStageId;
+    draggedStageId = null;
+    if (String(src) !== String(stageId)) {
+      reorderLeadStageTo(src, stageId);
+    }
+    return;
+  }
   const id = draggedLeadId || Number(e.dataTransfer?.getData('text/plain'));
   draggedLeadId = null;
   if (id) moveLeadToStage(id, stageId);
@@ -9174,22 +9232,34 @@ function renderLeadsView() {
           `;
         }).join('');
 
+    const isFirst = sIdx === 0;
+    const isLast = sIdx === leadStages.length - 1;
     return `
       <div
-        ondragover="onLeadDragOver(event)"
+        data-lead-stage-col="${stage.id}"
+        ondragover="onLeadDragOver(event, ${stage.id})"
         ondrop="onLeadDrop(event, ${stage.id})"
-        class="w-[290px] shrink-0 rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 space-y-3"
+        class="w-[290px] shrink-0 rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 space-y-3 transition-shadow"
       >
-        <div class="flex items-center justify-between gap-2 px-1">
+        <div
+          draggable="true"
+          ondragstart="onLeadStageDragStart(event, ${stage.id})"
+          ondragend="onLeadStageDragEnd()"
+          title="Drag to reorder column"
+          class="flex items-center justify-between gap-2 px-1 cursor-grab active:cursor-grabbing select-none"
+        >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
+              <span class="text-slate-300 text-[10px] leading-none">⋮⋮</span>
               <span class="w-2 h-2 rounded-full ${stageDot} shrink-0"></span>
               <h3 class="text-xs font-bold text-slate-900 truncate">${stage.name}</h3>
               <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-slate-200/70 text-slate-700">${stageLeads.length}</span>
             </div>
             ${stageTotal > 0 ? `<div class="text-[10px] tabular-nums text-slate-400 mt-0.5">${Math.round(stageTotal).toLocaleString('en-US')} kr</div>` : ''}
           </div>
-          <div class="inline-flex items-center gap-1 shrink-0">
+          <div class="inline-flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+            <button type="button" onclick="moveLeadStageOrder(${stage.id}, -1)" ${isFirst ? 'disabled' : ''} title="Move column left" class="w-5 h-6 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[10px] text-slate-600 flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed">←</button>
+            <button type="button" onclick="moveLeadStageOrder(${stage.id}, 1)" ${isLast ? 'disabled' : ''} title="Move column right" class="w-5 h-6 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[10px] text-slate-600 flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed">→</button>
             <button onclick="toggleLeadForm(true, null, ${stage.id})" title="Add lead to stage" class="w-6 h-6 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-700 flex items-center justify-center">+</button>
             ${renderActionMenuHtml('', `deleteLeadStage(${stage.id})`, 'w-6 h-6')}
           </div>
