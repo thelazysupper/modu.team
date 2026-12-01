@@ -1712,7 +1712,7 @@ function escHomeHtml(str) {
 function getHome14dSnapshot() {
   const now = Date.now();
   const cutoff = now - 14 * 86400000;
-  const leads = Array.isArray(leadEntries) ? leadEntries : [];
+  const leads = Array.isArray(leadEntries) ? leadEntries.filter(l => !l.spam) : [];
   const leads14d = leads.filter(l => {
     const t = l.createdAt ? new Date(l.createdAt).getTime() : 0;
     return t >= cutoff;
@@ -2195,17 +2195,18 @@ function renderHomeView() {
       monthlyActual[m] += row.actual[m] || 0;
     }
   });
+  const activeLeadsHome = (leadEntries || []).filter(l => !l.spam);
   const monthlyLeads = Array(12).fill(0);
-  leadEntries.forEach(l => {
+  activeLeadsHome.forEach(l => {
     const dt = l.createdAt ? new Date(l.createdAt) : null;
     if (dt && !isNaN(dt.getTime()) && String(dt.getFullYear()) === String(budgetYear)) {
       monthlyLeads[dt.getMonth()] += 1;
     }
   });
   const annualBudget = budgetTotalByYear[budgetYear] || totalPlanned || 0;
-  const totalLeads = leadEntries.length;
-  const totalPipelineVal = leadEntries.reduce((a, l) => a + (l.value || 0), 0);
-  const wonLeads = leadEntries.filter(l => /won/i.test(String(l.stageId || '') + ' ' + String((leadStages.find(s => s.id === l.stageId)?.name) || '')));
+  const totalLeads = activeLeadsHome.length;
+  const totalPipelineVal = activeLeadsHome.reduce((a, l) => a + (l.value || 0), 0);
+  const wonLeads = activeLeadsHome.filter(l => /won/i.test(String(l.stageId || '') + ' ' + String((leadStages.find(s => s.id === l.stageId)?.name) || '')));
   const wonVal = wonLeads.reduce((a, l) => a + (l.value || 0), 0);
   const avgCpl = totalLeads > 0 && totalActual > 0 ? Math.round(totalActual / totalLeads) : 0;
   const remainingBudget = Math.max(0, Math.round(annualBudget - totalActual));
@@ -5392,7 +5393,7 @@ function renderChannelDetailView() {
   const mRow = (typeof reportsMetricsByYear === 'object' && reportsMetricsByYear[budgetYear]) ? reportsMetricsByYear[budgetYear][ch.name] : null;
   const budgetNok = bRow ? bRow.planned.reduce((a, b) => a + b, 0) : 0;
   const actualNok = bRow ? bRow.actual.reduce((a, b) => a + b, 0) : 0;
-  const pipeLeads = leadEntries.filter(l => String(l.channel || '').toLowerCase() === ch.name.toLowerCase()).length;
+  const pipeLeads = leadEntries.filter(l => !l.spam && String(l.channel || '').toLowerCase() === ch.name.toLowerCase()).length;
   const syncedLeads = mRow && Array.isArray(mRow.leads) ? mRow.leads.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
   const leadCount = Math.max(pipeLeads, syncedLeads);
 
@@ -5559,7 +5560,7 @@ function renderChannelsView() {
   const yearObj = budgetData[budgetYear] || {};
   Object.keys(yearObj).forEach(chName => ensureChannelExists(chName));
   leadEntries.forEach(l => {
-    if (l.channel) ensureChannelExists(l.channel);
+    if (!l.spam && l.channel) ensureChannelExists(l.channel);
   });
 
   const rows = channelsList.map((ch, idx) => {
@@ -5567,7 +5568,7 @@ function renderChannelsView() {
     const mRow = (typeof reportsMetricsByYear === 'object' && reportsMetricsByYear[budgetYear]) ? reportsMetricsByYear[budgetYear][ch.name] : null;
     const budgetNok = budgetRow ? budgetRow.planned.reduce((a, b) => a + b, 0) : 0;
     const spendNok = budgetRow ? budgetRow.actual.reduce((a, b) => a + b, 0) : 0;
-    const chLeads = leadEntries.filter(l => l.channel === ch.name);
+    const chLeads = leadEntries.filter(l => !l.spam && l.channel === ch.name);
     const leadCount = chLeads.length;
     const dealAmount = chLeads.reduce((acc, l) => acc + (Number(l.value) || 0), 0);
     const cpl = leadCount > 0 && spendNok > 0 ? Math.round(spendNok / leadCount) : 0;
@@ -7453,15 +7454,33 @@ function closeContactModal() {
 }
 
 function syncLeadsToCustomersGroup() {
-  if (!Array.isArray(leadEntries) || leadEntries.length === 0) return;
+  if (!Array.isArray(leadEntries)) return;
   let customersGroup = contactGroups.find(g => String(g.name || '').trim().toLowerCase() === 'customers');
   if (!customersGroup) {
+    if (leadEntries.every(l => l.spam)) return;
     customersGroup = { id: Date.now() + 50, name: 'Customers', partners: [] };
     contactGroups.push(customersGroup);
   }
   if (!Array.isArray(customersGroup.partners)) customersGroup.partners = [];
 
+  const spamLeadIds = new Set(leadEntries.filter(l => l.spam).map(l => String(l.id)));
+  const spamCompanyNames = new Set(
+    leadEntries.filter(l => l.spam && l.company).map(l => String(l.company).trim().toLowerCase())
+  );
+  const activeCompanyNames = new Set(
+    leadEntries.filter(l => !l.spam && l.company).map(l => String(l.company).trim().toLowerCase())
+  );
+
+  // Remove partners synced from leads that are now marked as spam
+  customersGroup.partners = customersGroup.partners.filter(p => {
+    if (p.leadId && spamLeadIds.has(String(p.leadId))) return false;
+    const pName = String(p.name || '').trim().toLowerCase();
+    if (pName && spamCompanyNames.has(pName) && !activeCompanyNames.has(pName)) return false;
+    return true;
+  });
+
   leadEntries.forEach((lead, idx) => {
+    if (lead.spam) return;
     const company = String(lead.company || '').trim();
     if (!company) return;
     let existing = customersGroup.partners.find(
@@ -8607,6 +8626,10 @@ function openLeadDrawer(leadId, startInEdit = false) {
   populateLeadDrawerSelects(lead);
   syncLeadDrawerHeaderPreview();
   renderLeadDrawerViewMode(lead);
+  const spamBtn = document.getElementById('ld-spam-btn');
+  if (spamBtn) {
+    spamBtn.textContent = lead.spam ? 'Restore Lead' : 'Mark as Spam';
+  }
   toggleLeadDrawerEditMode(Boolean(startInEdit));
   document.getElementById('lead-detail-drawer')?.classList.remove('hidden');
 }
@@ -8711,6 +8734,43 @@ function saveLeadFromDrawer() {
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
+function setLeadSpam(leadId, isSpam = true) {
+  const lead = (leadEntries || []).find(l => String(l.id) === String(leadId));
+  if (!lead) return;
+  lead.spam = Boolean(isSpam);
+  lead.spamAt = lead.spam ? new Date().toISOString() : '';
+  if (typeof syncLeadsToCustomersGroup === 'function') syncLeadsToCustomersGroup();
+  if (!document.getElementById('view-contacts')?.classList.contains('hidden') && typeof renderContactsView === 'function') {
+    renderContactsView();
+  }
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  renderLeadsView();
+  if (typeof renderHomeView === 'function') renderHomeView();
+  if (typeof showToast === 'function') {
+    showToast(lead.spam ? `Marked "${lead.company || 'Lead'}" as spam (removed from Contacts)` : `Restored "${lead.company || 'Lead'}" to Leads & Contacts`, 'success');
+  }
+}
+
+function toggleLeadSpamFromDrawer() {
+  const leadId = Number(document.getElementById('ld-id')?.value);
+  const lead = (leadEntries || []).find(l => String(l.id) === String(leadId));
+  if (!lead) return;
+  closeLeadDrawer();
+  setLeadSpam(leadId, !lead.spam);
+}
+
+function emptySpamLeads() {
+  const spamCount = (leadEntries || []).filter(l => l.spam).length;
+  if (!spamCount) return;
+  confirmDeleteAction(`Permanently delete all ${spamCount} spam lead${spamCount === 1 ? '' : 's'}?`, () => {
+    leadEntries = (leadEntries || []).filter(l => !l.spam);
+    if (typeof syncLeadsToCustomersGroup === 'function') syncLeadsToCustomersGroup();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+    renderLeadsView();
+    if (typeof renderHomeView === 'function') renderHomeView();
+  });
+}
+
 function deleteLeadFromDrawer() {
   const leadId = Number(document.getElementById('ld-id')?.value);
   if (!leadId) return;
@@ -8722,7 +8782,10 @@ function deleteLead(leadId) {
   const lead = leadEntries.find(l => l.id === leadId);
   confirmDeleteAction(`Delete lead "${lead?.company || 'this lead'}"?`, () => {
     leadEntries = leadEntries.filter(l => l.id !== leadId);
+    if (typeof syncLeadsToCustomersGroup === 'function') syncLeadsToCustomersGroup();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
     renderLeadsView();
+    if (typeof renderHomeView === 'function') renderHomeView();
   });
 }
 
@@ -8917,11 +8980,11 @@ function drawLeadsStageChart() {
   }
 }
 
-let leadsViewMode = 'board'; // 'board' | 'list'
+let leadsViewMode = 'board'; // 'board' | 'list' | 'spam'
 let leadsBoardExpanded = false;
 
 function setLeadsViewMode(mode) {
-  leadsViewMode = mode === 'list' ? 'list' : 'board';
+  leadsViewMode = ['list', 'spam'].includes(mode) ? mode : 'board';
   renderLeadsView();
 }
 
@@ -8942,15 +9005,28 @@ function renderLeadsView() {
   const emptyEl = document.getElementById('leads-empty-state');
   const boardEl = document.getElementById('leads-kanban-board');
   const listEl = document.getElementById('leads-list-view');
+  const spamEl = document.getElementById('leads-spam-view');
   const summaryEl = document.getElementById('leads-pipeline-summary');
   const boardBtn = document.getElementById('leads-view-board-btn');
   const listBtn = document.getElementById('leads-view-list-btn');
+  const spamBtn = document.getElementById('leads-view-spam-btn');
+  const spamBadge = document.getElementById('leads-spam-count-badge');
   const expandBtn = document.getElementById('leads-expand-btn');
 
-  if (boardBtn && listBtn) {
-    const isList = leadsViewMode === 'list';
-    boardBtn.className = `h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${!isList ? 'bg-[#0f172a] text-white' : 'text-slate-600 hover:text-slate-900'}`;
-    listBtn.className = `h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${isList ? 'bg-[#0f172a] text-white' : 'text-slate-600 hover:text-slate-900'}`;
+  const activeLeads = (leadEntries || []).filter(l => !l.spam);
+  const spamLeads = (leadEntries || []).filter(l => Boolean(l.spam));
+
+  if (spamBadge) {
+    spamBadge.textContent = String(spamLeads.length);
+    spamBadge.classList.toggle('hidden', spamLeads.length === 0);
+  }
+
+  if (boardBtn && listBtn && spamBtn) {
+    const activeCls = 'h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors bg-[#0f172a] text-white';
+    const idleCls = 'h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors text-slate-600 hover:text-slate-900';
+    boardBtn.className = leadsViewMode === 'board' ? activeCls : idleCls;
+    listBtn.className = leadsViewMode === 'list' ? activeCls : idleCls;
+    spamBtn.className = leadsViewMode === 'spam' ? activeCls : idleCls;
   }
   if (expandBtn) {
     expandBtn.innerHTML = leadsBoardExpanded
@@ -8958,35 +9034,42 @@ function renderLeadsView() {
       : `<svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 9l-7 7-7-7"/></svg><span>Expand</span>`;
   }
 
-  if (leadStages.length === 0) {
+  if (leadStages.length === 0 && leadsViewMode !== 'spam') {
     emptyEl.classList.remove('hidden');
     boardEl?.classList.add('hidden');
     listEl?.classList.add('hidden');
+    spamEl?.classList.add('hidden');
     summaryEl?.classList.add('hidden');
     return;
   }
   emptyEl.classList.add('hidden');
-  summaryEl?.classList.remove('hidden');
+  summaryEl?.classList.toggle('hidden', leadsViewMode === 'spam' || leadStages.length === 0);
 
-  [boardEl, listEl].forEach(el => {
+  [boardEl, listEl, spamEl].forEach(el => {
     if (!el) return;
     el.classList.toggle('max-h-[540px]', !leadsBoardExpanded);
     el.classList.toggle('overflow-y-auto', !leadsBoardExpanded);
   });
 
-  if (leadsViewMode === 'list') {
+  if (leadsViewMode === 'spam') {
     boardEl?.classList.add('hidden');
+    listEl?.classList.add('hidden');
+    spamEl?.classList.remove('hidden');
+  } else if (leadsViewMode === 'list') {
+    boardEl?.classList.add('hidden');
+    spamEl?.classList.add('hidden');
     listEl?.classList.remove('hidden');
   } else {
     listEl?.classList.add('hidden');
+    spamEl?.classList.add('hidden');
     boardEl?.classList.remove('hidden');
   }
 
   const shades = ['bg-[#7c3aed]', 'bg-[#10b981]', 'bg-[#0ea5e9]', 'bg-[#f59e0b]', 'bg-[#f43f5e]'];
   const shadeHex = ['#7c3aed', '#10b981', '#0ea5e9', '#f59e0b', '#f43f5e'];
 
-  const totalDeals = leadEntries.length;
-  const totalAmount = leadEntries.reduce((acc, l) => acc + (l.value || 0), 0);
+  const totalDeals = activeLeads.length;
+  const totalAmount = activeLeads.reduce((acc, l) => acc + (l.value || 0), 0);
   const kpiAmountEl = document.getElementById('leads-kpi-amount');
   const kpiCountEl = document.getElementById('leads-kpi-count');
   const kpiCountSubEl = document.getElementById('leads-kpi-count-sub');
@@ -9003,7 +9086,7 @@ function renderLeadsView() {
   if (leadsPieSubEl) leadsPieSubEl.textContent = leadsPieMetric === 'value' ? 'Total deal value (kr) breakdown by Kanban stage' : 'Deals and kr value breakdown by Kanban stage';
 
   const pieSegments = leadStages.map((s, idx) => {
-    const stageLeads = leadEntries.filter(l => l.stageId === s.id);
+    const stageLeads = activeLeads.filter(l => l.stageId === s.id);
     const stageVal = stageLeads.reduce((acc, l) => acc + (l.value || 0), 0);
     return {
       label: s.name,
@@ -9021,7 +9104,7 @@ function renderLeadsView() {
       pieLegendEl.innerHTML = `<p class="text-xs text-slate-400">Add leads to the Kanban board above to see pipeline distribution.</p>`;
     } else {
       const sortedLegendStages = leadStages.map((s, idx) => {
-        const stageLeads = leadEntries.filter(l => l.stageId === s.id);
+        const stageLeads = activeLeads.filter(l => l.stageId === s.id);
         const count = stageLeads.length;
         const stageVal = stageLeads.reduce((acc, l) => acc + (l.value || 0), 0);
         return { s, idx, count, stageVal };
@@ -9046,7 +9129,7 @@ function renderLeadsView() {
   }
 
   boardEl.innerHTML = leadStages.map((stage, sIdx) => {
-    const stageLeads = leadEntries.filter(l => l.stageId === stage.id).sort((a, b) => (b.value || 0) - (a.value || 0));
+    const stageLeads = activeLeads.filter(l => l.stageId === stage.id).sort((a, b) => (b.value || 0) - (a.value || 0));
     const stageTotal = stageLeads.reduce((acc, l) => acc + (l.value || 0), 0);
     const stageDot = shades[sIdx % shades.length];
 
@@ -9117,7 +9200,7 @@ function renderLeadsView() {
   }).join('');
 
   if (listEl) {
-    const sortedLeads = [...leadEntries].sort((a, b) => (b.value || 0) - (a.value || 0));
+    const sortedLeads = [...activeLeads].sort((a, b) => (b.value || 0) - (a.value || 0));
     listEl.innerHTML = `
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
@@ -9167,12 +9250,68 @@ function renderLeadsView() {
                   <td class="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                     ${l.value > 0 ? `${Math.round(l.value).toLocaleString('en-US')} ${currency}` : '—'}
                   </td>
-                  <td class="py-3 px-4 text-right" onclick="event.stopPropagation()">
+                  <td class="py-3 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                    <button type="button" onclick="setLeadSpam(${l.id}, true)" title="Mark as Spam" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 hover:text-amber-700 text-[11px] font-medium text-slate-600 mr-1">Spam</button>
                     <button type="button" onclick="openLeadDrawer(${l.id})" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Open</button>
                   </td>
                 </tr>
               `;
             }).join('') : `<tr><td colspan="7" class="py-10 px-4 text-center text-xs text-slate-400">No leads yet. Click + above to add one.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  if (spamEl) {
+    const sortedSpam = [...spamLeads].sort((a, b) => new Date(b.spamAt || b.createdAt || 0) - new Date(a.spamAt || a.createdAt || 0));
+    spamEl.innerHTML = `
+      <div class="px-5 py-3.5 border-b border-slate-200/70 bg-[#fbfcfd] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Spam Leads (${sortedSpam.length})</h3>
+          <p class="text-[11px] text-slate-500">Excluded from pipeline, KPIs, and Contacts. Restore any lead to move it back.</p>
+        </div>
+        ${sortedSpam.length ? `<button type="button" onclick="emptySpamLeads()" class="h-7 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">Empty Spam</button>` : ''}
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+            <tr>
+              <th class="py-2.5 px-4 font-medium">Company</th>
+              <th class="py-2.5 px-4 font-medium">Country</th>
+              <th class="py-2.5 px-4 font-medium">Channel</th>
+              <th class="py-2.5 px-4 font-medium text-right">Value</th>
+              <th class="py-2.5 px-4 font-medium text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            ${sortedSpam.length ? sortedSpam.map(l => {
+              const logoUrl = l.logo || (l.website ? getLogoUrl(l.website) : '');
+              const initials = (l.company || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+              return `
+                <tr onclick="openLeadDrawer(${l.id})" class="hover:bg-slate-50/80 cursor-pointer transition-colors">
+                  <td class="py-3 px-4">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      ${logoUrl
+                        ? `<div class="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0"><img src="${logoUrl}" alt="${l.company}" class="w-4 h-4 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-[10px] font-bold text-slate-600\\'>${initials}</span>'" /></div>`
+                        : `<div class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 flex items-center justify-center text-[10px] font-bold shrink-0">${initials}</div>`
+                      }
+                      <div class="min-w-0">
+                        <div class="font-semibold text-slate-900 truncate">${l.company || 'Unnamed Lead'}</div>
+                        ${l.website ? `<div class="text-[11px] text-slate-400 truncate">${l.website}</div>` : ''}
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-slate-600">${l.country || '—'}</td>
+                  <td class="py-3 px-4 text-slate-700">${l.channel || '—'}</td>
+                  <td class="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">${l.value > 0 ? `${Math.round(l.value).toLocaleString('en-US')} ${currency}` : '—'}</td>
+                  <td class="py-3 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                    <button type="button" onclick="setLeadSpam(${l.id}, false)" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:text-emerald-700 text-[11px] font-medium text-slate-700 mr-1">Restore</button>
+                    <button type="button" onclick="deleteLead(${l.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">✕</button>
+                  </td>
+                </tr>
+              `;
+            }).join('') : `<tr><td colspan="5" class="py-10 px-4 text-center text-xs text-slate-400">No spam leads. Leads marked as spam will appear here.</td></tr>`}
           </tbody>
         </table>
       </div>
