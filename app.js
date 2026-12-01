@@ -2597,7 +2597,7 @@ function switchAeoTab(tab = 'dashboard') {
 
 function switchSeoTab(tab = 'overview') {
   activeSeoTab = tab;
-  ['overview', 'technical', 'keywords'].forEach(t => {
+  ['overview', 'technical', 'keywords', 'catcher'].forEach(t => {
     document.getElementById(`seo-tab-panel-${t}`)?.classList.toggle('hidden', t !== tab);
     const btn = document.getElementById(`seo-tab-btn-${t}`);
     if (btn) {
@@ -2606,8 +2606,457 @@ function switchSeoTab(tab = 'overview') {
         : 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
     }
   });
+  const inputBar = document.getElementById('seo-audit-input-bar');
+  if (inputBar) inputBar.classList.toggle('hidden', tab === 'catcher');
+  if (tab === 'catcher') {
+    if (typeof renderKeywordCatcher === 'function') renderKeywordCatcher();
+    return;
+  }
   const snap = typeof getLatestSearchSnapshot === 'function' ? getLatestSearchSnapshot() : null;
   if (snap && typeof renderSeoAuditResults === 'function') renderSeoAuditResults(snap);
+}
+
+const KWC_STORAGE_KEY = 'modu_seo_keyword_catcher_v1';
+let seoKeywordCatcher = (() => {
+  try {
+    const raw = window.localStorage.getItem(KWC_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+})();
+let kwcActiveCategory = 'All';
+
+function persistKwcLocal() {
+  try {
+    window.localStorage.setItem(KWC_STORAGE_KEY, JSON.stringify(seoKeywordCatcher));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function categorizeKeywordFromAdGroup(adGroup, keyword) {
+  const ag = String(adGroup || '').trim();
+  if (ag) {
+    const cleaned = ag.replace(/^(ad\s*group|ag)\s*[:\-–]\s*/i, '').trim() || ag;
+    const existing = (seoKeywordCatcher || []).find(k => String(k.category || '').toLowerCase() === cleaned.toLowerCase());
+    return existing ? existing.category : cleaned;
+  }
+  const kw = String(keyword || '').toLowerCase();
+  if (/(pris|price|cost|tilbud|pakke|vs\b|alternativ|sammenlign|beste)/.test(kw)) return 'Pricing & Comparison';
+  if (/(hvordan|hva er|hvorfor|faq|spørsmål|how to|what is|guide|tips)/.test(kw)) return 'FAQ & Guides';
+  if (/(ordbok|definisjon|betydning|begrep|glossary|forklaring)/.test(kw)) return 'Ordbok / Glossary';
+  return 'Core Keywords';
+}
+
+function toggleKwcAddForm(force) {
+  const el = document.getElementById('kwc-add-form');
+  if (!el) return;
+  const show = typeof force === 'boolean' ? force : el.classList.contains('hidden');
+  el.classList.toggle('hidden', !show);
+  if (show) document.getElementById('kwc-input-keyword')?.focus();
+}
+
+function saveKwcKeyword() {
+  const kwInp = document.getElementById('kwc-input-keyword');
+  const agInp = document.getElementById('kwc-input-adgroup');
+  const exSel = document.getElementById('kwc-input-exists');
+  const tySel = document.getElementById('kwc-input-type');
+  const keyword = (kwInp?.value || '').trim();
+  if (!keyword) {
+    kwInp?.focus();
+    return;
+  }
+  const norm = keyword.toLowerCase();
+  if ((seoKeywordCatcher || []).some(k => String(k.keyword || '').trim().toLowerCase() === norm)) {
+    if (typeof showToast === 'function') showToast(`"${keyword}" already exists — duplicate skipped`, 'info');
+    return;
+  }
+  const adGroup = (agInp?.value || '').trim();
+  const category = categorizeKeywordFromAdGroup(adGroup, keyword);
+  const hasContent = exSel?.value === 'yes';
+  const contentType = ['Ordbok', 'FAQ', 'Artikkel'].includes(tySel?.value) ? tySel.value : 'Artikkel';
+  seoKeywordCatcher.unshift({
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    keyword,
+    adGroup,
+    category,
+    hasContent,
+    contentType,
+    ctrLogs: [],
+    createdAt: new Date().toISOString()
+  });
+  if (kwInp) kwInp.value = '';
+  if (agInp) agInp.value = '';
+  toggleKwcAddForm(false);
+  persistKwcLocal();
+  renderKeywordCatcher();
+  if (typeof showToast === 'function') showToast(`Saved "${keyword}" in ${category}`, 'success');
+}
+
+function parseKwcCsvLine(line, delim) {
+  const out = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === delim && !inQ) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function importKwcCsvText(rawText) {
+  const text = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return { added: 0, skipped: 0 };
+  const first = lines[0];
+  const delim = (first.split(';').length > first.split(',').length) ? ';' : ',';
+  const headers = parseKwcCsvLine(first, delim).map(h => h.toLowerCase().replace(/[\s_-]+/g, ''));
+
+  const findCol = (patterns) => headers.findIndex(h => patterns.some(p => h === p || h.includes(p)));
+  let kwIdx = findCol(['keyword', 'searchterm', 'query', 'sokeord', 'søkeord', 'term']);
+  const agIdx = findCol(['adgroup', 'annonsegruppe', 'category', 'kategori', 'group']);
+  const ctrIdx = findCol(['ctr']);
+  const dateIdx = findCol(['date', 'dato']);
+  const typeIdx = findCol(['contenttype', 'type']);
+  const existsIdx = findCol(['contentexists', 'exists', 'hascontent', 'url', 'landingpage']);
+
+  let startRow = 1;
+  if (kwIdx === -1) {
+    // No recognizable header row: treat column 0 as keyword, column 1 as ad group
+    kwIdx = 0;
+    startRow = 0;
+  }
+
+  const existingSet = new Set((seoKeywordCatcher || []).map(k => String(k.keyword || '').trim().toLowerCase()));
+  let added = 0;
+  let skipped = 0;
+
+  for (let i = startRow; i < lines.length; i++) {
+    const cols = parseKwcCsvLine(lines[i], delim);
+    const kw = (cols[kwIdx] || '').trim();
+    if (!kw) continue;
+    const norm = kw.toLowerCase();
+    if (existingSet.has(norm)) {
+      skipped++;
+      continue;
+    }
+    existingSet.add(norm);
+    const adGroup = agIdx >= 0 ? (cols[agIdx] || '').trim() : (startRow === 0 && cols[1] ? cols[1].trim() : '');
+    const category = categorizeKeywordFromAdGroup(adGroup, kw);
+    const rawExists = existsIdx >= 0 ? (cols[existsIdx] || '').trim().toLowerCase() : '';
+    const hasContent = ['yes', 'true', '1', 'ja'].includes(rawExists) || /^https?:\/\//i.test(rawExists);
+    const rawType = typeIdx >= 0 ? (cols[typeIdx] || '').trim().toLowerCase() : '';
+    const contentType = rawType.includes('ordbok') ? 'Ordbok' : (rawType.includes('faq') ? 'FAQ' : 'Artikkel');
+    const ctrLogs = [];
+    if (ctrIdx >= 0 && cols[ctrIdx]) {
+      const ctrVal = parseFloat(String(cols[ctrIdx]).replace('%', '').replace(',', '.'));
+      if (!isNaN(ctrVal)) {
+        const dt = (dateIdx >= 0 && cols[dateIdx]) ? cols[dateIdx].slice(0, 10) : new Date().toISOString().slice(0, 10);
+        ctrLogs.push({ id: Date.now() + i, date: dt, ctr: Number(ctrVal.toFixed(2)), note: 'Imported from CSV' });
+      }
+    }
+    seoKeywordCatcher.push({
+      id: Date.now() + i + Math.floor(Math.random() * 1000),
+      keyword: kw,
+      adGroup,
+      category,
+      hasContent: hasContent || ctrLogs.length > 0,
+      contentType,
+      ctrLogs,
+      createdAt: new Date().toISOString()
+    });
+    added++;
+  }
+
+  if (added > 0) persistKwcLocal();
+  renderKeywordCatcher();
+  return { added, skipped };
+}
+
+function handleKwcCsvSelected(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const { added, skipped } = importKwcCsvText(reader.result);
+    if (typeof showToast === 'function') {
+      showToast(`Imported ${added} keyword${added === 1 ? '' : 's'}${skipped ? ` (${skipped} duplicate${skipped === 1 ? '' : 's'} skipped)` : ''}`, added > 0 ? 'success' : 'info');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function toggleKwcHasContent(id, hasContent) {
+  const item = (seoKeywordCatcher || []).find(k => String(k.id) === String(id));
+  if (!item) return;
+  item.hasContent = typeof hasContent === 'boolean' ? hasContent : !item.hasContent;
+  persistKwcLocal();
+  renderKeywordCatcher();
+}
+
+function setKwcContentType(id, type) {
+  const item = (seoKeywordCatcher || []).find(k => String(k.id) === String(id));
+  if (!item || !['Ordbok', 'FAQ', 'Artikkel'].includes(type)) return;
+  item.contentType = type;
+  persistKwcLocal();
+  renderKeywordCatcher();
+}
+
+function deleteKwcKeyword(id) {
+  seoKeywordCatcher = (seoKeywordCatcher || []).filter(k => String(k.id) !== String(id));
+  persistKwcLocal();
+  renderKeywordCatcher();
+}
+
+function openKwcHistoryModal(id) {
+  const item = (seoKeywordCatcher || []).find(k => String(k.id) === String(id));
+  const modal = document.getElementById('kwc-history-modal');
+  if (!item || !modal) return;
+  document.getElementById('kwc-hist-id').value = String(item.id);
+  const dateInp = document.getElementById('kwc-log-date');
+  if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().slice(0, 10);
+  const ctrInp = document.getElementById('kwc-log-ctr');
+  if (ctrInp) ctrInp.value = '';
+  const noteInp = document.getElementById('kwc-log-note');
+  if (noteInp) noteInp.value = '';
+  renderKwcHistoryModal(item);
+  modal.classList.remove('hidden');
+}
+
+function closeKwcHistoryModal() {
+  document.getElementById('kwc-history-modal')?.classList.add('hidden');
+}
+
+function addKwcCtrLog() {
+  const id = document.getElementById('kwc-hist-id')?.value;
+  const item = (seoKeywordCatcher || []).find(k => String(k.id) === String(id));
+  if (!item) return;
+  const date = (document.getElementById('kwc-log-date')?.value || new Date().toISOString().slice(0, 10)).trim();
+  const ctr = parseFloat(document.getElementById('kwc-log-ctr')?.value);
+  const note = (document.getElementById('kwc-log-note')?.value || '').trim();
+  if (isNaN(ctr) || ctr < 0) {
+    document.getElementById('kwc-log-ctr')?.focus();
+    return;
+  }
+  if (!Array.isArray(item.ctrLogs)) item.ctrLogs = [];
+  item.ctrLogs.push({ id: Date.now(), date, ctr: Number(ctr.toFixed(2)), note });
+  item.hasContent = true;
+  document.getElementById('kwc-log-ctr').value = '';
+  document.getElementById('kwc-log-note').value = '';
+  persistKwcLocal();
+  renderKwcHistoryModal(item);
+  renderKeywordCatcher();
+  if (typeof showToast === 'function') showToast(`Logged ${ctr.toFixed(2)}% CTR for ${date}`, 'success');
+}
+
+function deleteKwcCtrLog(kwId, logId) {
+  const item = (seoKeywordCatcher || []).find(k => String(k.id) === String(kwId));
+  if (!item) return;
+  item.ctrLogs = (item.ctrLogs || []).filter(l => String(l.id) !== String(logId));
+  persistKwcLocal();
+  renderKwcHistoryModal(item);
+  renderKeywordCatcher();
+}
+
+function renderKwcHistoryModal(item) {
+  const titleEl = document.getElementById('kwc-hist-title');
+  const subEl = document.getElementById('kwc-hist-sub');
+  if (titleEl) titleEl.textContent = item.keyword;
+  if (subEl) subEl.textContent = `${item.category}${item.adGroup && item.adGroup !== item.category ? ` (${item.adGroup})` : ''} · CTR % History`;
+
+  const logs = [...(item.ctrLogs || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const chartEl = document.getElementById('kwc-hist-chart');
+  if (chartEl) {
+    if (!logs.length) {
+      chartEl.innerHTML = '<div class="text-center text-slate-400 py-6">No CTR % logs yet. Add your first dated entry below.</div>';
+    } else {
+      const W = 520, H = 130, padL = 34, padR = 16, padT = 16, padB = 22;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const maxVal = Math.max(5, ...logs.map(l => Number(l.ctr) || 0)) * 1.15;
+      const pts = logs.map((l, i) => ({
+        x: logs.length === 1 ? padL + plotW / 2 : padL + (i / (logs.length - 1)) * plotW,
+        y: padT + plotH - ((Number(l.ctr) || 0) / maxVal) * plotH,
+        l
+      }));
+      const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${padT + plotH} L ${pts[0].x.toFixed(1)} ${padT + plotH} Z`;
+      chartEl.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-36 select-none">
+          <defs><linearGradient id="kwcGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22"/><stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/></linearGradient></defs>
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#e2e8f0" stroke-width="1"/>
+          <path d="${areaD}" fill="url(#kwcGrad)"/>
+          <path d="${lineD}" fill="none" stroke="#0ea5e9" stroke-width="2.2" stroke-linecap="round"/>
+          ${pts.map(p => `
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="#0ea5e9" stroke="#fff" stroke-width="1.5"/>
+            <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" font-size="9" fill="#0f172a" font-weight="600">${p.l.ctr}%</text>
+            <text x="${p.x.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#64748b">${String(p.l.date).slice(5)}</text>
+          `).join('')}
+        </svg>
+      `;
+    }
+  }
+
+  const tblEl = document.getElementById('kwc-hist-table');
+  if (tblEl) {
+    const descLogs = [...logs].reverse();
+    tblEl.innerHTML = `
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-[#fbfcfd] border-b border-slate-200/80 text-[11px] text-slate-500">
+            <th class="py-2 px-3 font-medium">Date</th>
+            <th class="py-2 px-3 font-medium text-right">CTR %</th>
+            <th class="py-2 px-3 font-medium text-right">Change</th>
+            <th class="py-2 px-3 font-medium">Note</th>
+            <th class="py-2 px-3 font-medium text-right"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${descLogs.length ? descLogs.map((l, idx) => {
+            const prev = descLogs[idx + 1];
+            const delta = prev ? Number((l.ctr - prev.ctr).toFixed(2)) : null;
+            const deltaHtml = delta === null ? '—' : `<span class="font-semibold ${delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${delta >= 0 ? '+' : ''}${delta}%</span>`;
+            return `
+              <tr>
+                <td class="py-2 px-3 tabular-nums font-medium text-slate-800">${escHomeHtml(l.date)}</td>
+                <td class="py-2 px-3 text-right tabular-nums font-semibold text-slate-900">${l.ctr}%</td>
+                <td class="py-2 px-3 text-right tabular-nums">${deltaHtml}</td>
+                <td class="py-2 px-3 text-slate-500">${escHomeHtml(l.note || '—')}</td>
+                <td class="py-2 px-3 text-right"><button type="button" onclick="deleteKwcCtrLog(${item.id}, ${l.id})" class="text-slate-400 hover:text-rose-600">✕</button></td>
+              </tr>
+            `;
+          }).join('') : '<tr><td colspan="5" class="py-5 text-center text-slate-400">No history logged yet.</td></tr>'}
+        </tbody>
+      </table>
+    `;
+  }
+}
+
+function renderKeywordCatcher() {
+  const list = Array.isArray(seoKeywordCatcher) ? seoKeywordCatcher : [];
+  const kpiEl = document.getElementById('kwc-kpis');
+  const pillsEl = document.getElementById('kwc-category-pills');
+  const tblEl = document.getElementById('kwc-table-wrap');
+  if (!tblEl) return;
+
+  const yesCount = list.filter(k => k.hasContent).length;
+  const noList = list.filter(k => !k.hasContent);
+  const ctrs = list.map(k => {
+    const sorted = [...(k.ctrLogs || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return sorted[0] ? Number(sorted[0].ctr) : null;
+  }).filter(v => v !== null && !isNaN(v));
+  const avgCtr = ctrs.length ? (ctrs.reduce((a, b) => a + b, 0) / ctrs.length).toFixed(2) : '—';
+
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Saved Keywords</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${list.length}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${new Set(list.map(k => k.category)).size} categories</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Content Exists (Yes)</div>
+        <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${yesCount}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${list.length ? Math.round((yesCount / list.length) * 100) : 0}% coverage</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Needs Content (No)</div>
+        <div class="text-2xl font-bold text-amber-600 tabular-nums mt-1">${noList.length}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${noList.filter(k => k.contentType === 'Ordbok').length} Ordbok · ${noList.filter(k => k.contentType === 'FAQ').length} FAQ · ${noList.filter(k => k.contentType === 'Artikkel').length} Artikkel</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Avg. Latest CTR</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${avgCtr === '—' ? '—' : `${avgCtr}%`}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${ctrs.length} tracked keyword${ctrs.length === 1 ? '' : 's'}</div>
+      </div>
+    `;
+  }
+
+  const catCounts = {};
+  list.forEach(k => {
+    const c = k.category || 'Core Keywords';
+    catCounts[c] = (catCounts[c] || 0) + 1;
+  });
+  const categories = ['All', ...Object.keys(catCounts).sort((a, b) => catCounts[b] - catCounts[a])];
+  if (!categories.includes(kwcActiveCategory)) kwcActiveCategory = 'All';
+
+  if (pillsEl) {
+    pillsEl.innerHTML = categories.map(c => {
+      const active = kwcActiveCategory === c;
+      const cnt = c === 'All' ? list.length : catCounts[c];
+      const esc = c.replace(/'/g, "\\'");
+      return `<button type="button" onclick="kwcActiveCategory='${esc}';renderKeywordCatcher()" class="h-7 px-2.5 rounded-full border text-[11px] font-medium transition-colors ${active ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${escHomeHtml(c)} (${cnt})</button>`;
+    }).join('');
+  }
+
+  const query = (document.getElementById('kwc-search-input')?.value || '').trim().toLowerCase();
+  const filtered = list.filter(k => {
+    if (kwcActiveCategory !== 'All' && k.category !== kwcActiveCategory) return false;
+    if (query && !String(k.keyword || '').toLowerCase().includes(query) && !String(k.category || '').toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  tblEl.innerHTML = `
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-[#fbfcfd] border-b border-slate-200/80 text-[11px] text-slate-500">
+            <th class="py-3 px-4 font-medium">Keyword</th>
+            <th class="py-3 px-4 font-medium">Category (Ad Group)</th>
+            <th class="py-3 px-4 font-medium">Content Exists?</th>
+            <th class="py-3 px-4 font-medium">Performance / Best Content Type</th>
+            <th class="py-3 px-4 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${filtered.length ? filtered.map(k => {
+            const logs = [...(k.ctrLogs || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+            const latest = logs[0] || null;
+            const prev = logs[1] || null;
+            const delta = (latest && prev) ? Number((latest.ctr - prev.ctr).toFixed(2)) : null;
+            const perfOrTypeHtml = k.hasContent
+              ? `<div class="flex flex-wrap items-center gap-2">
+                   ${latest ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold tabular-nums">${latest.ctr}% CTR</span><span class="text-[11px] text-slate-400">${escHomeHtml(latest.date)}</span>` : '<span class="text-slate-400">No CTR logged</span>'}
+                   ${delta !== null ? `<span class="text-[11px] font-semibold tabular-nums ${delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${delta >= 0 ? '+' : ''}${delta}%</span>` : ''}
+                   <button type="button" onclick="openKwcHistoryModal(${k.id})" class="h-6 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${logs.length ? `History (${logs.length})` : '+ Log CTR'}</button>
+                 </div>`
+              : `<div class="inline-flex items-center gap-1">
+                   ${['Ordbok', 'FAQ', 'Artikkel'].map(t => `
+                     <button type="button" onclick="setKwcContentType(${k.id}, '${t}')" class="px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${k.contentType === t ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${t}</button>
+                   `).join('')}
+                 </div>`;
+            return `
+              <tr class="hover:bg-slate-50/70 transition-colors">
+                <td class="py-3 px-4 font-semibold text-slate-900">${escHomeHtml(k.keyword)}</td>
+                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">${escHomeHtml(k.category || 'Core Keywords')}</span></td>
+                <td class="py-3 px-4">
+                  <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+                    <button type="button" onclick="toggleKwcHasContent(${k.id}, true)" class="px-2 py-0.5 rounded text-[11px] font-medium ${k.hasContent ? 'bg-emerald-600 text-white' : 'text-slate-500 hover:text-slate-900'}">Yes</button>
+                    <button type="button" onclick="toggleKwcHasContent(${k.id}, false)" class="px-2 py-0.5 rounded text-[11px] font-medium ${!k.hasContent ? 'bg-amber-500 text-white' : 'text-slate-500 hover:text-slate-900'}">No</button>
+                  </div>
+                </td>
+                <td class="py-3 px-4">${perfOrTypeHtml}</td>
+                <td class="py-3 px-4 text-right whitespace-nowrap">
+                  <button type="button" onclick="openKwcHistoryModal(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 mr-1">CTR Log</button>
+                  <button type="button" onclick="deleteKwcKeyword(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">✕</button>
+                </td>
+              </tr>
+            `;
+          }).join('') : `<tr><td colspan="5" class="py-10 px-4 text-center text-xs text-slate-400">No saved keywords yet. Click <strong>Import .csv</strong> or <strong>+ Add Keyword</strong> to start.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 function syncSearchHubBar(activeTab) {
@@ -15008,6 +15457,7 @@ function getWorkspaceSnapshot() {
     integrationsList,
     competitorsList,
     aeoSeoEntries,
+    seoKeywordCatcher,
     trafficDomains,
     activeTrafficDomain,
     trafficDataByDomain,
@@ -15048,6 +15498,7 @@ function applyWorkspaceSnapshot(snap) {
     if (Array.isArray(snap.integrationsList)) integrationsList = snap.integrationsList;
     if (Array.isArray(snap.competitorsList)) competitorsList = snap.competitorsList;
     if (Array.isArray(snap.aeoSeoEntries)) aeoSeoEntries = snap.aeoSeoEntries;
+    if (Array.isArray(snap.seoKeywordCatcher)) seoKeywordCatcher = snap.seoKeywordCatcher;
     if (Array.isArray(snap.trafficDomains)) trafficDomains = snap.trafficDomains;
     if (snap.activeTrafficDomain) activeTrafficDomain = snap.activeTrafficDomain;
     if (snap.trafficDataByDomain && typeof snap.trafficDataByDomain === 'object') trafficDataByDomain = snap.trafficDataByDomain;
