@@ -3160,12 +3160,13 @@ function renderKeywordCatcher() {
   }).filter(v => v !== null && !isNaN(v));
   const avgCtr = ctrs.length ? (ctrs.reduce((a, b) => a + b, 0) / ctrs.length).toFixed(2) : '—';
 
+  const catTotal = new Set(list.map(k => k.category || 'Core Keywords')).size;
   if (kpiEl) {
     kpiEl.innerHTML = `
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="text-[11px] font-medium text-slate-500">Saved Keywords</div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${list.length}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${new Set(list.map(k => k.category)).size} categories</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${catTotal} ${catTotal === 1 ? 'category' : 'categories'}</div>
       </div>
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="text-[11px] font-medium text-slate-500">Content Exists (Yes)</div>
@@ -3184,6 +3185,13 @@ function renderKeywordCatcher() {
       </div>
     `;
   }
+
+  const vsBadgeCls = (status) => {
+    if (status === 'Winning') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (status === 'Contested') return 'bg-sky-50 text-sky-700 border-sky-200';
+    if (status === 'Behind') return 'bg-rose-50 text-rose-700 border-rose-200';
+    return 'bg-slate-100 text-slate-600 border-slate-200';
+  };
 
   const vsEl = document.getElementById('kwc-vs-summary');
   if (vsEl) {
@@ -3213,9 +3221,12 @@ function renderKeywordCatcher() {
         </div>
         <div class="pt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
           ${topNext.map(it => `
-            <div onclick="openKwcInsightModal(${it.id})" class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] hover:bg-slate-50 p-2.5 text-[11px] space-y-1 cursor-pointer transition-colors">
-              <div class="font-semibold text-slate-900 truncate">${escHomeHtml(it.keyword)}</div>
-              <div class="text-slate-600 leading-relaxed">${escHomeHtml(it.nextAction || '')}</div>
+            <div onclick="openKwcInsightModal(${it.id})" class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] hover:bg-slate-50 p-3 text-[11px] space-y-1.5 cursor-pointer transition-colors">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-semibold text-slate-900 truncate">${escHomeHtml(it.keyword)}</div>
+                ${it.usVsThem ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] font-semibold shrink-0 ${vsBadgeCls(it.usVsThem)}">${escHomeHtml(it.usVsThem)}</span>` : ''}
+              </div>
+              <div class="text-slate-600 leading-relaxed line-clamp-2">${escHomeHtml(it.nextAction || '')}</div>
             </div>
           `).join('')}
         </div>
@@ -3236,7 +3247,7 @@ function renderKeywordCatcher() {
       const active = kwcActiveCategory === c;
       const cnt = c === 'All' ? list.length : catCounts[c];
       const esc = c.replace(/'/g, "\\'");
-      return `<button type="button" onclick="kwcActiveCategory='${esc}';renderKeywordCatcher()" class="h-7 px-2.5 rounded-full border text-[11px] font-medium transition-colors ${active ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${escHomeHtml(c)} (${cnt})</button>`;
+      return `<button type="button" onclick="kwcActiveCategory='${esc}';renderKeywordCatcher()" class="h-7 px-2.5 rounded-full border text-[11px] font-medium whitespace-nowrap transition-colors ${active ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${escHomeHtml(c)} (${cnt})</button>`;
     }).join('');
   }
 
@@ -3246,13 +3257,6 @@ function renderKeywordCatcher() {
     if (query && !String(k.keyword || '').toLowerCase().includes(query) && !String(k.category || '').toLowerCase().includes(query)) return false;
     return true;
   });
-
-  const vsBadgeCls = (status) => {
-    if (status === 'Winning') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    if (status === 'Contested') return 'bg-sky-50 text-sky-700 border-sky-200';
-    if (status === 'Behind') return 'bg-rose-50 text-rose-700 border-rose-200';
-    return 'bg-slate-100 text-slate-600 border-slate-200';
-  };
 
   tblEl.innerHTML = `
     <div class="overflow-x-auto">
@@ -3274,11 +3278,11 @@ function renderKeywordCatcher() {
             const latest = logs[0] || null;
             const prev = logs[1] || null;
             const delta = (latest && prev) ? Number((latest.ctr - prev.ctr).toFixed(2)) : null;
-            const perfOrTypeHtml = status === 'yes'
+            const perfOrTypeHtml = status !== 'no'
               ? `<div class="flex flex-wrap items-center gap-1.5">
                    ${latest ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold tabular-nums">${latest.ctr}%</span>` : '<span class="text-slate-400">No CTR</span>'}
                    ${delta !== null ? `<span class="text-[11px] font-semibold tabular-nums ${delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${delta >= 0 ? '+' : ''}${delta}%</span>` : ''}
-                   <button type="button" onclick="event.stopPropagation();openKwcHistoryModal(${k.id})" class="h-6 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${logs.length ? `History (${logs.length})` : '+ Log CTR'}</button>
+                   <button type="button" onclick="event.stopPropagation();openKwcHistoryModal(${k.id})" class="h-6 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 whitespace-nowrap">${logs.length ? `History (${logs.length})` : '+ Log CTR'}</button>
                  </div>`
               : `<div class="inline-flex items-center gap-1">
                    ${['Ordbok', 'FAQ', 'Artikkel'].map(t => `
@@ -3288,7 +3292,7 @@ function renderKeywordCatcher() {
             const compHits = Array.isArray(k.competitorHits) ? k.competitorHits : [];
             const usVsThemHtml = k.usVsThem
               ? `<div class="space-y-1">
-                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${vsBadgeCls(k.usVsThem)}">${escHomeHtml(k.usVsThem)}${k.usRank ? ` #${k.usRank}` : ''}</span>
+                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap ${vsBadgeCls(k.usVsThem)}">${escHomeHtml(k.usVsThem)}${k.usRank ? ` #${k.usRank}` : ''}</span>
                    ${compHits.length ? `<div class="text-[10px] text-slate-500 truncate max-w-[160px]" title="${compHits.map(c => `${c.domain}${c.rank ? ` #${c.rank}` : ''}`).join(', ')}">vs ${compHits.map(c => `${escHomeHtml(c.domain)}${c.rank ? ` #${c.rank}` : ''}`).join(', ')}</div>` : ''}
                  </div>`
               : `<span class="text-[11px] text-slate-400">Not scanned</span>`;
@@ -3297,17 +3301,17 @@ function renderKeywordCatcher() {
               : (status === 'needs_update' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-white text-slate-700');
             const score = typeof k.presentationScore === 'number' ? k.presentationScore : null;
             const scorePill = score !== null
-              ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${score >= 70 ? 'bg-emerald-100 text-emerald-700' : (score >= 40 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700')}">${score}/100</span>`
+              ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${score >= 70 ? 'bg-emerald-100 text-emerald-700' : (score >= 40 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700')}">${score}/100</span>`
               : '';
             return `
               <tr onclick="openKwcInsightModal(${k.id})" class="hover:bg-slate-50/70 transition-colors cursor-pointer">
                 <td class="py-3 px-4">
                   <div class="font-semibold text-slate-900">${escHomeHtml(k.keyword)}</div>
-                  ${k.usUrl ? `<a href="${escHomeHtml(k.usUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] text-emerald-600 hover:underline truncate block max-w-[190px]">${escHomeHtml(k.usUrl.replace(/^https?:\/\/[^/]+/, '') || '/')} ↗</a>` : ''}
+                  ${k.usUrl ? `<a href="${escHomeHtml(k.usUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] text-emerald-600 hover:underline truncate block max-w-[200px]">${escHomeHtml(k.usUrl.replace(/^https?:\/\/[^/]+/, '') || '/')} ↗</a>` : ''}
                 </td>
-                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">${escHomeHtml(k.category || 'Core Keywords')}</span></td>
-                <td class="py-3 px-4" onclick="event.stopPropagation()">
-                  <select onchange="setKwcContentStatus(${k.id}, this.value)" class="h-7 px-2 rounded-lg border text-[11px] font-semibold outline-none cursor-pointer ${statusSelectCls}">
+                <td class="py-3 px-4 whitespace-nowrap"><span class="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap">${escHomeHtml(k.category || 'Core Keywords')}</span></td>
+                <td class="py-3 px-4 whitespace-nowrap" onclick="event.stopPropagation()">
+                  <select onchange="setKwcContentStatus(${k.id}, this.value)" class="h-7 min-w-[116px] px-2 rounded-lg border text-[11px] font-semibold outline-none cursor-pointer ${statusSelectCls}">
                     <option value="yes" ${status === 'yes' ? 'selected' : ''}>Yes</option>
                     <option value="needs_update" ${status === 'needs_update' ? 'selected' : ''}>Needs Update</option>
                     <option value="no" ${status === 'no' ? 'selected' : ''}>No</option>
@@ -3317,8 +3321,7 @@ function renderKeywordCatcher() {
                 <td class="py-3 px-4">${perfOrTypeHtml}</td>
                 <td class="py-3 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                   <button type="button" onclick="openKwcInsightModal(${k.id})" class="h-7 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700 mr-1 inline-flex items-center">Insights${scorePill}</button>
-                  <button type="button" onclick="openKwcHistoryModal(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 mr-1">CTR Log</button>
-                  <button type="button" onclick="deleteKwcKeyword(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">✕</button>
+                  <button type="button" onclick="deleteKwcKeyword(${k.id})" title="Delete keyword" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">✕</button>
                 </td>
               </tr>
             `;
