@@ -14753,12 +14753,38 @@ let authMode = 'signin';
 let currentAuthUser = null;
 let authStateListenerRegistered = false;
 
+function clearAllBrowserCookies() {
+  try {
+    if (!document.cookie) return;
+    document.cookie.split(';').forEach(c => {
+      const name = c.split('=')[0].trim();
+      if (!name) return;
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+      const host = window.location.hostname;
+      if (host) {
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=${host}`;
+        const parts = host.split('.');
+        if (parts.length >= 2) {
+          document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=.${parts.slice(-2).join('.')}`;
+        }
+      }
+    });
+  } catch {}
+}
+clearAllBrowserCookies();
+
 function initSupabaseClient() {
   if (supabaseClient) return supabaseClient;
   const cfg = window.__MODU_SUPABASE__;
   if (cfg && cfg.url && cfg.anonKey && window.supabase && typeof window.supabase.createClient === 'function') {
     try {
-      supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+      supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey, {
+        auth: {
+          storage: window.localStorage,
+          persistSession: true,
+          autoRefreshToken: true
+        }
+      });
     } catch (err) {
       console.warn('Supabase client init failed:', err);
     }
