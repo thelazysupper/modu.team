@@ -2472,9 +2472,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-lg font-bold tracking-tight text-slate-900">Keyword Catcher</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Save keywords, auto-sort by Ad Group, map Ordbok / FAQ / Artikkel, and track CTR % over time.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Auto-scans <span class="font-medium text-slate-700">bxlogistics.no</span> &amp; competitors, shows Us vs Them, and suggests what to do next.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 h-8">
+                <span class="text-[11px] text-slate-400">Site:</span>
+                <input id="kwc-domain-input" type="text" value="bxlogistics.no" class="w-32 text-xs font-medium text-slate-800 bg-transparent focus:outline-none" />
+              </div>
+              <button type="button" id="kwc-scan-btn" onclick="scanKwcKeywords()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors">
+                <span class="text-indigo-600">✦</span>
+                <span>Scan Site &amp; Competitors</span>
+              </button>
               <button type="button" onclick="document.getElementById('kwc-csv-input').click()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                 <span>Import .csv</span>
@@ -2487,6 +2495,9 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
           <!-- 4 KPI Cards -->
           <div id="kwc-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+
+          <!-- Us vs Them & Priority Next Actions -->
+          <div id="kwc-vs-summary" class="hidden rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow"></div>
 
           <!-- Add Keyword Form -->
           <div id="kwc-add-form" class="hidden rounded-2xl border border-slate-200 bg-[#fbfcfd] p-5 space-y-3.5 animate-fade">

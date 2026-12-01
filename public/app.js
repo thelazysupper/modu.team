@@ -2676,8 +2676,9 @@ function saveKwcKeyword() {
   const category = categorizeKeywordFromAdGroup(adGroup, keyword);
   const hasContent = exSel?.value === 'yes';
   const contentType = ['Ordbok', 'FAQ', 'Artikkel'].includes(tySel?.value) ? tySel.value : 'Artikkel';
+  const newId = Date.now() + Math.floor(Math.random() * 1000);
   seoKeywordCatcher.unshift({
-    id: Date.now() + Math.floor(Math.random() * 1000),
+    id: newId,
     keyword,
     adGroup,
     category,
@@ -2691,7 +2692,8 @@ function saveKwcKeyword() {
   toggleKwcAddForm(false);
   persistKwcLocal();
   renderKeywordCatcher();
-  if (typeof showToast === 'function') showToast(`Saved "${keyword}" in ${category}`, 'success');
+  if (typeof showToast === 'function') showToast(`Saved "${keyword}" — scanning bxlogistics.no...`, 'success');
+  scanKwcKeywords([newId]);
 }
 
 function parseKwcCsvLine(line, delim) {
@@ -2717,7 +2719,7 @@ function parseKwcCsvLine(line, delim) {
 function importKwcCsvText(rawText) {
   const text = String(rawText || '').replace(/^\uFEFF/, '').trim();
   const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (!lines.length) return { added: 0, skipped: 0 };
+  if (!lines.length) return { added: 0, skipped: 0, addedIds: [] };
   const first = lines[0];
   const delim = (first.split(';').length > first.split(',').length) ? ';' : ',';
   const headers = parseKwcCsvLine(first, delim).map(h => h.toLowerCase().replace(/[\s_-]+/g, ''));
@@ -2732,7 +2734,6 @@ function importKwcCsvText(rawText) {
 
   let startRow = 1;
   if (kwIdx === -1) {
-    // No recognizable header row: treat column 0 as keyword, column 1 as ad group
     kwIdx = 0;
     startRow = 0;
   }
@@ -2740,6 +2741,7 @@ function importKwcCsvText(rawText) {
   const existingSet = new Set((seoKeywordCatcher || []).map(k => String(k.keyword || '').trim().toLowerCase()));
   let added = 0;
   let skipped = 0;
+  const addedIds = [];
 
   for (let i = startRow; i < lines.length; i++) {
     const cols = parseKwcCsvLine(lines[i], delim);
@@ -2765,8 +2767,9 @@ function importKwcCsvText(rawText) {
         ctrLogs.push({ id: Date.now() + i, date: dt, ctr: Number(ctrVal.toFixed(2)), note: 'Imported from CSV' });
       }
     }
+    const newId = Date.now() + i + Math.floor(Math.random() * 1000);
     seoKeywordCatcher.push({
-      id: Date.now() + i + Math.floor(Math.random() * 1000),
+      id: newId,
       keyword: kw,
       adGroup,
       category,
@@ -2775,12 +2778,81 @@ function importKwcCsvText(rawText) {
       ctrLogs,
       createdAt: new Date().toISOString()
     });
+    addedIds.push(newId);
     added++;
   }
 
   if (added > 0) persistKwcLocal();
   renderKeywordCatcher();
+  if (addedIds.length > 0) scanKwcKeywords(addedIds.slice(0, 20));
   return { added, skipped };
+}
+
+let kwcScanBusy = false;
+async function scanKwcKeywords(targetIds = null) {
+  if (kwcScanBusy) return;
+  const targets = Array.isArray(targetIds) && targetIds.length
+    ? (seoKeywordCatcher || []).filter(k => targetIds.some(id => String(id) === String(k.id)))
+    : (seoKeywordCatcher || []).slice(0, 20);
+  if (!targets.length) {
+    if (!targetIds && typeof showToast === 'function') showToast('Add or import keywords first', 'info');
+    return;
+  }
+
+  kwcScanBusy = true;
+  const btn = document.getElementById('kwc-scan-btn');
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="animate-spin inline-block">✦</span><span>Scanning...</span>';
+  }
+
+  const domain = (document.getElementById('kwc-domain-input')?.value || 'bxlogistics.no').trim() || 'bxlogistics.no';
+  const competitors = (typeof competitorsList !== 'undefined' && Array.isArray(competitorsList) ? competitorsList : [])
+    .map(c => typeof getDomainFromUrl === 'function' ? getDomainFromUrl(c.website) : String(c.website || '').replace(/^https?:\/\/(www\.)?/i, '').split('/')[0])
+    .filter(Boolean);
+
+  try {
+    const r = await fetch('/api/keyword-catcher-scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        domain,
+        competitors,
+        keywords: targets.map(t => t.keyword),
+        geminiApiKey: typeof getSavedGeminiKeyForAssist === 'function' ? getSavedGeminiKeyForAssist() : ''
+      })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data?.ok || !Array.isArray(data.results)) {
+      throw new Error(data?.error || 'Scan failed');
+    }
+    data.results.forEach(res => {
+      const item = (seoKeywordCatcher || []).find(k => String(k.keyword || '').trim().toLowerCase() === String(res.keyword || '').trim().toLowerCase());
+      if (!item) return;
+      item.hasContent = Boolean(res.usExists);
+      item.usUrl = res.usUrl || '';
+      item.usRank = res.usRank || null;
+      item.competitorHits = Array.isArray(res.competitors) ? res.competitors : [];
+      item.usVsThem = res.usVsThem || (item.hasContent ? 'Winning' : 'Untapped');
+      if (!item.hasContent && ['Ordbok', 'FAQ', 'Artikkel'].includes(res.recommendedType)) {
+        item.contentType = res.recommendedType;
+      }
+      item.nextAction = res.nextAction || '';
+      item.scannedAt = new Date().toISOString();
+    });
+    persistKwcLocal();
+    renderKeywordCatcher();
+    if (typeof showToast === 'function') showToast(`Scanned ${data.results.length} keyword${data.results.length === 1 ? '' : 's'} on ${domain}`, 'success');
+  } catch (err) {
+    if (!targetIds && typeof showToast === 'function') showToast(err?.message || 'Scan failed', 'error');
+  } finally {
+    kwcScanBusy = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml || '<span class="text-indigo-600">✦</span><span>Scan Site &amp; Competitors</span>';
+    }
+  }
 }
 
 function handleKwcCsvSelected(event) {
@@ -2982,6 +3054,44 @@ function renderKeywordCatcher() {
     `;
   }
 
+  const vsEl = document.getElementById('kwc-vs-summary');
+  if (vsEl) {
+    const scanned = list.filter(k => k.scannedAt || k.usVsThem);
+    if (!scanned.length) {
+      vsEl.classList.add('hidden');
+    } else {
+      vsEl.classList.remove('hidden');
+      const winCnt = scanned.filter(k => k.usVsThem === 'Winning').length;
+      const conCnt = scanned.filter(k => k.usVsThem === 'Contested').length;
+      const behCnt = scanned.filter(k => k.usVsThem === 'Behind').length;
+      const untCnt = scanned.filter(k => k.usVsThem === 'Untapped').length;
+      const priorityItems = scanned.filter(k => k.usVsThem === 'Behind' || k.usVsThem === 'Contested').slice(0, 3);
+      const topNext = priorityItems.length ? priorityItems : scanned.slice(0, 3);
+      vsEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-900">Us vs Them</span>
+            <span class="text-[11px] text-slate-400">${scanned.length} scanned</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Winning: ${winCnt}</span>
+            <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">Contested: ${conCnt}</span>
+            <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Behind: ${behCnt}</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Untapped: ${untCnt}</span>
+          </div>
+        </div>
+        <div class="pt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          ${topNext.map(it => `
+            <div class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] p-2.5 text-[11px] space-y-1">
+              <div class="font-semibold text-slate-900 truncate">${escHomeHtml(it.keyword)}</div>
+              <div class="text-slate-600 leading-relaxed">${escHomeHtml(it.nextAction || '')}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+  }
+
   const catCounts = {};
   list.forEach(k => {
     const c = k.category || 'Core Keywords';
@@ -3006,15 +3116,24 @@ function renderKeywordCatcher() {
     return true;
   });
 
+  const vsBadgeCls = (status) => {
+    if (status === 'Winning') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (status === 'Contested') return 'bg-sky-50 text-sky-700 border-sky-200';
+    if (status === 'Behind') return 'bg-rose-50 text-rose-700 border-rose-200';
+    return 'bg-slate-100 text-slate-600 border-slate-200';
+  };
+
   tblEl.innerHTML = `
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse text-xs">
         <thead>
           <tr class="bg-[#fbfcfd] border-b border-slate-200/80 text-[11px] text-slate-500">
             <th class="py-3 px-4 font-medium">Keyword</th>
-            <th class="py-3 px-4 font-medium">Category (Ad Group)</th>
-            <th class="py-3 px-4 font-medium">Content Exists?</th>
-            <th class="py-3 px-4 font-medium">Performance / Best Content Type</th>
+            <th class="py-3 px-4 font-medium">Category</th>
+            <th class="py-3 px-4 font-medium">Exists?</th>
+            <th class="py-3 px-4 font-medium">Us vs Them</th>
+            <th class="py-3 px-4 font-medium">Performance / Type</th>
+            <th class="py-3 px-4 font-medium">What to do next</th>
             <th class="py-3 px-4 font-medium text-right">Actions</th>
           </tr>
         </thead>
@@ -3025,8 +3144,8 @@ function renderKeywordCatcher() {
             const prev = logs[1] || null;
             const delta = (latest && prev) ? Number((latest.ctr - prev.ctr).toFixed(2)) : null;
             const perfOrTypeHtml = k.hasContent
-              ? `<div class="flex flex-wrap items-center gap-2">
-                   ${latest ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold tabular-nums">${latest.ctr}% CTR</span><span class="text-[11px] text-slate-400">${escHomeHtml(latest.date)}</span>` : '<span class="text-slate-400">No CTR logged</span>'}
+              ? `<div class="flex flex-wrap items-center gap-1.5">
+                   ${latest ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold tabular-nums">${latest.ctr}%</span>` : '<span class="text-slate-400">No CTR</span>'}
                    ${delta !== null ? `<span class="text-[11px] font-semibold tabular-nums ${delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${delta >= 0 ? '+' : ''}${delta}%</span>` : ''}
                    <button type="button" onclick="openKwcHistoryModal(${k.id})" class="h-6 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${logs.length ? `History (${logs.length})` : '+ Log CTR'}</button>
                  </div>`
@@ -3035,9 +3154,19 @@ function renderKeywordCatcher() {
                      <button type="button" onclick="setKwcContentType(${k.id}, '${t}')" class="px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${k.contentType === t ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${t}</button>
                    `).join('')}
                  </div>`;
+            const compHits = Array.isArray(k.competitorHits) ? k.competitorHits : [];
+            const usVsThemHtml = k.usVsThem
+              ? `<div class="space-y-1">
+                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${vsBadgeCls(k.usVsThem)}">${escHomeHtml(k.usVsThem)}${k.usRank ? ` #${k.usRank}` : ''}</span>
+                   ${compHits.length ? `<div class="text-[10px] text-slate-500 truncate max-w-[160px]" title="${compHits.map(c => `${c.domain}${c.rank ? ` #${c.rank}` : ''}`).join(', ')}">vs ${compHits.map(c => `${escHomeHtml(c.domain)}${c.rank ? ` #${c.rank}` : ''}`).join(', ')}</div>` : ''}
+                 </div>`
+              : `<span class="text-[11px] text-slate-400">Not scanned</span>`;
             return `
               <tr class="hover:bg-slate-50/70 transition-colors">
-                <td class="py-3 px-4 font-semibold text-slate-900">${escHomeHtml(k.keyword)}</td>
+                <td class="py-3 px-4">
+                  <div class="font-semibold text-slate-900">${escHomeHtml(k.keyword)}</div>
+                  ${k.usUrl ? `<a href="${escHomeHtml(k.usUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-emerald-600 hover:underline truncate block max-w-[190px]">${escHomeHtml(k.usUrl.replace(/^https?:\/\/[^/]+/, '') || '/')} ↗</a>` : ''}
+                </td>
                 <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">${escHomeHtml(k.category || 'Core Keywords')}</span></td>
                 <td class="py-3 px-4">
                   <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
@@ -3045,14 +3174,16 @@ function renderKeywordCatcher() {
                     <button type="button" onclick="toggleKwcHasContent(${k.id}, false)" class="px-2 py-0.5 rounded text-[11px] font-medium ${!k.hasContent ? 'bg-amber-500 text-white' : 'text-slate-500 hover:text-slate-900'}">No</button>
                   </div>
                 </td>
+                <td class="py-3 px-4">${usVsThemHtml}</td>
                 <td class="py-3 px-4">${perfOrTypeHtml}</td>
+                <td class="py-3 px-4 max-w-[230px]"><div class="text-[11px] text-slate-600 leading-snug">${escHomeHtml(k.nextAction || (k.hasContent ? 'Log CTR % to monitor performance.' : `Create ${k.contentType || 'Artikkel'} for "${k.keyword}".`))}</div></td>
                 <td class="py-3 px-4 text-right whitespace-nowrap">
                   <button type="button" onclick="openKwcHistoryModal(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 mr-1">CTR Log</button>
                   <button type="button" onclick="deleteKwcKeyword(${k.id})" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-[11px] font-medium text-rose-600">✕</button>
                 </td>
               </tr>
             `;
-          }).join('') : `<tr><td colspan="5" class="py-10 px-4 text-center text-xs text-slate-400">No saved keywords yet. Click <strong>Import .csv</strong> or <strong>+ Add Keyword</strong> to start.</td></tr>`}
+          }).join('') : `<tr><td colspan="7" class="py-10 px-4 text-center text-xs text-slate-400">No saved keywords yet. Click <strong>Import .csv</strong> or <strong>+ Add Keyword</strong> to start.</td></tr>`}
         </tbody>
       </table>
     </div>
