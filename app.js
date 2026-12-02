@@ -14018,6 +14018,15 @@ function drawTrafficPageHeatmap(pageObj) {
   const devFilter = typeof clarityState !== 'undefined' ? clarityState.device : 'all';
   const pts = (beh.clickPoints || []).filter(pt => devFilter === 'all' || !pt.device || pt.device === devFilter);
 
+  canvas.onwheel = (ev) => {
+    if (!isLiveBg) return;
+    const iframe = document.getElementById('clarity-live-iframe');
+    if (iframe && iframe.contentWindow) {
+      ev.preventDefault();
+      iframe.contentWindow.postMessage({ type: 'modu-clarity-scroll-by', deltaY: ev.deltaY }, '*');
+    }
+  };
+
   if (activeTrafficHeatmapMode === 'scroll') {
     const funnel = beh.scrollFunnel || { p25: 0, p50: 0, p75: 0, p100: 0 };
     const bands = [
@@ -14053,10 +14062,14 @@ function drawTrafficPageHeatmap(pageObj) {
     return;
   }
 
+  const fullH = (isLiveBg && typeof clarityState !== 'undefined' && clarityState.scrollHeight > height) ? clarityState.scrollHeight : height;
+  const scrollOff = (isLiveBg && typeof clarityState !== 'undefined' && clarityState.scrollY) ? clarityState.scrollY : 0;
+
   if (activeTrafficHeatmapMode === 'clicks') {
     filtered.forEach(pt => {
       const px = (pt.x / 100) * width;
-      const py = (pt.y / 100) * height;
+      const py = (pt.y / 100) * fullH - scrollOff;
+      if (py < -40 || py > height + 40) return;
       const grad = ctx.createRadialGradient(px, py, 2, px, py, 26);
       if (pt.type === 'rage_click') {
         grad.addColorStop(0, 'rgba(239,68,68,0.65)');
@@ -14076,7 +14089,8 @@ function drawTrafficPageHeatmap(pageObj) {
   } else {
     filtered.forEach(pt => {
       const px = (pt.x / 100) * width;
-      const py = (pt.y / 100) * height;
+      const py = (pt.y / 100) * fullH - scrollOff;
+      if (py < -30 || py > height + 30) return;
       const isRage = pt.type === 'rage_click';
       ctx.fillStyle = isRage ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.22)';
       ctx.beginPath();
@@ -14089,13 +14103,22 @@ function drawTrafficPageHeatmap(pageObj) {
     });
   }
 
+  canvas.onwheel = (ev) => {
+    if (!isLiveBg) return;
+    const iframe = document.getElementById('clarity-live-iframe');
+    if (iframe && iframe.contentWindow) {
+      ev.preventDefault();
+      iframe.contentWindow.postMessage({ type: 'modu-clarity-scroll-by', deltaY: ev.deltaY }, '*');
+    }
+  };
+
   canvas.onmousemove = (ev) => {
     const tip = document.getElementById('tp-heatmap-tooltip');
     if (!tip) return;
     const rect = canvas.getBoundingClientRect();
     const mx = ev.clientX - rect.left;
     const my = ev.clientY - rect.top;
-    const hit = filtered.find(pt => Math.hypot((pt.x / 100) * width - mx, (pt.y / 100) * height - my) <= 18);
+    const hit = filtered.find(pt => Math.hypot((pt.x / 100) * width - mx, ((pt.y / 100) * fullH - scrollOff) - my) <= 18);
     if (!hit) {
       tip.classList.add('hidden');
       return;
@@ -14119,8 +14142,23 @@ let clarityState = {
   interactMode: false,
   viewport: 'desktop', // 'desktop' | 'mobile'
   bgMode: 'live', // 'live' | 'wireframe'
-  drawerOpen: false
+  drawerOpen: false,
+  scrollY: 0,
+  scrollHeight: 0
 };
+
+if (typeof window !== 'undefined' && !window.__moduClarityScrollBound) {
+  window.__moduClarityScrollBound = true;
+  window.addEventListener('message', (ev) => {
+    if (ev?.data?.type === 'modu-clarity-scroll') {
+      clarityState.scrollY = Number(ev.data.scrollY) || 0;
+      clarityState.scrollHeight = Number(ev.data.scrollHeight) || 0;
+      if (clarityState.heatmapOpen && activeTrafficPageObjRef) {
+        drawTrafficPageHeatmap(activeTrafficPageObjRef);
+      }
+    }
+  });
+}
 
 function openClarityForCurrentPage() {
   clarityState.domain = activeTrafficDomain || '';
@@ -14235,8 +14273,10 @@ function syncClarityLiveIframe() {
   if (!iframe) return;
   if (clarityState.heatmapOpen && clarityState.bgMode === 'live' && clarityState.domain) {
     const p = clarityState.pagePath && clarityState.pagePath.startsWith('/') ? clarityState.pagePath : `/${clarityState.pagePath || ''}`;
-    const targetUrl = `https://${clarityState.domain}${p === '/' ? '' : p}`;
+    const targetUrl = `/api/clarity-preview?domain=${encodeURIComponent(clarityState.domain)}&path=${encodeURIComponent(p)}`;
     if (iframe.getAttribute('data-loaded-url') !== targetUrl) {
+      clarityState.scrollY = 0;
+      clarityState.scrollHeight = 0;
       iframe.src = targetUrl;
       iframe.setAttribute('data-loaded-url', targetUrl);
     }
