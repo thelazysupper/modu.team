@@ -2796,24 +2796,18 @@ function switchAeoTab(tab = 'dashboard') {
 }
 
 function switchSeoTab(tab = 'overview') {
-  activeSeoTab = tab;
-  ['overview', 'technical', 'keywords', 'catcher'].forEach(t => {
-    document.getElementById(`seo-tab-panel-${t}`)?.classList.toggle('hidden', t !== tab);
-    const btn = document.getElementById(`seo-tab-btn-${t}`);
-    if (btn) {
-      btn.className = t === tab
-        ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
-        : 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
-    }
-  });
-  const inputBar = document.getElementById('seo-audit-input-bar');
-  if (inputBar) inputBar.classList.toggle('hidden', tab === 'catcher');
-  if (tab === 'catcher') {
-    if (typeof renderKeywordCatcher === 'function') renderKeywordCatcher();
-    return;
-  }
+  activeSeoTab = tab || 'overview';
+  document.getElementById('seo-tab-panel-overview')?.classList.remove('hidden');
+  document.getElementById('seo-tab-panel-catcher')?.classList.remove('hidden');
+  document.getElementById('seo-audit-input-bar')?.classList.remove('hidden');
+  if (typeof renderKeywordCatcher === 'function') renderKeywordCatcher();
   const snap = typeof getLatestSearchSnapshot === 'function' ? getLatestSearchSnapshot() : null;
   if (snap && typeof renderSeoAuditResults === 'function') renderSeoAuditResults(snap);
+  if (tab === 'catcher') {
+    setTimeout(() => {
+      document.getElementById('seo-tab-panel-catcher')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
 }
 
 const KWC_STORAGE_KEY = 'modu_seo_keyword_catcher_v1';
