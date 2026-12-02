@@ -2142,6 +2142,52 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
           </div>
 
+          <!-- Threat Score & Explainer -->
+          <div id="comp-detail-threat-explainer" class="p-5 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Threat Score Explainer</span>
+                  <span id="comp-explainer-tier-badge" class="px-2 py-0.5 rounded-full border text-[11px] font-semibold bg-slate-50 text-slate-700 border-slate-200">—</span>
+                </div>
+                <h3 id="comp-explainer-headline" class="text-sm font-semibold text-slate-900">How this threat score is assessed</h3>
+                <p id="comp-explainer-summary" class="text-xs text-slate-600 leading-relaxed">
+                  Threat score (0–100) reflects how directly this competitor competes for your target audience, search visibility, and paid acquisition channels.
+                </p>
+              </div>
+              <div class="shrink-0 flex sm:flex-col items-baseline sm:items-end gap-2 sm:gap-0.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span class="text-[11px] font-medium text-slate-500">Overall Score</span>
+                <div class="flex items-baseline gap-1">
+                  <span id="comp-explainer-score-num" class="text-2xl font-bold tabular-nums text-slate-900">0</span>
+                  <span class="text-xs text-slate-400 font-medium">/ 100</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Score Scale Legend -->
+            <div class="space-y-1.5">
+              <div class="relative h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                <div class="h-full bg-slate-300" style="width:45%"></div>
+                <div class="h-full bg-sky-500/80" style="width:30%"></div>
+                <div class="h-full bg-rose-500/85" style="width:25%"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+                <span>0–44 Low / Emerging</span>
+                <span>45–74 Medium Threat</span>
+                <span>75–100 High Threat</span>
+              </div>
+            </div>
+
+            <!-- Contributing Factors Breakdown -->
+            <div class="pt-1 border-t border-slate-100 space-y-2">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span class="font-medium text-slate-700">Contributing Signals</span>
+                <span id="comp-explainer-signal-note">Calculated from tracked profile &amp; SEO data</span>
+              </div>
+              <div id="comp-explainer-factors" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+            </div>
+          </div>
+
           <!-- Profile & SWOT Editor -->
           <input type="hidden" id="cd-id" value="" />
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">

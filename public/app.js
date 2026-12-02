@@ -11743,10 +11743,147 @@ function openCompetitorDetail(id) {
   const pstEl = document.getElementById('cd-posts');
   if (pstEl) pstEl.value = c.posts || '';
   renderDetailCompChannelsPicker();
+  renderCompetitorThreatExplainer(c, score);
+
+  const cdScoreEl = document.getElementById('cd-score');
+  if (cdScoreEl) {
+    cdScoreEl.oninput = () => {
+      const nextScore = normalizeCompScore(cdScoreEl.value);
+      const nextTier = getCompScoreTier(nextScore);
+      const bEl = document.getElementById('comp-detail-score-badge');
+      if (bEl) {
+        bEl.className = `px-2.5 py-0.5 rounded-full border text-xs font-semibold tabular-nums ${nextTier.badge}`;
+        bEl.textContent = `${nextScore}/100 · ${nextTier.label}`;
+      }
+      const tLbl = document.getElementById('comp-detail-tier-lbl');
+      if (tLbl) tLbl.textContent = nextTier.label;
+      const kScore = document.getElementById('comp-detail-kpi-score');
+      if (kScore) kScore.textContent = `${nextScore} / 100`;
+      const sBar = document.getElementById('comp-detail-score-bar');
+      if (sBar) {
+        sBar.style.width = `${nextScore}%`;
+        sBar.style.background = nextTier.dot;
+      }
+      renderCompetitorThreatExplainer(c, nextScore);
+    };
+  }
 
   if (typeof syncRouteUrl === 'function' && c.name) {
     syncRouteUrl(`/competitors/${slugifyRouteSegment(c.name)}`);
   }
+}
+
+function renderCompetitorThreatExplainer(c, scoreOverride) {
+  const score = normalizeCompScore(scoreOverride !== undefined ? scoreOverride : c?.score);
+  const tier = getCompScoreTier(score);
+
+  const badgeEl = document.getElementById('comp-explainer-tier-badge');
+  if (badgeEl) {
+    badgeEl.className = `px-2 py-0.5 rounded-full border text-[11px] font-semibold ${tier.badge}`;
+    badgeEl.textContent = tier.label;
+  }
+  const numEl = document.getElementById('comp-explainer-score-num');
+  if (numEl) numEl.textContent = String(score);
+
+  const headlineEl = document.getElementById('comp-explainer-headline');
+  const summaryEl = document.getElementById('comp-explainer-summary');
+  if (headlineEl && summaryEl) {
+    if (score >= 75) {
+      headlineEl.textContent = 'High Threat — direct overlap across core growth levers';
+      summaryEl.textContent = 'This competitor competes head-to-head for your target buyers, search visibility, and paid acquisition channels. Monitor pricing, ad creative, and SERP movements closely.';
+    } else if (score >= 45) {
+      headlineEl.textContent = 'Medium Threat — strong overlap in key channels or positioning';
+      summaryEl.textContent = 'Noticeable competition in one or more acquisition channels or buyer segments. Track messaging shifts, campaigns, and keyword rankings regularly.';
+    } else {
+      headlineEl.textContent = 'Low / Emerging — limited direct overlap today';
+      summaryEl.textContent = 'Minimal overlap with your primary acquisition channels and ICP right now. Maintain light-touch monitoring for market entry or positioning pivots.';
+    }
+  }
+
+  const factorsEl = document.getElementById('comp-explainer-factors');
+  if (!factorsEl || !c) return;
+
+  const channels = Array.isArray(detailCompChannelsTemp) && detailCompChannelsTemp.length
+    ? detailCompChannelsTemp
+    : (Array.isArray(c.channels) ? c.channels : []);
+  const chCount = channels.length;
+
+  let kwHitsCount = 0;
+  try {
+    const rawHost = String(c.website || '').trim().toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split('/')[0];
+    if (rawHost && typeof seoKeywordCatcher !== 'undefined' && seoKeywordCatcher) {
+      const rows = Array.isArray(seoKeywordCatcher.results) ? seoKeywordCatcher.results : [];
+      rows.forEach((r) => {
+        const hits = Array.isArray(r?.competitorHits) ? r.competitorHits : [];
+        if (hits.some((h) => String(h?.domain || h?.url || h || '').toLowerCase().includes(rawHost))) {
+          kwHitsCount += 1;
+        }
+      });
+    }
+  } catch (_) {}
+
+  const hasPricing = Boolean(String(c.pricing || '').trim());
+  const hasPositioning = Boolean(String(c.positioning || '').trim());
+  const pricingVal = hasPricing ? String(c.pricing).trim() : (hasPositioning ? 'Positioned' : 'Not set');
+  const pricingSub = hasPositioning ? 'Positioning mapped' : (hasPricing ? 'Add positioning note' : 'Add pricing & positioning');
+
+  const followersStr = String(c.followers || '').trim();
+  const hasSocialUrl = Boolean(String(c.socialUrl || '').trim());
+  const socialVal = followersStr ? `${followersStr}` : (hasSocialUrl ? 'Linked' : 'Not tracked');
+  const socialSub = followersStr ? 'Tracked followers' : (hasSocialUrl ? 'Social profile added' : 'No social data yet');
+
+  const strengthsItems = String(c.strengths || '')
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const strCount = strengthsItems.length;
+
+  const factors = [
+    {
+      label: 'Channel Footprint',
+      value: chCount ? `${chCount} active` : 'None',
+      sub: chCount ? channels.slice(0, 2).join(', ') + (chCount > 2 ? ` +${chCount - 2}` : '') : 'Tag acquisition channels',
+      active: chCount > 0,
+    },
+    {
+      label: 'Keyword Overlap',
+      value: kwHitsCount ? `${kwHitsCount} ${kwHitsCount === 1 ? 'keyword' : 'keywords'}` : '0 detected',
+      sub: kwHitsCount ? 'Matched in SEO scans' : 'No SERP overlap logged',
+      active: kwHitsCount > 0,
+    },
+    {
+      label: 'Pricing & Offer',
+      value: pricingVal,
+      sub: pricingSub,
+      active: hasPricing || hasPositioning,
+    },
+    {
+      label: 'Social Presence',
+      value: socialVal,
+      sub: socialSub,
+      active: Boolean(followersStr || hasSocialUrl),
+    },
+    {
+      label: 'Logged Strengths',
+      value: strCount ? `${strCount} ${strCount === 1 ? 'point' : 'points'}` : '0 logged',
+      sub: strCount ? 'SWOT advantages noted' : 'Add SWOT strengths',
+      active: strCount > 0,
+    },
+  ];
+
+  factorsEl.innerHTML = factors.map((f) => `
+    <div class="p-3 rounded-xl border ${f.active ? 'border-slate-200 bg-slate-50/70' : 'border-slate-100 bg-slate-50/30'} space-y-1">
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="text-[11px] font-medium text-slate-500">${escHomeHtml(f.label)}</span>
+        <span class="w-1.5 h-1.5 rounded-full ${f.active ? 'bg-indigo-500' : 'bg-slate-300'}"></span>
+      </div>
+      <div class="text-sm font-semibold text-slate-900 truncate" title="${escHomeHtml(f.value)}">${escHomeHtml(f.value)}</div>
+      <div class="text-[11px] text-slate-500 truncate" title="${escHomeHtml(f.sub)}">${escHomeHtml(f.sub)}</div>
+    </div>
+  `).join('');
 }
 
 function openCompetitorDetailModal(id) {
