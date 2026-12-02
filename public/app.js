@@ -2160,7 +2160,207 @@ function renderHome14DayBrief() {
   `;
 }
 
+function renderHomeOverview() {
+  const yrSel = document.getElementById('home-year-select');
+  if (yrSel) yrSel.value = budgetYear;
+
+  const root = document.getElementById('home-overview-root');
+  if (!root) return;
+
+  const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain)
+    ? activeTrafficDomain
+    : (workspaceSettings?.website || 'bxlogistics.no');
+  const trafficCacheKey = `${dom}|30d`;
+  const trafficRec = (typeof trafficLiveCache === 'object' && trafficLiveCache) ? trafficLiveCache[trafficCacheKey] : null;
+  if (!trafficRec && typeof fetchTrafficForActiveDomain === 'function' && !window.__homeTrafficTriggered) {
+    window.__homeTrafficTriggered = true;
+    setTimeout(() => {
+      try { fetchTrafficForActiveDomain(); } catch {}
+    }, 50);
+  }
+
+  const yearObj = budgetData[budgetYear] || {};
+  const chNames = Object.keys(yearObj);
+  let totalPlanned = 0;
+  let totalActual = 0;
+  const channelRows = [];
+  chNames.forEach(ch => {
+    const row = yearObj[ch];
+    let chPlan = 0;
+    let chAct = 0;
+    for (let m = 0; m < 12; m++) {
+      chPlan += Number(row?.planned?.[m]) || 0;
+      chAct += Number(row?.actual?.[m]) || 0;
+    }
+    totalPlanned += chPlan;
+    totalActual += chAct;
+    const meta = (channelsList || []).find(c => String(c.name || '').toLowerCase() === String(ch).toLowerCase());
+    channelRows.push({
+      name: ch,
+      color: meta?.color || '#64748b',
+      planned: chPlan,
+      actual: chAct
+    });
+  });
+
+  const annualBudget = budgetTotalByYear[budgetYear] || totalPlanned || 0;
+  const remainingBudget = Math.max(0, Math.round(annualBudget - totalActual));
+  const utilPct = annualBudget > 0 ? Math.round((totalActual / annualBudget) * 100) : 0;
+
+  const activeLeads = (leadEntries || []).filter(l => !l.spam);
+  const spamLeadsCount = (leadEntries || []).filter(l => l.spam).length;
+  const totalPipelineVal = activeLeads.reduce((a, l) => a + (Number(l.value) || 0), 0);
+  const wonLeads = activeLeads.filter(l => /won/i.test(String(l.stageId || '') + ' ' + String((leadStages.find(s => s.id === l.stageId)?.name) || '')));
+
+  const kwList = typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher) ? seoKeywordCatcher : [];
+  const kwYes = kwList.filter(k => (typeof getKwcStatus === 'function' ? getKwcStatus(k) === 'yes' : k.hasContent)).length;
+  const kwUpdate = kwList.filter(k => (typeof getKwcStatus === 'function' ? getKwcStatus(k) === 'needs_update' : false)).length;
+  const kwNo = kwList.length - kwYes - kwUpdate;
+
+  const compCount = Array.isArray(competitorsList) ? competitorsList.length : 0;
+  const aiPaused = typeof isAiUsagePaused === 'function' ? isAiUsagePaused() : false;
+  const aiCalls = typeof getAiUsageLogs === 'function' ? getAiUsageLogs().filter(l => l.status !== 'blocked').length : 0;
+
+  const curLabel = typeof currency !== 'undefined' && currency ? currency : 'NOK';
+  const fmtMoney = (n) => `${Math.round(n || 0).toLocaleString('en-US')} ${curLabel}`;
+  const visitsVal = trafficRec ? Number(trafficRec.totalVisits || 0).toLocaleString('en-US') : '—';
+  const uniqueVal = trafficRec ? `${Number(trafficRec.uniqueVisitors || 0).toLocaleString('en-US')} unique` : `Fetching ${escHomeHtml(dom)}...`;
+
+  root.innerHTML = `
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div onclick="openApp('traffic')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Traffic (30d)</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${trafficRec?.hasEvents ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${trafficRec?.hasEvents ? 'Live' : 'Tracker'}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${visitsVal}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate">${uniqueVal} · ${escHomeHtml(dom)}</div>
+      </div>
+
+      <div onclick="openApp('budget')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Spend (${budgetYear})</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 tabular-nums">${utilPct}% used</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${fmtMoney(totalActual)}</div>
+        <div class="text-[11px] text-slate-400 mt-1">${fmtMoney(remainingBudget)} remaining</div>
+      </div>
+
+      <div onclick="openApp('leads')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Active Leads</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">${wonLeads.length} won</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${activeLeads.length}</div>
+        <div class="text-[11px] text-slate-400 mt-1">${fmtMoney(totalPipelineVal)} pipeline</div>
+      </div>
+
+      <div onclick="openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('catcher');" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Tracked Keywords</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 tabular-nums">${kwYes} covered</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${kwList.length}</div>
+        <div class="text-[11px] text-slate-400 mt-1">${kwUpdate} needs update · ${kwNo} missing</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Channels &amp; Spend (${budgetYear})</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Planned vs actual spend across active marketing channels</p>
+          </div>
+          <button type="button" onclick="openApp('channels')" class="text-xs font-medium text-slate-600 hover:text-slate-900">Open Channels →</button>
+        </div>
+        ${channelRows.length ? `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#fbfcfd] border-b border-slate-200/80 text-[11px] text-slate-500">
+                  <th class="py-2.5 px-5 font-medium">Channel</th>
+                  <th class="py-2.5 px-4 font-medium text-right">Planned</th>
+                  <th class="py-2.5 px-4 font-medium text-right">Actual</th>
+                  <th class="py-2.5 px-5 font-medium text-right">Leads</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${channelRows.sort((a, b) => b.actual - a.actual || b.planned - a.planned).slice(0, 8).map(c => {
+                  const chLeads = activeLeads.filter(l => String(l.channel || '').toLowerCase() === String(c.name).toLowerCase()).length;
+                  return `
+                    <tr onclick="openApp('channels')" class="hover:bg-slate-50/80 cursor-pointer transition-colors">
+                      <td class="py-3 px-5 font-medium text-slate-900">
+                        <span class="inline-flex items-center gap-2">
+                          <span class="w-2 h-2 rounded-full shrink-0" style="background:${c.color};"></span>
+                          <span>${escHomeHtml(c.name)}</span>
+                        </span>
+                      </td>
+                      <td class="py-3 px-4 text-right text-slate-500 tabular-nums">${fmtMoney(c.planned)}</td>
+                      <td class="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums">${fmtMoney(c.actual)}</td>
+                      <td class="py-3 px-5 text-right text-slate-600 tabular-nums">${chLeads}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `<div class="p-8 text-center text-xs text-slate-400">No channel budgets configured for ${budgetYear}.</div>`}
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Workspace Pulse</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Quick jump across modules</p>
+          </div>
+          <button type="button" onclick="openHub()" class="text-xs font-medium text-slate-600 hover:text-slate-900">All Apps →</button>
+        </div>
+        <div class="divide-y divide-slate-100 text-xs flex-1">
+          <button type="button" onclick="openApp('traffic')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+            <div>
+              <div class="font-medium text-slate-900">Website Traffic</div>
+              <div class="text-[11px] text-slate-500">${escHomeHtml(dom)}</div>
+            </div>
+            <span class="font-semibold text-slate-900 tabular-nums">${visitsVal}</span>
+          </button>
+          <button type="button" onclick="openApp('leads')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+            <div>
+              <div class="font-medium text-slate-900">Leads &amp; Pipeline</div>
+              <div class="text-[11px] text-slate-500">${spamLeadsCount} filtered as spam</div>
+            </div>
+            <span class="font-semibold text-slate-900 tabular-nums">${activeLeads.length} active</span>
+          </button>
+          <button type="button" onclick="openApp('competitors')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+            <div>
+              <div class="font-medium text-slate-900">Competitors</div>
+              <div class="text-[11px] text-slate-500">Tracked market rivals</div>
+            </div>
+            <span class="font-semibold text-slate-900 tabular-nums">${compCount}</span>
+          </button>
+          <button type="button" onclick="openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('catcher');" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+            <div>
+              <div class="font-medium text-slate-900">Keyword Catcher</div>
+              <div class="text-[11px] text-slate-500">${kwNo} missing · ${kwUpdate} needs update</div>
+            </div>
+            <span class="font-semibold text-slate-900 tabular-nums">${kwList.length}</span>
+          </button>
+          <button type="button" onclick="openSection('settings', 'ai-usage')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+            <div>
+              <div class="font-medium text-slate-900">AI Usage</div>
+              <div class="text-[11px] text-slate-500">${aiCalls} recorded request${aiCalls === 1 ? '' : 's'}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${aiPaused ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${aiPaused ? 'Paused' : 'Active'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderHomeView() {
+  renderHomeOverview();
+  return;
   renderHome14DayBrief();
   const cols = Number(homeDashboardLayout.cols) === 2 ? 2 : 3;
   const colSel = document.getElementById('home-grid-cols');
@@ -13329,6 +13529,9 @@ async function fetchTrafficForActiveDomain(opts = {}) {
       }
       if (!document.getElementById('view-clarity')?.classList.contains('hidden') && typeof renderClarityView === 'function') {
         renderClarityView({ skipFetch: true });
+      }
+      if (!document.getElementById('view-home')?.classList.contains('hidden') && typeof renderHomeView === 'function') {
+        renderHomeView();
       }
       if (opts.manual && typeof showToast === 'function') {
         showToast(`Traffic refreshed for ${domain} (${resolvedData.totalVisits || 0} visits)`, 'success');
