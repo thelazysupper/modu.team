@@ -13999,13 +13999,19 @@ function drawTrafficPageHeatmap(pageObj) {
     ctx.strokeRect(16, 256, width - 32, 84);
   }
 
-  // Horizontal fold lines
+  const beh = pageObj?.behavior || {};
+  const fullH = (isLiveBg && typeof clarityState !== 'undefined' && clarityState.scrollHeight > height) ? clarityState.scrollHeight : height;
+  const scrollOff = (isLiveBg && typeof clarityState !== 'undefined' && clarityState.scrollY) ? clarityState.scrollY : 0;
+  if (typeof updateClarityScrollRail === 'function') updateClarityScrollRail(beh, height);
+
+  // Horizontal fold lines aligned to full document depth
   ctx.setLineDash([4, 4]);
   ctx.strokeStyle = isLiveBg ? 'rgba(15,23,42,0.28)' : (isDark ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.35)');
   ctx.fillStyle = isLiveBg ? '#0f172a' : (isDark ? 'rgba(148,163,184,0.55)' : 'rgba(100,116,139,0.65)');
   ctx.font = '10px Inter, sans-serif';
   [25, 50, 75].forEach(pct => {
-    const y = (pct / 100) * height;
+    const y = (pct / 100) * fullH - scrollOff;
+    if (y < -12 || y > height + 12) return;
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(width, y);
@@ -14014,7 +14020,6 @@ function drawTrafficPageHeatmap(pageObj) {
   });
   ctx.setLineDash([]);
 
-  const beh = pageObj?.behavior || {};
   const devFilter = typeof clarityState !== 'undefined' ? clarityState.device : 'all';
   const pts = (beh.clickPoints || []).filter(pt => devFilter === 'all' || !pt.device || pt.device === devFilter);
 
@@ -14061,9 +14066,6 @@ function drawTrafficPageHeatmap(pageObj) {
     ctx.textAlign = 'left';
     return;
   }
-
-  const fullH = (isLiveBg && typeof clarityState !== 'undefined' && clarityState.scrollHeight > height) ? clarityState.scrollHeight : height;
-  const scrollOff = (isLiveBg && typeof clarityState !== 'undefined' && clarityState.scrollY) ? clarityState.scrollY : 0;
 
   if (activeTrafficHeatmapMode === 'clicks') {
     filtered.forEach(pt => {
@@ -14144,8 +14146,62 @@ let clarityState = {
   bgMode: 'live', // 'live' | 'wireframe'
   drawerOpen: false,
   scrollY: 0,
-  scrollHeight: 0
+  scrollHeight: 0,
+  clientHeight: 640
 };
+
+function updateClarityScrollRail(beh, fallbackHeight) {
+  const rail = document.getElementById('clarity-scroll-rail');
+  const thumb = document.getElementById('clarity-scroll-thumb');
+  const badge = document.getElementById('clarity-scroll-badge');
+  if (!rail || !thumb || !badge) return;
+
+  const isLive = clarityState.heatmapOpen && clarityState.bgMode === 'live';
+  rail.classList.toggle('hidden', !isLive);
+  if (!isLive) return;
+
+  const docH = Math.max(1, clarityState.scrollHeight || fallbackHeight || 640);
+  const viewH = Math.max(1, clarityState.clientHeight || fallbackHeight || 640);
+  const scrollY = Math.max(0, clarityState.scrollY || 0);
+  const viewBottomPct = Math.max(0, Math.min(100, Math.round(((scrollY + viewH) / docH) * 100)));
+  const maxScroll = Math.max(1, docH - viewH);
+  const thumbPct = docH > viewH ? Math.max(0, Math.min(100, (scrollY / maxScroll) * 100)) : 0;
+
+  const funnel = beh?.scrollFunnel || {};
+  const p25 = Number(funnel.p25) || 0;
+  const p50 = Number(funnel.p50) || 0;
+  const p75 = Number(funnel.p75) || 0;
+  const p100 = Number(funnel.p100) || 0;
+  let reachPct = 100;
+  if (p25 || p50 || p75 || p100) {
+    if (viewBottomPct <= 25) reachPct = Math.round(100 - ((100 - p25) * (viewBottomPct / 25)));
+    else if (viewBottomPct <= 50) reachPct = Math.round(p25 - ((p25 - p50) * ((viewBottomPct - 25) / 25)));
+    else if (viewBottomPct <= 75) reachPct = Math.round(p50 - ((p50 - p75) * ((viewBottomPct - 50) / 25)));
+    else reachPct = Math.round(p75 - ((p75 - p100) * ((viewBottomPct - 75) / 25)));
+  }
+
+  thumb.style.top = `${thumbPct}%`;
+  badge.style.top = `${Math.max(5, Math.min(95, thumbPct))}%`;
+  badge.textContent = (p25 || p50 || p75 || p100)
+    ? `${viewBottomPct}% depth · ${Math.max(0, Math.min(100, reachPct))}% reach`
+    : `${viewBottomPct}% depth`;
+
+  if (!rail.__moduScrubBound) {
+    rail.__moduScrubBound = true;
+    const scrubTo = (ev) => {
+      const rect = rail.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (ev.clientY - rect.top) / Math.max(1, rect.height)));
+      const iframe = document.getElementById('clarity-live-iframe');
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({ type: 'modu-clarity-scroll-to', pct }, '*');
+      }
+    };
+    let dragging = false;
+    rail.addEventListener('mousedown', (ev) => { dragging = true; scrubTo(ev); });
+    window.addEventListener('mousemove', (ev) => { if (dragging) scrubTo(ev); });
+    window.addEventListener('mouseup', () => { dragging = false; });
+  }
+}
 
 if (typeof window !== 'undefined' && !window.__moduClarityScrollBound) {
   window.__moduClarityScrollBound = true;
@@ -14153,6 +14209,7 @@ if (typeof window !== 'undefined' && !window.__moduClarityScrollBound) {
     if (ev?.data?.type === 'modu-clarity-scroll') {
       clarityState.scrollY = Number(ev.data.scrollY) || 0;
       clarityState.scrollHeight = Number(ev.data.scrollHeight) || 0;
+      clarityState.clientHeight = Number(ev.data.clientHeight) || 640;
       if (clarityState.heatmapOpen && activeTrafficPageObjRef) {
         drawTrafficPageHeatmap(activeTrafficPageObjRef);
       }

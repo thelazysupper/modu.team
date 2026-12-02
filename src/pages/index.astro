@@ -3403,6 +3403,11 @@ notify pgrst, 'reload schema';</pre>
                 <iframe id="clarity-live-iframe" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" class="absolute inset-0 w-full h-full border-0 bg-white"></iframe>
                 <canvas id="tp-heatmap-canvas" height="640" class="relative z-10 w-full h-full block cursor-crosshair"></canvas>
                 <div id="tp-heatmap-tooltip" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg max-w-[220px]"></div>
+                <div id="clarity-scroll-rail" class="hidden absolute top-2.5 right-2.5 bottom-2.5 z-20 w-3.5 rounded-full select-none cursor-pointer" title="Live Scroll Depth">
+                  <div id="clarity-scroll-rail-grad" class="w-full h-full rounded-full border border-white/70 shadow-md" style="background:linear-gradient(180deg,#10b981 0%,#3b82f6 35%,#f59e0b 70%,#ef4444 100%);"></div>
+                  <div id="clarity-scroll-thumb" class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-2 rounded-full bg-slate-900 border-2 border-white shadow-md" style="top:0%;"></div>
+                  <div id="clarity-scroll-badge" class="absolute right-6 -translate-y-1/2 px-2 py-0.5 rounded-md bg-slate-900/90 text-white text-[10px] font-semibold tabular-nums whitespace-nowrap shadow-md pointer-events-none" style="top:0%;">0% depth</div>
+                </div>
               </div>
               <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-1">
                 <span id="clarity-interact-hint">Scroll directly on the heatmap or switch to <strong>Interact with Page</strong> to click links and test elements.</span>

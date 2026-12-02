@@ -117,6 +117,10 @@ export default async function handler(req, res) {
           window.addEventListener('message', function(ev) {
             if (ev && ev.data && ev.data.type === 'modu-clarity-scroll-by') {
               window.scrollBy({ top: Number(ev.data.deltaY) || 0, behavior: 'auto' });
+            } else if (ev && ev.data && ev.data.type === 'modu-clarity-scroll-to') {
+              var docH = Math.max(document.documentElement.scrollHeight || 0, document.body ? document.body.scrollHeight : 0);
+              var maxScroll = Math.max(0, docH - (window.innerHeight || 640));
+              window.scrollTo({ top: Math.max(0, Math.min(1, Number(ev.data.pct) || 0)) * maxScroll, behavior: 'auto' });
             }
           });
 
