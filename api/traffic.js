@@ -392,6 +392,33 @@ function aggregateTrafficRows(rows, range) {
   };
 }
 
+async function fetchAllTrafficRows(url, key, domain, prevSinceIso, includeMeta = true) {
+  const baseCols = 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at';
+  const selectCols = includeMeta ? `${baseCols},meta` : baseCols;
+  const pageSize = 1000;
+  const maxRows = 20000;
+  const all = [];
+
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const q = `${url}/rest/1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${selectCols}&order=created_at.desc&limit=${pageSize}&offset=${offset}`;
+    const r = await fetch(q, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` }
+    });
+    if (!r.ok) {
+      const errTxt = await r.text();
+      if (includeMeta && /meta/i.test(errTxt)) {
+        return fetchAllTrafficRows(url, key, domain, prevSinceIso, false);
+      }
+      throw new Error(`Supabase HTTP ${r.status}: ${errTxt.slice(0, 140)}`);
+    }
+    const batch = await r.json();
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    all.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return all.reverse();
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'Method not allowed' });
 
@@ -412,32 +439,7 @@ export default async function handler(req, res) {
 
   if (url && key) {
     try {
-      const baseCols = 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at';
-      const qMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols},meta&order=created_at.desc&limit=5000`;
-      let r = await fetch(qMeta, {
-        headers: { apikey: key, Authorization: `Bearer ${key}` }
-      });
-      if (!r.ok) {
-        const errTxt = await r.text();
-        if (/meta/i.test(errTxt)) {
-          const qNoMeta = `${url}/rest/v1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${baseCols}&order=created_at.desc&limit=5000`;
-          r = await fetch(qNoMeta, {
-            headers: { apikey: key, Authorization: `Bearer ${key}` }
-          });
-        } else {
-          setupRequired = true;
-          storage = 'memory';
-          errorDetail = `Supabase HTTP ${r.status}: ${errTxt.slice(0, 140)}`;
-        }
-      }
-      if (r.ok) {
-        const fetched = await r.json();
-        rows = Array.isArray(fetched) ? fetched.reverse() : [];
-      } else if (!setupRequired) {
-        setupRequired = true;
-        storage = 'memory';
-        errorDetail = `Supabase HTTP ${r.status}: ${(await r.text()).slice(0, 140)}`;
-      }
+      rows = await fetchAllTrafficRows(url, key, domain, prevSinceIso, true);
     } catch (err) {
       setupRequired = true;
       storage = 'memory';
@@ -456,6 +458,7 @@ export default async function handler(req, res) {
 
   const currentRows = rows.filter(r => (r.created_at || '') >= splitIso);
   const prevRows = rows.filter(r => (r.created_at || '') < splitIso);
+  const lastEventAt = rows.length ? (rows[rows.length - 1]?.created_at || null) : null;
 
   const agg = aggregateTrafficRows(currentRows, range);
   const prevShifted = prevRows.map(r => ({
@@ -471,6 +474,7 @@ export default async function handler(req, res) {
     storage,
     setupRequired,
     errorDetail,
+    lastEventAt,
     hasEvents: agg.totalVisits > 0,
     ...agg,
     previous: {

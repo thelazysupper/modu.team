@@ -13275,29 +13275,46 @@ async function fetchTrafficForActiveDomain(opts = {}) {
       if (client) {
         const days = range === '7d' ? 7 : range === '90d' ? 90 : range === '12m' ? 365 : 30;
         const sinceIso = new Date(Date.now() - days * 86400 * 1000).toISOString();
-        let { data: sbRows, error: sbErr } = await client
-          .from('traffic_events')
-          .select('event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,meta,created_at')
-          .eq('domain', domain)
-          .gte('created_at', sinceIso)
-          .order('created_at', { ascending: false })
-          .limit(5000);
-        if (sbErr && /meta/i.test(sbErr.message || '')) {
-          ({ data: sbRows, error: sbErr } = await client
+        const pageSize = 1000;
+        const maxRows = 20000;
+        let includeMeta = true;
+        let sbRows = [];
+        let sbErr = null;
+
+        for (let offset = 0; offset < maxRows; offset += pageSize) {
+          const cols = includeMeta
+            ? 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,meta,created_at'
+            : 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at';
+          const resSb = await client
             .from('traffic_events')
-            .select('event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at')
+            .select(cols)
             .eq('domain', domain)
             .gte('created_at', sinceIso)
             .order('created_at', { ascending: false })
-            .limit(5000));
+            .range(offset, offset + pageSize - 1);
+          if (resSb.error && includeMeta && /meta/i.test(resSb.error.message || '')) {
+            includeMeta = false;
+            offset -= pageSize;
+            continue;
+          }
+          if (resSb.error) {
+            sbErr = resSb.error;
+            break;
+          }
+          const batch = Array.isArray(resSb.data) ? resSb.data : [];
+          sbRows.push(...batch);
+          if (batch.length < pageSize) break;
         }
+
         if (sbErr) {
           console.warn('Supabase traffic_events select error:', sbErr);
           if (opts.manual && typeof showToast === 'function') {
             showToast(`Supabase error: ${sbErr.message}`, 'error');
           }
-        } else if (Array.isArray(sbRows)) {
-          resolvedData = aggregateTrafficRowsClient(sbRows.slice().reverse(), range);
+        } else {
+          const ordered = sbRows.slice().reverse();
+          resolvedData = aggregateTrafficRowsClient(ordered, range);
+          resolvedData.lastEventAt = ordered.length ? (ordered[ordered.length - 1]?.created_at || null) : null;
         }
       }
     }
@@ -13323,6 +13340,179 @@ async function fetchTrafficForActiveDomain(opts = {}) {
     document.getElementById('traffic-loading-skeleton')?.classList.add('hidden');
     document.getElementById('traffic-content-wrap')?.classList.remove('hidden');
     if (trafficFetchInFlight === cacheKey) trafficFetchInFlight = null;
+  }
+}
+
+let pendingTrafficCsvEntries = [];
+
+function openTrafficImportModal() {
+  ensureTrafficDomainsInitialized();
+  pendingTrafficCsvEntries = [];
+  const modal = document.getElementById('traffic-import-modal');
+  const sub = document.getElementById('traffic-import-domain-sub');
+  const preview = document.getElementById('traffic-import-preview');
+  const fileInp = document.getElementById('traffic-csv-file-input');
+  const btn = document.getElementById('traffic-import-submit-btn');
+  if (sub) sub.textContent = `Backfill historical visits for ${activeTrafficDomain} into Supabase`;
+  if (preview) { preview.classList.add('hidden'); preview.innerHTML = ''; }
+  if (fileInp) fileInp.value = '';
+  if (btn) btn.disabled = true;
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.style.display = 'flex';
+  }
+}
+
+function closeTrafficImportModal() {
+  const modal = document.getElementById('traffic-import-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+function parseTrafficCsvLine(line, delim) {
+  const out = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === delim && !inQuotes) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function normalizeCsvDateStr(raw) {
+  const s = String(raw || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  return '';
+}
+
+function parseTrafficCsvText(csvText) {
+  const rawLines = String(csvText || '')
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith('#'));
+  if (rawLines.length < 2) return [];
+
+  const first = rawLines[0];
+  const delim = first.includes(';') && !first.includes(',') ? ';' : (first.includes('\t') && !first.includes(',') ? '\t' : ',');
+  const headers = parseTrafficCsvLine(first, delim).map(h => h.toLowerCase().replace(/\s+/g, ' ').trim());
+
+  const findCol = (preds) => headers.findIndex(h => preds.some(p => h === p || h.includes(p)));
+  const dateIdx = findCol(['date', 'day', 'dato']);
+  const visitsIdx = findCol(['visits', 'sessions', 'visitors', 'clicks', 'views', 'pageviews', 'users', 'besøk']);
+  const pathIdx = findCol(['page path', 'landing page', 'page', 'path', 'url']);
+  const channelIdx = findCol(['channel', 'default channel', 'source / medium', 'source', 'medium', 'kanal']);
+  const countryIdx = findCol(['country', 'land']);
+
+  if (dateIdx === -1 || visitsIdx === -1) return [];
+
+  const entries = [];
+  for (let i = 1; i < rawLines.length; i++) {
+    const cols = parseTrafficCsvLine(rawLines[i], delim);
+    const date = normalizeCsvDateStr(cols[dateIdx]);
+    if (!date) continue;
+    const rawNum = String(cols[visitsIdx] || '').replace(/[^\d.-]/g, '');
+    const visits = Math.round(Number(rawNum) || 0);
+    if (visits <= 0) continue;
+
+    let path = pathIdx !== -1 ? String(cols[pathIdx] || '/').trim() : '/';
+    if (/^https?:\/\//i.test(path)) {
+      try { path = new URL(path).pathname || '/'; } catch { path = '/'; }
+    }
+    if (!path.startsWith('/')) path = '/' + path;
+
+    const channel = channelIdx !== -1 ? String(cols[channelIdx] || '').trim() : 'direct';
+    const country = countryIdx !== -1 ? String(cols[countryIdx] || '').trim() : 'NO';
+    entries.push({ date, visits, path, channel, country });
+  }
+  return entries;
+}
+
+function handleTrafficCsvSelected(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const entries = parseTrafficCsvText(reader.result);
+    pendingTrafficCsvEntries = entries;
+    const preview = document.getElementById('traffic-import-preview');
+    const btn = document.getElementById('traffic-import-submit-btn');
+    if (!entries.length) {
+      if (preview) {
+        preview.classList.remove('hidden');
+        preview.innerHTML = `<div class="text-rose-600 font-medium">Could not find valid <code>date</code> and <code>visits / sessions / clicks / views</code> columns in this CSV.</div>`;
+      }
+      if (btn) btn.disabled = true;
+      return;
+    }
+    const totalVisits = entries.reduce((s, e) => s + e.visits, 0);
+    const dates = entries.map(e => e.date).sort();
+    const cappedNote = totalVisits > 10000 ? ' (capped at 10,000 events per import)' : '';
+    if (preview) {
+      preview.classList.remove('hidden');
+      preview.innerHTML = `
+        <div class="font-semibold text-slate-900">Ready to import ${totalVisits.toLocaleString('en-US')} visits${cappedNote}</div>
+        <div class="text-[11px] text-slate-600">${entries.length} CSV rows · Date range: <strong>${dates[0]}</strong> → <strong>${dates[dates.length - 1]}</strong> · Domain: <strong>${escHomeHtml(activeTrafficDomain)}</strong></div>
+      `;
+    }
+    if (btn) btn.disabled = false;
+  };
+  reader.readAsText(file);
+}
+
+async function submitTrafficCsvImport() {
+  if (!pendingTrafficCsvEntries.length) return;
+  const btn = document.getElementById('traffic-import-submit-btn');
+  const domain = activeTrafficDomain;
+  if (btn) { btn.disabled = true; btn.textContent = 'Importing...'; }
+  try {
+    const r = await fetch('/api/traffic-import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain, entries: pendingTrafficCsvEntries })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data?.ok) {
+      throw new Error(data?.error || 'Import failed');
+    }
+
+    let inserted = data.inserted || 0;
+    if (data.setupRequired && Array.isArray(data.rows)) {
+      const client = typeof initSupabaseClient === 'function' ? initSupabaseClient() : null;
+      if (!client) throw new Error('Supabase is not configured');
+      for (let i = 0; i < data.rows.length; i += 500) {
+        const chunk = data.rows.slice(i, i + 500);
+        const { error } = await client.from('traffic_events').insert(chunk);
+        if (error) throw new Error(error.message);
+        inserted += chunk.length;
+      }
+    }
+
+    Object.keys(trafficLiveCache || {}).forEach(k => {
+      if (k.startsWith(`${domain}|`)) delete trafficLiveCache[k];
+    });
+    closeTrafficImportModal();
+    if (typeof showToast === 'function') showToast(`Imported ${inserted.toLocaleString('en-US')} historic visits for ${domain}`, 'success');
+    await fetchTrafficForActiveDomain({ force: true, manual: true });
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err?.message || 'Traffic CSV import failed', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Import Historic Data'; }
   }
 }
 
@@ -14560,8 +14750,16 @@ function renderTrafficView(opts = {}) {
       pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-colors';
       pillEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Checking...</span>';
     } else if (cached.hasEvents) {
+      let lastLabel = 'Live';
+      if (cached.lastEventAt) {
+        const d = new Date(cached.lastEventAt);
+        if (!isNaN(d.getTime())) {
+          lastLabel = `Live · Last ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+          pillEl.title = `Last event received: ${d.toLocaleString()}`;
+        }
+      }
       pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100/70 transition-colors';
-      pillEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Live</span>';
+      pillEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${lastLabel}</span>`;
     } else {
       pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80 hover:bg-amber-100/70 transition-colors';
       pillEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>No visits yet · Setup →</span>';
