@@ -4064,9 +4064,9 @@ function inferAiFeatureName(url, bodyObj) {
   const origFetch = window.fetch.bind(window);
   window.fetch = async function(input, init) {
     const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-    const isPureAi = url.includes('/api/gemini-assist') || url.includes('/api/aeo-check');
-    const isKwc = url.includes('/api/keyword-catcher-scan');
-    if (!isPureAi && !isKwc) {
+    const isPureAi = url.includes('/api/gemini-assist');
+    const isHybridAi = url.includes('/api/keyword-catcher-scan') || url.includes('/api/aeo-check');
+    if (!isPureAi && !isHybridAi) {
       return origFetch(input, init);
     }
 
@@ -4091,7 +4091,7 @@ function inferAiFeatureName(url, bodyObj) {
     }
 
     let nextInit = init;
-    if (paused && isKwc && init && typeof init.body === 'string') {
+    if (paused && isHybridAi && init && typeof init.body === 'string') {
       try {
         const cloned = { ...bodyObj, geminiApiKey: '', aiPaused: true };
         nextInit = { ...init, body: JSON.stringify(cloned) };
@@ -12956,10 +12956,28 @@ function sendSuggestedPromptsToAeo() {
   const sugs = snap?.keyword_suggestions || [];
   openApp('aeo-seo');
   switchAeoTab('prompts');
-  toggleLiveAeoPanel(true);
-  const pArea = document.getElementById('aeo-live-prompts');
-  if (pArea && sugs.length > 0) {
-    pArea.value = sugs.slice(0, 6).join('\n');
+  let added = 0;
+  sugs.slice(0, 6).forEach(q => {
+    const clean = String(q || '').trim();
+    if (!clean) return;
+    if (!aeoSeoEntries.some(e => String(e.query || '').toLowerCase() === clean.toLowerCase())) {
+      aeoSeoEntries.push({
+        id: Date.now() + Math.floor(Math.random() * 10000),
+        query: clean,
+        intent: 'Commercial',
+        aeoScore: 0,
+        seoScore: 0,
+        seoPos: 0,
+        engine: 'Gemini',
+        cited: 'Not Cited'
+      });
+      added++;
+    }
+  });
+  if (added > 0) {
+    if (typeof renderAeoSeoView === 'function') renderAeoSeoView();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+    if (typeof showToast === 'function') showToast(`Added ${added} suggested prompt${added === 1 ? '' : 's'} to AEO`, 'success');
   }
   const domEl = document.getElementById('aeo-live-domain');
   if (domEl && snap?.primaryDomain && !domEl.value.trim()) {
@@ -12973,43 +12991,61 @@ function toggleLiveAeoPanel(force = null) {
   const show = force === null ? panel.classList.contains('hidden') : Boolean(force);
   panel.classList.toggle('hidden', !show);
   if (show) {
-    const savedKey = localStorage.getItem('modu_gemini_key') || '';
-    const keyInput = document.getElementById('aeo-live-apikey');
-    if (keyInput && savedKey && !keyInput.value) keyInput.value = savedKey;
     const domEl = document.getElementById('aeo-live-domain');
     if (domEl && !domEl.value.trim()) {
       const seoDom = (document.getElementById('audit-primary-domain')?.value || '').trim();
       const snapDom = (typeof getLatestSearchSnapshot === 'function' ? getLatestSearchSnapshot()?.primaryDomain : '') || '';
       const aeoSnapDom = (typeof aeoReportRuns !== 'undefined' && aeoReportRuns.length ? aeoReportRuns[aeoReportRuns.length - 1]?.primaryDomain : '') || '';
-      const fallbackDom = seoDom || snapDom || aeoSnapDom || (typeof activeTrafficDomain !== 'undefined' ? activeTrafficDomain : '');
+      const fallbackDom = seoDom || snapDom || aeoSnapDom || (typeof activeTrafficDomain !== 'undefined' ? activeTrafficDomain : '') || workspaceSettings?.website || 'bxlogistics.no';
       if (fallbackDom) domEl.value = fallbackDom;
+    }
+    const brandEl = document.getElementById('aeo-live-brand');
+    if (brandEl && !brandEl.value.trim() && workspaceSettings?.name) {
+      brandEl.value = workspaceSettings.name;
+    }
+    const hintEl = document.getElementById('aeo-saved-prompts-hint');
+    if (hintEl) {
+      const cnt = (aeoSeoEntries || []).filter(e => String(e.query || '').trim()).length;
+      hintEl.textContent = `Using ${cnt} saved prompt${cnt === 1 ? '' : 's'} from Prompts tab`;
     }
     if (typeof prefillAeoCompetitors === 'function') prefillAeoCompetitors();
   }
 }
 
 async function runLiveAeoScan() {
-  const primaryDomain = (document.getElementById('aeo-live-domain')?.value || '').trim();
-  const brandName = (document.getElementById('aeo-live-brand')?.value || '').trim();
-  const competitorDomains = (document.getElementById('aeo-live-competitors')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
-  syncCompetitorDomainsAcrossApps(competitorDomains, 'AEO');
-  const geminiApiKey = (document.getElementById('aeo-live-apikey')?.value || '').trim();
-  const prompts = (document.getElementById('aeo-live-prompts')?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const savedPrompts = (aeoSeoEntries || []).map(e => String(e.query || '').trim()).filter(Boolean);
   const statusEl = document.getElementById('aeo-live-status');
   const btn = document.getElementById('aeo-live-run-btn');
+  const hdrBtn = document.getElementById('aeo-header-run-btn');
   const resEl = document.getElementById('aeo-live-results');
 
-  if (geminiApiKey) localStorage.setItem('modu_gemini_key', geminiApiKey);
-  if (prompts.length === 0) {
-    if (statusEl) statusEl.textContent = 'Add at least one prompt.';
+  if (savedPrompts.length === 0) {
+    if (typeof switchAeoTab === 'function') switchAeoTab('prompts');
+    if (typeof toggleAeoSeoForm === 'function') toggleAeoSeoForm(true);
+    if (typeof showToast === 'function') showToast('Add at least one saved prompt in Prompts tab first', 'info');
+    if (statusEl) statusEl.textContent = 'Add at least one saved prompt.';
     return;
   }
 
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Scanning Gemini...';
-  }
-  if (statusEl) statusEl.textContent = `Running ${prompts.length} prompt(s) with Google Search Grounding...`;
+  toggleLiveAeoPanel(true);
+
+  const domEl = document.getElementById('aeo-live-domain');
+  const primaryDomain = (domEl?.value || '').trim()
+    || (typeof activeTrafficDomain !== 'undefined' ? activeTrafficDomain : '')
+    || workspaceSettings?.website
+    || 'bxlogistics.no';
+  const brandName = (document.getElementById('aeo-live-brand')?.value || '').trim()
+    || workspaceSettings?.name
+    || primaryDomain.split('.')[0];
+  const competitorDomains = (document.getElementById('aeo-live-competitors')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (typeof syncCompetitorDomainsAcrossApps === 'function') syncCompetitorDomainsAcrossApps(competitorDomains, 'AEO');
+  const geminiApiKey = (typeof getSavedGeminiKeyForAssist === 'function' ? getSavedGeminiKeyForAssist() : '')
+    || (localStorage.getItem('modu_gemini_key') || '').trim();
+  const prompts = savedPrompts.slice(0, 12);
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Scanning...'; }
+  if (hdrBtn) { hdrBtn.disabled = true; hdrBtn.textContent = 'Scanning...'; }
+  if (statusEl) statusEl.textContent = `Scanning ${prompts.length} saved prompt${prompts.length === 1 ? '' : 's'}...`;
   document.getElementById('aeo-loading-skeleton')?.classList.remove('hidden');
 
   try {
@@ -13021,6 +13057,7 @@ async function runLiveAeoScan() {
     const data = await resp.json();
     if (!resp.ok || !data.ok) {
       if (statusEl) statusEl.textContent = data.error || 'AEO scan failed';
+      if (typeof showToast === 'function') showToast(data.error || 'AEO scan failed', 'error');
       return;
     }
 
@@ -13105,7 +13142,11 @@ async function runLiveAeoScan() {
     document.getElementById('aeo-loading-skeleton')?.classList.add('hidden');
     if (btn) {
       btn.disabled = false;
-      btn.textContent = 'Run Live AEO Scan';
+      btn.textContent = 'Run Scan';
+    }
+    if (hdrBtn) {
+      hdrBtn.disabled = false;
+      hdrBtn.textContent = 'Run Scan';
     }
   }
 }

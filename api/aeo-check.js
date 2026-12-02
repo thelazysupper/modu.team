@@ -72,6 +72,79 @@ async function runGeminiPrompt(prompt, apiKey) {
   return { error: lastErr || 'Gemini request failed', text: '', groundingChunks: [], webSearchQueries: [] };
 }
 
+async function fetchSitemapUrlsForAeo(domain) {
+  if (!domain) return [];
+  try {
+    const r = await fetch(`https://${domain}/sitemap.xml`, {
+      headers: { 'User-Agent': 'ModuAEO/1.0' },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (!r.ok) return [];
+    const xml = await r.text();
+    const urls = [];
+    const re = /<loc>\s*(https?:\/\/[^<\s]+)\s*<\/loc>/gi;
+    let m;
+    while ((m = re.exec(xml)) !== null && urls.length < 300) {
+      urls.push(m[1]);
+    }
+    return urls;
+  } catch {
+    return [];
+  }
+}
+
+async function runKeylessWebPrompt(prompt, primaryDomain, sitemapUrls) {
+  const groundingChunks = [];
+  const snippets = [];
+  try {
+    const r = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(prompt)}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ModuAEO/1.0)' },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (r.ok) {
+      const html = await r.text();
+      const linkRe = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+      const snipRe = /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+      const links = [];
+      let m;
+      while ((m = linkRe.exec(html)) !== null && links.length < 8) {
+        let rawUrl = m[1];
+        const uddg = rawUrl.match(/uddg=([^&]+)/);
+        if (uddg) {
+          try { rawUrl = decodeURIComponent(uddg[1]); } catch {}
+        }
+        const title = m[2].replace(/<[^>]+>/g, '').trim();
+        if (/^https?:\/\//i.test(rawUrl)) links.push({ uri: rawUrl, title });
+      }
+      let sIdx = 0;
+      while ((m = snipRe.exec(html)) !== null && sIdx < links.length) {
+        snippets.push(m[1].replace(/<[^>]+>/g, '').trim());
+        sIdx++;
+      }
+      links.forEach((lk, idx) => {
+        groundingChunks.push({ web: { uri: lk.uri, title: lk.title } });
+        snippets.push(`${lk.title} (${lk.uri})`);
+      });
+    }
+  } catch {}
+
+  if (primaryDomain && Array.isArray(sitemapUrls) && sitemapUrls.length) {
+    const words = prompt.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+    const matched = sitemapUrls.find(u => words.some(w => u.toLowerCase().includes(w)));
+    if (matched && !groundingChunks.some(c => c.web.uri === matched)) {
+      groundingChunks.push({ web: { uri: matched, title: `${primaryDomain} matching page` } });
+      snippets.push(`${primaryDomain} ${matched}`);
+    }
+  }
+
+  return {
+    text: snippets.join(' — '),
+    groundingChunks,
+    webSearchQueries: [prompt],
+    error: ''
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -80,13 +153,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Use POST' });
 
   const body = req.body || {};
-  const apiKey = String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
-    return res.status(400).json({
-      ok: false,
-      error: 'Missing GEMINI_API_KEY. Add it to Vercel env vars or paste a free Gemini API key in the scan panel.'
-    });
-  }
+  const apiKey = body.aiPaused ? '' : String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
 
   const primaryDomain = normalizeHost(body.primaryDomain);
   const brandName = String(body.brandName || primaryDomain.split('.')[0] || '').trim();
@@ -107,7 +174,7 @@ export default async function handler(req, res) {
     .slice(0, 12);
 
   if (prompts.length === 0) {
-    return res.status(400).json({ ok: false, error: 'Provide at least 1 prompt to run' });
+    return res.status(400).json({ ok: false, error: 'Provide at least 1 saved prompt to run' });
   }
 
   const entities = [];
@@ -129,11 +196,15 @@ export default async function handler(req, res) {
     });
   });
 
-  // Batch 2 prompts at a time with a 1.1s pause to stay well inside Gemini free-tier RPM
+  const sitemapUrls = !apiKey && primaryDomain ? await fetchSitemapUrlsForAeo(primaryDomain) : [];
+
+  // Batch 2 prompts at a time with a 1.1s pause when using Gemini
   const aeoResults = [];
   for (let i = 0; i < prompts.length; i += 2) {
     const batch = prompts.slice(i, i + 2);
-    const batchResponses = await Promise.all(batch.map(p => runGeminiPrompt(p, apiKey)));
+    const batchResponses = await Promise.all(
+      batch.map(p => apiKey ? runGeminiPrompt(p, apiKey) : runKeylessWebPrompt(p, primaryDomain, sitemapUrls))
+    );
 
     batchResponses.forEach((resp, bIdx) => {
       const prompt = batch[bIdx];
