@@ -88,7 +88,7 @@ export default async function handler(req, res) {
     let inserted = 0;
     for (let i = 0; i < rows.length; i += chunkSize) {
       const chunk = rows.slice(i, i + chunkSize);
-      const r = await fetch(`${url}/rest/1/traffic_events`, {
+      const r = await fetch(`${url}/rest/v1/traffic_events`, {
         method: 'POST',
         headers: {
           apikey: key,

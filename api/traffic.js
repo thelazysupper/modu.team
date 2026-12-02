@@ -393,7 +393,7 @@ function aggregateTrafficRows(rows, range) {
 }
 
 async function fetchSupabaseBatch(url, key, queryPath) {
-  const r = await fetch(`${url}/rest/1/traffic_events?${queryPath}`, {
+  const r = await fetch(`${url}/rest/v1/traffic_events?${queryPath}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` }
   });
   if (!r.ok) {
