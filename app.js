@@ -3622,13 +3622,435 @@ function openApp(appId) {
     document.getElementById('view-app-detail').classList.remove('hidden');
     document.getElementById('active-app-breadcrumb').textContent = app.title;
     document.getElementById('active-app-title').textContent = app.title;
-    document.getElementById('active-app-desc').textContent = app.description;
-    document.getElementById('active-app-status').textContent = app.status;
-    document.getElementById('active-app-empty-title').textContent = `${app.title} Workspace`;
+    document.getElementById('active-app-desc').textContent = app.description || '';
+    document.getElementById('active-app-status').textContent = app.status || 'Active';
+    const customWrap = document.getElementById('custom-app-workspace');
+    const emptyWrap = document.getElementById('app-detail-empty-fallback');
+    if (app.isCustom && customWrap) {
+      if (emptyWrap) emptyWrap.classList.add('hidden');
+      customWrap.classList.remove('hidden');
+      renderCustomAppView(app);
+    } else {
+      if (customWrap) customWrap.classList.add('hidden');
+      if (emptyWrap) emptyWrap.classList.remove('hidden');
+      document.getElementById('active-app-empty-title').textContent = `${app.title} Workspace`;
+    }
     syncRouteUrl(`/apps/${app.id}`);
   }
 
   setActiveNavHighlight(`side-app-${app.id}`);
+}
+
+const CUSTOM_APPS_STORAGE_KEY = 'modu_custom_apps_v1';
+
+function getCustomAppsList() {
+  return apps.filter(a => a.isCustom);
+}
+
+function persistCustomAppsLocal() {
+  try {
+    window.localStorage.setItem(CUSTOM_APPS_STORAGE_KEY, JSON.stringify(getCustomAppsList()));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function loadCustomAppsFromStorage() {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_APPS_STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(list)) {
+      list.forEach(ca => {
+        if (ca && ca.id && !apps.some(a => a.id === ca.id)) {
+          apps.push({
+            ...ca,
+            isCustom: true,
+            illustration: ca.illustration || illustrations.channels,
+            actionType: 'open'
+          });
+        }
+      });
+    }
+  } catch {}
+}
+loadCustomAppsFromStorage();
+
+function openCreateAppModal(editAppId = null) {
+  const modal = document.getElementById('create-app-modal');
+  const titleEl = document.getElementById('create-app-modal-title');
+  const btnEl = document.getElementById('create-app-submit-btn');
+  const editEl = document.getElementById('new-app-edit-id');
+  const nameEl = document.getElementById('new-app-name');
+  const descEl = document.getElementById('new-app-desc');
+  const grpEl = document.getElementById('new-app-group');
+  if (!modal) return;
+
+  if (grpEl) {
+    grpEl.innerHTML = `<option value="">Ungrouped</option>` + (appGroups || []).map(g => `<option value="${g.id}">${escHomeHtml(g.name)}</option>`).join('');
+  }
+
+  const editing = editAppId ? apps.find(a => a.id === editAppId && a.isCustom) : null;
+  if (editEl) editEl.value = editing ? editing.id : '';
+  if (titleEl) titleEl.textContent = editing ? `Edit ${editing.title}` : 'Create New App';
+  if (btnEl) btnEl.textContent = editing ? 'Save Changes' : 'Create App';
+  if (nameEl) nameEl.value = editing ? editing.title : '';
+  if (descEl) descEl.value = editing ? (editing.description || '') : '';
+  if (grpEl) grpEl.value = editing && editing.groupId ? String(editing.groupId) : (appGroups[0]?.id ? String(appGroups[0].id) : '');
+
+  const layoutVal = editing?.layout || 'dashboard';
+  document.querySelectorAll('input[name="new-app-layout"]').forEach(r => { r.checked = r.value === layoutVal; });
+
+  const feats = Array.isArray(editing?.features) ? editing.features : ['kpis', 'search', 'csv'];
+  document.querySelectorAll('input[name="new-app-feature"]').forEach(c => { c.checked = feats.includes(c.value); });
+
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+  setTimeout(() => nameEl?.focus(), 40);
+}
+
+function closeCreateAppModal() {
+  const modal = document.getElementById('create-app-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+function saveCustomAppFromModal() {
+  const editId = (document.getElementById('new-app-edit-id')?.value || '').trim();
+  const title = (document.getElementById('new-app-name')?.value || '').trim();
+  const desc = (document.getElementById('new-app-desc')?.value || '').trim();
+  const grpRaw = document.getElementById('new-app-group')?.value || '';
+  const groupId = grpRaw ? Number(grpRaw) : null;
+  const layout = document.querySelector('input[name="new-app-layout"]:checked')?.value || 'dashboard';
+  const features = Array.from(document.querySelectorAll('input[name="new-app-feature"]:checked')).map(c => c.value);
+
+  if (!title) {
+    if (typeof showToast === 'function') showToast('Enter an app name', 'info');
+    document.getElementById('new-app-name')?.focus();
+    return;
+  }
+
+  let targetApp = editId ? apps.find(a => a.id === editId && a.isCustom) : null;
+  if (targetApp) {
+    targetApp.title = title;
+    targetApp.description = desc || `${layout.charAt(0).toUpperCase() + layout.slice(1)} workspace`;
+    targetApp.groupId = groupId;
+    targetApp.layout = layout;
+    targetApp.features = features;
+  } else {
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
+    const id = `app-${slug}-${Date.now().toString(36).slice(-4)}`;
+    const illMap = {
+      dashboard: illustrations.budget || illustrations.channels,
+      kanban: illustrations.leads || illustrations.channels,
+      table: illustrations.contacts || illustrations.channels,
+      notes: illustrations.assistant || illustrations.channels
+    };
+    targetApp = {
+      id,
+      groupId,
+      title,
+      status: 'Active',
+      description: desc || `Custom ${layout} workspace`,
+      illustration: illMap[layout] || illustrations.channels,
+      actionType: 'open',
+      isCustom: true,
+      layout,
+      features,
+      items: [],
+      notes: '',
+      aiSummary: ''
+    };
+    apps.push(targetApp);
+  }
+
+  persistCustomAppsLocal();
+  closeCreateAppModal();
+  if (typeof renderSidebarApps === 'function') renderSidebarApps();
+  if (typeof renderCards === 'function') renderCards();
+  if (typeof showToast === 'function') showToast(editId ? `Updated ${targetApp.title}` : `Created ${targetApp.title}`, 'success');
+  openApp(targetApp.id);
+}
+
+function deleteCustomApp(appId) {
+  const idx = apps.findIndex(a => a.id === appId && a.isCustom);
+  if (idx === -1) return;
+  const name = apps[idx].title;
+  apps.splice(idx, 1);
+  persistCustomAppsLocal();
+  if (typeof renderSidebarApps === 'function') renderSidebarApps();
+  if (typeof renderCards === 'function') renderCards();
+  if (typeof showToast === 'function') showToast(`Deleted ${name}`, 'success');
+  openHub();
+}
+
+let customAppSearchQuery = '';
+function renderCustomAppView(app) {
+  const wrap = document.getElementById('custom-app-workspace');
+  if (!wrap || !app) return;
+  const items = Array.isArray(app.items) ? app.items : (app.items = []);
+  const feats = Array.isArray(app.features) ? app.features : [];
+  const hasKpis = feats.includes('kpis') || app.layout === 'dashboard';
+  const hasSearch = feats.includes('search');
+  const hasCsv = feats.includes('csv');
+  const hasAi = feats.includes('ai');
+  const hasNotesPanel = feats.includes('notes_panel') || app.layout === 'notes';
+
+  const q = customAppSearchQuery.trim().toLowerCase();
+  const filtered = q
+    ? items.filter(it => String(it.title || '').toLowerCase().includes(q) || String(it.tag || '').toLowerCase().includes(q) || String(it.status || '').toLowerCase().includes(q))
+    : items;
+
+  const doneCount = items.filter(it => it.status === 'Done').length;
+  const progCount = items.filter(it => it.status === 'In Progress').length;
+  const totalVal = items.reduce((s, it) => s + (Number(it.value) || 0), 0);
+
+  const kpiHtml = hasKpis ? `
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Total Items</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${items.length}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">In Progress</div>
+        <div class="text-2xl font-bold text-sky-600 tabular-nums mt-1">${progCount}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Done</div>
+        <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${doneCount}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Total Value</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${totalVal.toLocaleString('en-US')}</div>
+      </div>
+    </div>
+  ` : '';
+
+  const toolbarHtml = `
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        ${hasSearch ? `<input type="text" value="${escHomeHtml(customAppSearchQuery)}" oninput="customAppSearchQuery=this.value;renderCustomAppView(apps.find(a=>a.id==='${app.id}'))" placeholder="Filter items..." class="h-8 w-52 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />` : ''}
+        <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium capitalize">${app.layout || 'dashboard'} layout</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        ${hasAi ? `<button type="button" id="custom-app-ai-btn" onclick="runCustomAppAiAssist('${app.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">✦ AI Assist</button>` : ''}
+        ${hasCsv ? `<button type="button" onclick="exportCustomAppCsv('${app.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Export .csv</button>` : ''}
+        <button type="button" onclick="openCreateAppModal('${app.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Edit Layout</button>
+        <button type="button" onclick="deleteCustomApp('${app.id}')" class="h-8 px-2.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-xs font-medium text-rose-600">Delete</button>
+      </div>
+    </div>
+  `;
+
+  const addItemBar = `
+    <form onsubmit="event.preventDefault();addCustomAppItem('${app.id}')" class="rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 flex flex-wrap items-center gap-2">
+      <input id="custom-app-item-title" type="text" placeholder="${app.layout === 'notes' ? 'Add checklist task...' : 'Add new item title...'}" class="flex-1 min-w-[180px] h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+      <input id="custom-app-item-tag" type="text" placeholder="Tag / Owner" class="w-32 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none" />
+      <input id="custom-app-item-val" type="number" placeholder="Value" class="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 tabular-nums focus:outline-none" />
+      <select id="custom-app-item-status" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800">
+        <option value="To Do">To Do</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Done">Done</option>
+      </select>
+      <button type="submit" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add</button>
+    </form>
+  `;
+
+  let bodyHtml = '';
+  if (app.layout === 'kanban') {
+    const cols = ['To Do', 'In Progress', 'Done'];
+    bodyHtml = `
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        ${cols.map(col => {
+          const colItems = filtered.filter(it => (it.status || 'To Do') === col);
+          return `
+            <div class="rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-3.5 space-y-2.5 min-h-[260px]">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-semibold text-slate-800">${col}</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 tabular-nums">${colItems.length}</span>
+              </div>
+              <div class="space-y-2">
+                ${colItems.map(it => `
+                  <div class="rounded-xl border border-slate-200 bg-white p-3 card-shadow space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="text-xs font-semibold text-slate-900">${escHomeHtml(it.title)}</div>
+                      <button type="button" onclick="deleteCustomAppItem('${app.id}', '${it.id}')" class="text-[11px] text-slate-400 hover:text-rose-600">✕</button>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                      <span class="text-slate-500">${it.tag ? escHomeHtml(it.tag) : ''}${it.value ? ` · ${Number(it.value).toLocaleString('en-US')}` : ''}</span>
+                      <select onchange="updateCustomAppItemStatus('${app.id}', '${it.id}', this.value)" class="h-6 px-1.5 rounded border border-slate-200 bg-slate-50 text-[10px] font-medium text-slate-700">
+                        ${cols.map(c2 => `<option value="${c2}" ${c2 === col ? 'selected' : ''}>${c2}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                `).join('') || `<div class="py-8 text-center text-[11px] text-slate-400">No cards</div>`}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } else if (app.layout === 'notes') {
+    bodyHtml = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 text-xs font-semibold text-slate-900">Checklist (${doneCount}/${items.length} done)</div>
+        <div class="divide-y divide-slate-100">
+          ${filtered.map(it => `
+            <div class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70">
+              <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" ${it.status === 'Done' ? 'checked' : ''} onchange="updateCustomAppItemStatus('${app.id}', '${it.id}', this.checked ? 'Done' : 'To Do')" class="rounded border-slate-300" />
+                <span class="text-xs font-medium ${it.status === 'Done' ? 'line-through text-slate-400' : 'text-slate-900'} truncate">${escHomeHtml(it.title)}</span>
+              </label>
+              <div class="flex items-center gap-2 shrink-0 text-[11px]">
+                ${it.tag ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escHomeHtml(it.tag)}</span>` : ''}
+                <button type="button" onclick="deleteCustomAppItem('${app.id}', '${it.id}')" class="text-slate-400 hover:text-rose-600">✕</button>
+              </div>
+            </div>
+          `).join('') || `<div class="p-8 text-center text-xs text-slate-400">No tasks yet. Add one above.</div>`}
+        </div>
+      </div>
+    `;
+  } else {
+    bodyHtml = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/80 text-[11px] text-slate-500">
+                <th class="py-3 px-4 font-medium">Item</th>
+                <th class="py-3 px-4 font-medium">Tag / Owner</th>
+                <th class="py-3 px-4 font-medium">Status</th>
+                <th class="py-3 px-4 font-medium text-right">Value</th>
+                <th class="py-3 px-4 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map(it => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="py-3 px-4 font-semibold text-slate-900">${escHomeHtml(it.title)}</td>
+                  <td class="py-3 px-4 text-slate-600">${it.tag ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px]">${escHomeHtml(it.tag)}</span>` : '—'}</td>
+                  <td class="py-3 px-4">
+                    <select onchange="updateCustomAppItemStatus('${app.id}', '${it.id}', this.value)" class="h-7 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-800">
+                      ${['To Do', 'In Progress', 'Done'].map(s => `<option value="${s}" ${s === (it.status || 'To Do') ? 'selected' : ''}>${s}</option>`).join('')}
+                    </select>
+                  </td>
+                  <td class="py-3 px-4 text-right tabular-nums text-slate-700">${it.value ? Number(it.value).toLocaleString('en-US') : '—'}</td>
+                  <td class="py-3 px-4 text-right">
+                    <button type="button" onclick="deleteCustomAppItem('${app.id}', '${it.id}')" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-[11px] text-rose-600">✕</button>
+                  </td>
+                </tr>
+              `).join('') || `<tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">No items yet. Add your first item above.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  const aiBoxHtml = (hasAi && app.aiSummary) ? `
+    <div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-xs text-indigo-950 space-y-1">
+      <div class="text-[11px] font-bold uppercase text-indigo-700">AI Assist Summary</div>
+      <div class="leading-relaxed whitespace-pre-line">${escHomeHtml(app.aiSummary)}</div>
+    </div>
+  ` : '';
+
+  const notesHtml = hasNotesPanel ? `
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-2">
+      <div class="text-xs font-semibold text-slate-900">Workspace Notes</div>
+      <textarea oninput="updateCustomAppNotes('${app.id}', this.value)" rows="4" placeholder="Write notes, goals, or documentation for ${escHomeHtml(app.title)}..." class="w-full p-3 rounded-xl border border-slate-200 bg-[#fbfcfd] text-xs text-slate-800 focus:outline-none focus:border-slate-400">${escHomeHtml(app.notes || '')}</textarea>
+    </div>
+  ` : '';
+
+  wrap.innerHTML = `${toolbarHtml}${kpiHtml}${aiBoxHtml}${addItemBar}${bodyHtml}${notesHtml}`;
+}
+
+function addCustomAppItem(appId) {
+  const app = apps.find(a => a.id === appId && a.isCustom);
+  if (!app) return;
+  const titleEl = document.getElementById('custom-app-item-title');
+  const tagEl = document.getElementById('custom-app-item-tag');
+  const valEl = document.getElementById('custom-app-item-val');
+  const stEl = document.getElementById('custom-app-item-status');
+  const title = (titleEl?.value || '').trim();
+  if (!title) { titleEl?.focus(); return; }
+  app.items = Array.isArray(app.items) ? app.items : [];
+  app.items.unshift({
+    id: `it_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    title,
+    tag: (tagEl?.value || '').trim(),
+    value: Number(valEl?.value) || 0,
+    status: stEl?.value || 'To Do',
+    createdAt: new Date().toISOString()
+  });
+  persistCustomAppsLocal();
+  renderCustomAppView(app);
+}
+
+function updateCustomAppItemStatus(appId, itemId, status) {
+  const app = apps.find(a => a.id === appId && a.isCustom);
+  const item = app?.items?.find(i => i.id === itemId);
+  if (!item) return;
+  item.status = status;
+  persistCustomAppsLocal();
+  renderCustomAppView(app);
+}
+
+function deleteCustomAppItem(appId, itemId) {
+  const app = apps.find(a => a.id === appId && a.isCustom);
+  if (!app) return;
+  app.items = (app.items || []).filter(i => i.id !== itemId);
+  persistCustomAppsLocal();
+  renderCustomAppView(app);
+}
+
+function updateCustomAppNotes(appId, text) {
+  const app = apps.find(a => a.id === appId && a.isCustom);
+  if (!app) return;
+  app.notes = text;
+  persistCustomAppsLocal();
+}
+
+function exportCustomAppCsv(appId) {
+  const app = apps.find(a => a.id === appId && a.isCustom);
+  if (!app) return;
+  const rows = [['Title', 'Tag', 'Status', 'Value', 'Created']];
+  (app.items || []).forEach(it => {
+    rows.push([it.title || '', it.tag || '', it.status || '', String(it.value || 0), it.createdAt || '']);
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${app.id}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function runCustomAppAiAssist(appId) {
+  const app = apps.find(a => a.id === appId && a.isCustom);
+  if (!app) return;
+  const btn = document.getElementById('custom-app-ai-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Thinking...'; }
+  try {
+    const r = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'chat',
+        message: `Summarize the current state and suggest 3 concise next actions for the custom app "${app.title}" (${app.layout} layout). Items: ${JSON.stringify((app.items || []).slice(0, 20))}`,
+        geminiApiKey: typeof getSavedGeminiKeyForAssist === 'function' ? getSavedGeminiKeyForAssist() : ''
+      })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data?.ok) throw new Error(data?.error || 'AI assist failed');
+    app.aiSummary = data.reply || data.text || 'Summary ready.';
+    persistCustomAppsLocal();
+    renderCustomAppView(app);
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err?.message || 'AI assist failed', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✦ AI Assist'; }
+  }
 }
 
 let wishlistStatusFilter = 'all';
@@ -16542,6 +16964,7 @@ function getWorkspaceSnapshot() {
     homeDashboardLayout,
     appGroups,
     appGroupMap,
+    customApps: typeof getCustomAppsList === 'function' ? getCustomAppsList() : [],
     appGroupsMigratedV2,
     buyerIntentAccounts,
     buyerIntentConfig,
@@ -16621,6 +17044,21 @@ function applyWorkspaceSnapshot(snap) {
           }
         });
       }
+    }
+    if (Array.isArray(snap.customApps)) {
+      for (let i = apps.length - 1; i >= 0; i--) {
+        if (apps[i].isCustom) apps.splice(i, 1);
+      }
+      snap.customApps.forEach(ca => {
+        if (ca && ca.id && !apps.some(a => a.id === ca.id)) {
+          apps.push({
+            ...ca,
+            isCustom: true,
+            illustration: ca.illustration || illustrations.channels,
+            actionType: 'open'
+          });
+        }
+      });
     }
     renderSidebarApps();
     renderCards();
