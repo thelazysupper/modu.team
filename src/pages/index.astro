@@ -3413,6 +3413,37 @@ notify pgrst, 'reload schema';</pre>
         </div>
       </section>
 
+      <!-- VIEW: CAMPAIGNS -->
+      <section id="view-campaigns" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+              </svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Campaigns</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label class="inline-flex items-center gap-2 px-3 h-8 rounded-lg border border-slate-200 bg-white cursor-pointer select-none">
+              <span class="text-xs font-medium text-slate-700">Ad Safe Guards</span>
+              <input id="camp-safeguard-toggle" type="checkbox" checked onchange="toggleCampaignSafeGuards(this.checked)" class="sr-only peer" />
+              <span class="relative w-8 h-4.5 bg-slate-200 rounded-full peer-checked:bg-emerald-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3.5 after:h-3.5 after:bg-white after:rounded-full after:shadow-xs after:transition-transform peer-checked:after:translate-x-3.5"></span>
+            </label>
+            <button type="button" onclick="openCampaignFormModal()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+              <span>+ New Campaign</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="campaigns-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <div id="campaigns-workspace-root" class="space-y-5"></div>
+      </section>
+
       <!-- VIEW: INTEGRATIONS -->
       <section id="view-integrations" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
@@ -4528,6 +4559,80 @@ notify pgrst, 'reload schema';</pre>
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
           <button type="button" onclick="closeCreateAppModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
           <button id="create-app-submit-btn" type="button" onclick="saveCustomAppFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Create App</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE / EDIT CAMPAIGN MODAL -->
+  <div id="campaign-form-modal" onclick="if(event.target===this) closeCampaignFormModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
+        <div>
+          <h3 id="camp-modal-title" class="text-sm font-bold text-slate-900">New Campaign</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Set up campaign details and ad copy for format previews.</p>
+        </div>
+        <button type="button" onclick="closeCampaignFormModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs">
+        <input type="hidden" id="camp-edit-id" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Campaign Name</label>
+            <input id="camp-input-name" type="text" placeholder="e.g. Q1 WMS Lead Gen" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Platform / Channel</label>
+            <select id="camp-input-channel" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+              <option value="Meta Ads">Meta Ads</option>
+              <option value="LinkedIn Ads">LinkedIn Ads</option>
+              <option value="Google Ads">Google Ads</option>
+              <option value="TikTok Ads">TikTok Ads</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Objective</label>
+            <select id="camp-input-objective" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+              <option value="Leads">Leads</option>
+              <option value="Traffic">Traffic</option>
+              <option value="Conversions">Conversions</option>
+              <option value="Awareness">Awareness</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Status</label>
+            <select id="camp-input-status" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+              <option value="Draft">Draft</option>
+              <option value="Active">Active</option>
+              <option value="Paused">Paused</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Budget (NOK)</label>
+            <input id="camp-input-budget" type="number" min="0" placeholder="25000" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Ad Text</label>
+            <textarea id="camp-input-primary-text" rows="2" placeholder="Automate warehouse workflows with BX Logistics..." class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Headline</label>
+            <input id="camp-input-headline" type="text" placeholder="Smarter WMS for Nordic Warehouses" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">CTA Button</label>
+            <select id="camp-input-cta" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+              <option value="Learn More">Learn More</option>
+              <option value="Book Demo">Book Demo</option>
+              <option value="Sign Up">Sign Up</option>
+              <option value="Get Quote">Get Quote</option>
+              <option value="Download">Download</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeCampaignFormModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="saveCampaignFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Campaign</button>
         </div>
       </div>
     </div>

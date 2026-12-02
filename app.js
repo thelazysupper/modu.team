@@ -257,6 +257,15 @@ const apps = [
     description: 'Click heatmaps, scroll depth funnels, rage/dead clicks, and page friction insights.',
     illustration: illustrations.traffic,
     actionType: 'open'
+  },
+  {
+    id: 'campaigns',
+    groupId: 1,
+    title: 'Campaigns',
+    status: 'Active',
+    description: 'Create campaigns, upload ad creatives, preview Meta & social formats, and toggle ad safe guards.',
+    illustration: illustrations.channels,
+    actionType: 'open'
   }
 ];
 
@@ -736,7 +745,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -920,7 +929,7 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (['contacts', 'leads', 'intent', 'clarity', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
+    if (['contacts', 'leads', 'intent', 'clarity', 'campaigns', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
       openApp(head);
       return;
     }
@@ -3618,6 +3627,10 @@ function openApp(appId) {
     document.getElementById('view-intent')?.classList.remove('hidden');
     if (typeof renderIntentView === 'function') renderIntentView();
     syncRouteUrl('/intent');
+  } else if (appId === 'campaigns') {
+    document.getElementById('view-campaigns')?.classList.remove('hidden');
+    if (typeof renderCampaignsView === 'function') renderCampaignsView();
+    syncRouteUrl('/campaigns');
   } else {
     document.getElementById('view-app-detail').classList.remove('hidden');
     document.getElementById('active-app-breadcrumb').textContent = app.title;
@@ -16965,6 +16978,7 @@ function getWorkspaceSnapshot() {
     appGroups,
     appGroupMap,
     customApps: typeof getCustomAppsList === 'function' ? getCustomAppsList() : [],
+    campaignsList: typeof campaignsList !== 'undefined' ? campaignsList : [],
     appGroupsMigratedV2,
     buyerIntentAccounts,
     buyerIntentConfig,
@@ -17060,6 +17074,7 @@ function applyWorkspaceSnapshot(snap) {
         }
       });
     }
+    if (Array.isArray(snap.campaignsList)) campaignsList = snap.campaignsList;
     renderSidebarApps();
     renderCards();
     const currentPath = getCurrentRoutePath();
@@ -19839,3 +19854,541 @@ function renderIntentView() {
   `;
 }
 
+
+const CAMPAIGNS_STORAGE_KEY = 'modu_campaigns_v1';
+let campaignsList = (() => {
+  try {
+    const raw = window.localStorage.getItem(CAMPAIGNS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+})();
+let activeCampaignId = null;
+let activeCampaignAssetId = null;
+let campaignSafeGuards = true;
+let campaignFormatFilter = 'all';
+
+function persistCampaignsLocal() {
+  try {
+    window.localStorage.setItem(CAMPAIGNS_STORAGE_KEY, JSON.stringify(campaignsList || []));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function toggleCampaignSafeGuards(enabled) {
+  campaignSafeGuards = Boolean(enabled);
+  const el = document.getElementById('camp-safeguard-toggle');
+  if (el) el.checked = campaignSafeGuards;
+  renderCampaignsView();
+}
+
+function openCampaignFormModal(editId = null) {
+  const modal = document.getElementById('campaign-form-modal');
+  if (!modal) return;
+  const item = editId ? campaignsList.find(c => String(c.id) === String(editId)) : null;
+  document.getElementById('camp-modal-title').textContent = item ? `Edit ${item.name}` : 'New Campaign';
+  document.getElementById('camp-edit-id').value = item ? String(item.id) : '';
+  document.getElementById('camp-input-name').value = item ? (item.name || '') : '';
+  document.getElementById('camp-input-channel').value = item ? (item.channel || 'Meta Ads') : 'Meta Ads';
+  document.getElementById('camp-input-objective').value = item ? (item.objective || 'Leads') : 'Leads';
+  document.getElementById('camp-input-status').value = item ? (item.status || 'Draft') : 'Draft';
+  document.getElementById('camp-input-budget').value = item && item.budget ? String(item.budget) : '';
+  document.getElementById('camp-input-primary-text').value = item ? (item.primaryText || '') : '';
+  document.getElementById('camp-input-headline').value = item ? (item.headline || '') : '';
+  document.getElementById('camp-input-cta').value = item ? (item.cta || 'Learn More') : 'Learn More';
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('camp-input-name')?.focus(), 40);
+}
+
+function closeCampaignFormModal() {
+  const modal = document.getElementById('campaign-form-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+function saveCampaignFromModal() {
+  const editId = (document.getElementById('camp-edit-id')?.value || '').trim();
+  const name = (document.getElementById('camp-input-name')?.value || '').trim();
+  if (!name) {
+    if (typeof showToast === 'function') showToast('Enter a campaign name', 'info');
+    document.getElementById('camp-input-name')?.focus();
+    return;
+  }
+  const channel = document.getElementById('camp-input-channel')?.value || 'Meta Ads';
+  const objective = document.getElementById('camp-input-objective')?.value || 'Leads';
+  const status = document.getElementById('camp-input-status')?.value || 'Draft';
+  const budget = Number(document.getElementById('camp-input-budget')?.value) || 0;
+  const primaryText = (document.getElementById('camp-input-primary-text')?.value || '').trim();
+  const headline = (document.getElementById('camp-input-headline')?.value || '').trim();
+  const cta = document.getElementById('camp-input-cta')?.value || 'Learn More';
+
+  if (editId) {
+    const existing = campaignsList.find(c => String(c.id) === String(editId));
+    if (existing) {
+      Object.assign(existing, { name, channel, objective, status, budget, primaryText, headline, cta });
+      activeCampaignId = existing.id;
+    }
+  } else {
+    const created = {
+      id: `camp_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      name,
+      channel,
+      objective,
+      status,
+      budget,
+      primaryText: primaryText || `Discover how ${workspaceSettings?.name || 'we'} help teams scale faster.`,
+      headline: headline || name,
+      cta,
+      assets: [],
+      createdAt: new Date().toISOString()
+    };
+    campaignsList.unshift(created);
+    activeCampaignId = created.id;
+    activeCampaignAssetId = null;
+  }
+
+  persistCampaignsLocal();
+  closeCampaignFormModal();
+  renderCampaignsView();
+  if (typeof showToast === 'function') showToast(editId ? 'Campaign updated' : 'Campaign created', 'success');
+}
+
+function deleteCampaign(id) {
+  const idx = campaignsList.findIndex(c => String(c.id) === String(id));
+  if (idx === -1) return;
+  const name = campaignsList[idx].name;
+  campaignsList.splice(idx, 1);
+  if (String(activeCampaignId) === String(id)) {
+    activeCampaignId = campaignsList[0]?.id || null;
+    activeCampaignAssetId = null;
+  }
+  persistCampaignsLocal();
+  renderCampaignsView();
+  if (typeof showToast === 'function') showToast(`Deleted ${name}`, 'success');
+}
+
+function selectCampaign(id) {
+  activeCampaignId = id;
+  activeCampaignAssetId = null;
+  renderCampaignsView();
+}
+
+function selectCampaignAsset(assetId) {
+  activeCampaignAssetId = assetId;
+  renderCampaignsView();
+}
+
+function deleteCampaignAsset(campId, assetId) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp) return;
+  camp.assets = (camp.assets || []).filter(a => String(a.id) !== String(assetId));
+  if (String(activeCampaignAssetId) === String(assetId)) {
+    activeCampaignAssetId = camp.assets[0]?.id || null;
+  }
+  persistCampaignsLocal();
+  renderCampaignsView();
+}
+
+function handleCampaignAssetUpload(campId, inputEl) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  const files = Array.from(inputEl?.files || []);
+  if (!camp || !files.length) return;
+  camp.assets = Array.isArray(camp.assets) ? camp.assets : [];
+
+  let remaining = files.length;
+  const finishOne = () => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      persistCampaignsLocal();
+      renderCampaignsView();
+      if (inputEl) inputEl.value = '';
+      if (typeof showToast === 'function') showToast(`Uploaded ${files.length} asset${files.length === 1 ? '' : 's'}`, 'success');
+    }
+  };
+
+  files.forEach(file => {
+    const isVideo = /^video\//i.test(file.type);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = String(reader.result || '');
+      if (isVideo) {
+        const asset = {
+          id: `ast_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          name: file.name,
+          kind: 'video',
+          src: rawUrl,
+          width: 0,
+          height: 0
+        };
+        camp.assets.push(asset);
+        activeCampaignAssetId = asset.id;
+        finishOne();
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        let finalSrc = rawUrl;
+        try {
+          const maxDim = 1080;
+          let w = img.naturalWidth || 1080;
+          let h = img.naturalHeight || 1080;
+          if (w > maxDim || h > maxDim) {
+            const scale = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+            const cv = document.createElement('canvas');
+            cv.width = w;
+            cv.height = h;
+            cv.getContext('2d').drawImage(img, 0, 0, w, h);
+            finalSrc = cv.toDataURL('image/jpeg', 0.85);
+          }
+        } catch {}
+        const asset = {
+          id: `ast_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          name: file.name,
+          kind: 'image',
+          src: finalSrc,
+          width: img.naturalWidth || 0,
+          height: img.naturalHeight || 0
+        };
+        camp.assets.push(asset);
+        activeCampaignAssetId = asset.id;
+        finishOne();
+      };
+      img.onerror = () => finishOne();
+      img.src = rawUrl;
+    };
+    reader.onerror = () => finishOne();
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderCampaignMediaTag(asset, aspectClass) {
+  if (!asset) {
+    return `<div class="${aspectClass} w-full bg-slate-100 flex flex-col items-center justify-center text-slate-400 text-[11px] p-4 text-center">Upload an image or video to preview</div>`;
+  }
+  if (asset.kind === 'video') {
+    return `<div class="${aspectClass} w-full bg-slate-900 overflow-hidden"><video src="${asset.src}" controls muted playsinline class="w-full h-full object-cover"></video></div>`;
+  }
+  return `<div class="${aspectClass} w-full bg-slate-100 overflow-hidden"><img src="${asset.src}" alt="${escHomeHtml(asset.name || 'Ad creative')}" class="w-full h-full object-cover" /></div>`;
+}
+
+function buildCampaignFormatPreviews(camp, asset) {
+  const brand = escHomeHtml(workspaceSettings?.name || 'Your Brand');
+  const primaryText = escHomeHtml(camp.primaryText || 'Automate workflows and scale faster with our platform.');
+  const headline = escHomeHtml(camp.headline || camp.name || 'Learn More');
+  const cta = escHomeHtml(camp.cta || 'Learn More');
+  const sg = campaignSafeGuards;
+
+  const feedSafeOverlay = sg ? `
+    <div class="pointer-events-none absolute inset-0 z-10 border-[10px] border-amber-400/25">
+      <div class="absolute inset-0 border border-dashed border-amber-500/80"></div>
+      <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-amber-500/90 text-white text-[9px] font-bold">Safe Margin 5%</span>
+    </div>
+  ` : '';
+
+  const storySafeOverlay = sg ? `
+    <div class="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between">
+      <div class="h-[14%] bg-rose-500/30 border-b border-dashed border-rose-400 flex items-end justify-center pb-1">
+        <span class="px-1.5 py-0.5 rounded bg-rose-600/90 text-white text-[9px] font-bold">Keep Clear (Top 14% UI)</span>
+      </div>
+      <div class="h-[20%] bg-rose-500/30 border-t border-dashed border-rose-400 flex items-start justify-center pt-1">
+        <span class="px-1.5 py-0.5 rounded bg-rose-600/90 text-white text-[9px] font-bold">Keep Clear (Bottom 20% CTA)</span>
+      </div>
+    </div>
+  ` : '';
+
+  const formats = [
+    {
+      id: 'feed-1-1',
+      label: 'Meta Feed Square (1:1)',
+      dim: '1080 × 1080',
+      html: `
+        <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow">
+          <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">${brand.slice(0, 2).toUpperCase()}</div>
+              <div>
+                <div class="text-xs font-semibold text-slate-900">${brand}</div>
+                <div class="text-[10px] text-slate-400">Sponsored</div>
+              </div>
+            </div>
+            <span class="text-[10px] text-slate-400 font-mono">1:1</span>
+          </div>
+          <div class="px-3.5 py-2 text-[11px] text-slate-700 leading-snug">${primaryText}</div>
+          <div class="relative">
+            ${renderCampaignMediaTag(asset, 'aspect-square')}
+            ${feedSafeOverlay}
+          </div>
+          <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] text-slate-400 uppercase truncate">${escHomeHtml(workspaceSettings?.website || 'bxlogistics.no')}</div>
+              <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-200/80 text-slate-800 text-[11px] font-semibold shrink-0">${cta}</span>
+          </div>
+        </div>
+      `
+    },
+    {
+      id: 'feed-4-5',
+      label: 'Meta Feed Portrait (4:5)',
+      dim: '1080 × 1350',
+      html: `
+        <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow">
+          <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">${brand.slice(0, 2).toUpperCase()}</div>
+              <div>
+                <div class="text-xs font-semibold text-slate-900">${brand}</div>
+                <div class="text-[10px] text-slate-400">Sponsored</div>
+              </div>
+            </div>
+            <span class="text-[10px] text-slate-400 font-mono">4:5</span>
+          </div>
+          <div class="px-3.5 py-2 text-[11px] text-slate-700 leading-snug">${primaryText}</div>
+          <div class="relative">
+            ${renderCampaignMediaTag(asset, 'aspect-[4/5]')}
+            ${feedSafeOverlay}
+          </div>
+          <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] text-slate-400 uppercase truncate">${escHomeHtml(workspaceSettings?.website || 'bxlogistics.no')}</div>
+              <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-200/80 text-slate-800 text-[11px] font-semibold shrink-0">${cta}</span>
+          </div>
+        </div>
+      `
+    },
+    {
+      id: 'stories-9-16',
+      label: 'Meta Stories & Reels (9:16)',
+      dim: '1080 × 1920',
+      html: `
+        <div class="rounded-2xl border border-slate-200 bg-slate-950 overflow-hidden card-shadow relative max-w-[270px] mx-auto w-full">
+          <div class="relative">
+            ${renderCampaignMediaTag(asset, 'aspect-[9/16]')}
+            ${storySafeOverlay}
+            <div class="pointer-events-none absolute top-2.5 left-3 right-3 z-20 space-y-2">
+              <div class="h-0.5 w-full bg-white/30 rounded-full overflow-hidden"><div class="h-full w-1/2 bg-white"></div></div>
+              <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-full bg-white text-slate-900 text-[9px] font-bold flex items-center justify-center">${brand.slice(0, 2).toUpperCase()}</div>
+                <div class="text-white text-[11px] font-semibold drop-shadow">${brand} <span class="font-normal opacity-80">Sponsored</span></div>
+              </div>
+            </div>
+            <div class="pointer-events-none absolute bottom-4 left-3 right-3 z-20 flex flex-col items-center gap-1.5">
+              <span class="px-4 py-1.5 rounded-full bg-white text-slate-900 text-[11px] font-bold shadow-lg">${cta} ↗</span>
+            </div>
+          </div>
+        </div>
+      `
+    },
+    {
+      id: 'landscape-1-91',
+      label: 'Landscape / Link Ad (1.91:1)',
+      dim: '1200 × 628',
+      html: `
+        <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow">
+          <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">${brand.slice(0, 2).toUpperCase()}</div>
+              <div>
+                <div class="text-xs font-semibold text-slate-900">${brand}</div>
+                <div class="text-[10px] text-slate-400">Promoted · ${escHomeHtml(camp.channel || 'Meta / LinkedIn')}</div>
+              </div>
+            </div>
+            <span class="text-[10px] text-slate-400 font-mono">1.91:1</span>
+          </div>
+          <div class="px-3.5 py-2 text-[11px] text-slate-700 leading-snug">${primaryText}</div>
+          <div class="relative">
+            ${renderCampaignMediaTag(asset, 'aspect-[1.91/1]')}
+            ${feedSafeOverlay}
+          </div>
+          <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
+              <div class="text-[10px] text-slate-400 truncate">${escHomeHtml(workspaceSettings?.website || 'bxlogistics.no')}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-[#0f172a] text-white text-[11px] font-semibold shrink-0">${cta}</span>
+          </div>
+        </div>
+      `
+    }
+  ];
+
+  const visible = campaignFormatFilter === 'all' ? formats : formats.filter(f => f.id === campaignFormatFilter);
+  return `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+      ${visible.map(f => `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold text-slate-800">${f.label}</span>
+            <span class="text-[11px] text-slate-400 font-mono">${f.dim}</span>
+          </div>
+          ${f.html}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderCampaignsView() {
+  const kpiEl = document.getElementById('campaigns-kpis');
+  const root = document.getElementById('campaigns-workspace-root');
+  const sgToggle = document.getElementById('camp-safeguard-toggle');
+  if (sgToggle) sgToggle.checked = campaignSafeGuards;
+  if (!root) return;
+
+  const list = Array.isArray(campaignsList) ? campaignsList : [];
+  if (!activeCampaignId || !list.some(c => String(c.id) === String(activeCampaignId))) {
+    activeCampaignId = list[0]?.id || null;
+  }
+  const activeCamp = list.find(c => String(c.id) === String(activeCampaignId)) || null;
+  const totalAssets = list.reduce((s, c) => s + ((c.assets || []).length), 0);
+  const activeCount = list.filter(c => c.status === 'Active').length;
+  const totalBudget = list.reduce((s, c) => s + (Number(c.budget) || 0), 0);
+  const curLabel = typeof currency !== 'undefined' && currency ? currency : 'NOK';
+
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Campaigns</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${list.length}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${activeCount} active</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Uploaded Assets</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${totalAssets}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Images &amp; videos</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Planned Budget</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${Math.round(totalBudget).toLocaleString('en-US')} ${curLabel}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Across all campaigns</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Ad Safe Guards</div>
+        <div class="text-2xl font-bold ${campaignSafeGuards ? 'text-emerald-600' : 'text-slate-400'} mt-1">${campaignSafeGuards ? 'ON' : 'OFF'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${campaignSafeGuards ? 'Meta UI & margins shown' : 'Clean creative preview'}</div>
+      </div>
+    `;
+  }
+
+  if (!activeCamp) {
+    root.innerHTML = `
+      <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-3">
+        <div class="text-sm font-semibold text-slate-900">No campaigns yet</div>
+        <p class="text-xs text-slate-500 max-w-md mx-auto">Create a campaign and upload ad creatives to preview them across Meta Feed (1:1, 4:5), Stories/Reels (9:16), and Landscape (1.91:1) with Ad Safe Guards.</p>
+        <button type="button" onclick="openCampaignFormModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ New Campaign</button>
+      </div>
+    `;
+    return;
+  }
+
+  const assets = Array.isArray(activeCamp.assets) ? activeCamp.assets : [];
+  if (!activeCampaignAssetId || !assets.some(a => String(a.id) === String(activeCampaignAssetId))) {
+    activeCampaignAssetId = assets[0]?.id || null;
+  }
+  const activeAsset = assets.find(a => String(a.id) === String(activeCampaignAssetId)) || null;
+
+  root.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-4 space-y-4">
+        <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-900">Campaigns (${list.length})</span>
+            <button type="button" onclick="openCampaignFormModal()" class="text-[11px] font-medium text-indigo-600 hover:underline">+ New</button>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${list.map(c => {
+              const sel = String(c.id) === String(activeCamp.id);
+              return `
+                <div onclick="selectCampaign('${c.id}')" class="px-4 py-3 cursor-pointer transition-colors ${sel ? 'bg-slate-50 border-l-2 border-[#0f172a]' : 'hover:bg-slate-50/70'}">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(c.name)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${escHomeHtml(c.status || 'Draft')}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
+                    <span>${escHomeHtml(c.channel || 'Meta Ads')} · ${escHomeHtml(c.objective || 'Leads')}</span>
+                    <span class="tabular-nums">${(c.assets || []).length} asset${(c.assets || []).length === 1 ? '' : 's'}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-slate-900">${escHomeHtml(activeCamp.name)}</div>
+              <div class="text-[11px] text-slate-500">${Number(activeCamp.budget || 0).toLocaleString('en-US')} ${curLabel} · ${escHomeHtml(activeCamp.objective || 'Leads')}</div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="openCampaignFormModal('${activeCamp.id}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Edit</button>
+              <button type="button" onclick="deleteCampaign('${activeCamp.id}')" class="h-7 px-2 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-[11px] text-rose-600">✕</button>
+            </div>
+          </div>
+
+          <label class="block rounded-xl border-2 border-dashed border-slate-200 hover:border-slate-300 bg-[#fbfcfd] p-4 text-center cursor-pointer transition-colors">
+            <input id="camp-asset-upload-input" type="file" accept="image/*,video/*" multiple class="hidden" onchange="handleCampaignAssetUpload('${activeCamp.id}', this)" />
+            <div class="text-xs font-semibold text-slate-800">+ Upload Creative Assets</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">PNG, JPG, WebP or MP4</div>
+          </label>
+
+          ${assets.length ? `
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-medium text-slate-500">Uploaded Assets (${assets.length})</div>
+              <div class="space-y-1.5 max-h-60 overflow-y-auto">
+                ${assets.map(a => {
+                  const isSel = String(a.id) === String(activeAsset?.id);
+                  return `
+                    <div onclick="selectCampaignAsset('${a.id}')" class="flex items-center justify-between gap-2 p-2 rounded-xl border cursor-pointer ${isSel ? 'border-[#0f172a] bg-slate-50' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-9 h-9 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                          ${a.kind === 'video' ? `<span class="text-[10px] font-bold text-slate-500">MP4</span>` : `<img src="${a.src}" class="w-full h-full object-cover" />`}
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-[11px] font-semibold text-slate-900 truncate">${escHomeHtml(a.name || 'Creative')}</div>
+                          <div class="text-[10px] text-slate-400">${a.width && a.height ? `${a.width}×${a.height}` : a.kind}</div>
+                        </div>
+                      </div>
+                      <button type="button" onclick="event.stopPropagation();deleteCampaignAsset('${activeCamp.id}', '${a.id}')" class="text-[11px] text-slate-400 hover:text-rose-600 px-1">✕</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : `<div class="text-[11px] text-slate-400 text-center py-2">No assets uploaded for this campaign yet.</div>`}
+        </div>
+      </div>
+
+      <div class="lg:col-span-8 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 card-shadow">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${[
+              ['all', 'All Formats'],
+              ['feed-1-1', '1:1 Feed'],
+              ['feed-4-5', '4:5 Feed'],
+              ['stories-9-16', '9:16 Stories / Reels'],
+              ['landscape-1-91', '1.91:1 Landscape']
+            ].map(([id, lbl]) => `
+              <button type="button" onclick="campaignFormatFilter='${id}';renderCampaignsView()" class="h-7 px-2.5 rounded-lg text-[11px] font-medium transition-colors ${campaignFormatFilter === id ? 'bg-[#0f172a] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${lbl}</button>
+            `).join('')}
+          </div>
+          <span class="text-[11px] font-medium ${campaignSafeGuards ? 'text-emerald-700' : 'text-slate-400'}">
+            ${campaignSafeGuards ? '● Safe Guards Active' : '○ Safe Guards Off'}
+          </span>
+        </div>
+
+        ${buildCampaignFormatPreviews(activeCamp, activeAsset)}
+      </div>
+    </div>
+  `;
+}
