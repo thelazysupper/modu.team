@@ -189,9 +189,27 @@ const apps = [
   {
     id: 'channels',
     groupId: 1,
-    title: 'Channels & Performance',
+    title: 'Channels',
     status: 'Active',
-    description: 'Unified hub for marketing channels, monthly budgets, KPIs, and performance reports.',
+    description: 'Manage marketing channels, share of spend, and per-channel performance.',
+    illustration: illustrations.channels,
+    actionType: 'open'
+  },
+  {
+    id: 'budget',
+    groupId: 1,
+    title: 'Budget Planner',
+    status: 'Active',
+    description: 'Set monthly and channel budgets and track planned vs actual spend.',
+    illustration: illustrations.channels,
+    actionType: 'open'
+  },
+  {
+    id: 'marketing-reports',
+    groupId: 1,
+    title: 'Marketing Reports',
+    status: 'Active',
+    description: 'Connected KPIs, conversion metrics, and channel-level performance reports.',
     illustration: illustrations.channels,
     actionType: 'open'
   },
@@ -326,7 +344,7 @@ function toggleSidebar() {
 }
 
 let appGroups = [
-  { id: 1, name: 'Growth & Budget', collapsed: false },
+  { id: 1, name: 'Marketing', collapsed: false },
   { id: 2, name: 'Pipeline & CRM', collapsed: false },
   { id: 3, name: 'Web & Behavior', collapsed: false }
 ];
@@ -466,8 +484,8 @@ function openAppGroup(groupId) {
   hideAllViews();
   document.getElementById('view-app-group').classList.remove('hidden');
   renderAppGroupView();
-  setActiveNavHighlight('nav-hub');
-  syncRouteUrl(`/groups/${slugifyRouteSegment(grp.name)}`);
+  setActiveNavHighlight(groupId === 1 ? 'nav-marketing' : 'nav-hub');
+  syncRouteUrl(groupId === 1 ? '/marketing' : `/groups/${slugifyRouteSegment(grp.name)}`);
 }
 
 function renderAppGroupView() {
@@ -479,8 +497,9 @@ function renderAppGroupView() {
   const grpApps = apps.filter(a => a.groupId === grp.id);
   document.getElementById('group-view-breadcrumb').textContent = grp.name;
   document.getElementById('group-view-title').textContent = grp.name;
-  document.getElementById('group-view-subtitle').textContent =
-    `${grpApps.length} app${grpApps.length === 1 ? '' : 's'} in this group`;
+  document.getElementById('group-view-subtitle').textContent = grp.id === 1
+    ? `${grpApps.length} marketing apps — open any app below to manage it in its own workspace`
+    : `${grpApps.length} app${grpApps.length === 1 ? '' : 's'} in this group`;
 
   document.getElementById('group-view-edit-btn').onclick = () => {
     openHub();
@@ -727,7 +746,7 @@ function cycleStatusFilter() {
 function setActiveNavHighlight(activeId) {
   currentNavId = activeId;
   const navAlign = sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5';
-  ['nav-home', 'nav-hub', 'nav-wishlist', 'nav-settings'].forEach(id => {
+  ['nav-home', 'nav-hub', 'nav-marketing', 'nav-wishlist', 'nav-settings'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     const isMatch = id === activeId;
@@ -892,6 +911,10 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       return;
     }
     const [head, sub] = parts;
+    if (head === 'marketing') {
+      openAppGroup(1);
+      return;
+    }
     if (head === 'groups' && sub) {
       const grp = appGroups.find(g => String(g.id) === sub || slugifyRouteSegment(g.name) === sub);
       if (grp) openAppGroup(grp.id);
@@ -2740,49 +2763,9 @@ let activeChannelsHubTab = 'channels';
 let activeSearchHubTab = 'aeo-seo';
 
 function switchChannelsHubTab(tab = 'channels') {
-  activeChannelsHubTab = tab;
-  hideAllViews();
-  syncAllYearSelects(budgetYear);
-
-  const tabMap = {
-    channels: 'ch-hub-tab-channels',
-    reports: 'ch-hub-tab-reports',
-    budget: 'ch-hub-tab-budget'
-  };
-  Object.entries(tabMap).forEach(([k, btnId]) => {
-    const btn = document.getElementById(btnId);
-    if (!btn) return;
-    const isAct = k === tab;
-    btn.className = isAct
-      ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
-      : 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
-  });
-
-  const activeSecId = tab === 'reports' ? 'view-marketing-reports' : tab === 'budget' ? 'view-budget' : 'view-channels';
-  const activeSec = document.getElementById(activeSecId);
-  const hubBar = document.getElementById('channels-hub-bar');
-  const topBar = activeSec?.querySelector(':scope > .border-b');
-  if (hubBar) {
-    if (topBar) topBar.after(hubBar);
-    hubBar.classList.remove('hidden');
-  }
-
-  if (tab === 'reports') {
-    activeReportChannel = null;
-    activeSec?.classList.remove('hidden');
-    renderMarketingReportsView();
-    syncRouteUrl('/marketing-reports');
-  } else if (tab === 'budget') {
-    activeSec?.classList.remove('hidden');
-    renderBudgetView();
-    syncRouteUrl(budgetSubView === 'summary' ? '/budget' : `/budget/${budgetSubView}`);
-  } else {
-    activeChannelDetailName = null;
-    activeSec?.classList.remove('hidden');
-    renderChannelsView();
-    syncRouteUrl('/channels');
-  }
-  setActiveNavHighlight('side-app-channels');
+  if (tab === 'reports') return openApp('marketing-reports');
+  if (tab === 'budget') return openApp('budget');
+  return openApp('channels');
 }
 
 let activeAeoTab = 'dashboard';
@@ -3556,9 +3539,35 @@ function switchSearchHubTab(tab = 'aeo-seo') {
 }
 
 function openApp(appId) {
-  if (appId === 'channels') return switchChannelsHubTab('channels');
-  if (appId === 'budget') return switchChannelsHubTab('budget');
-  if (appId === 'marketing-reports') return switchChannelsHubTab('reports');
+  if (appId === 'channels') {
+    hideAllViews();
+    syncAllYearSelects(budgetYear);
+    activeChannelDetailName = null;
+    document.getElementById('view-channels')?.classList.remove('hidden');
+    renderChannelsView();
+    setActiveNavHighlight('side-app-channels');
+    syncRouteUrl('/channels');
+    return;
+  }
+  if (appId === 'budget') {
+    hideAllViews();
+    syncAllYearSelects(budgetYear);
+    document.getElementById('view-budget')?.classList.remove('hidden');
+    renderBudgetView();
+    setActiveNavHighlight('side-app-budget');
+    syncRouteUrl(budgetSubView === 'summary' ? '/budget' : `/budget/${budgetSubView}`);
+    return;
+  }
+  if (appId === 'marketing-reports') {
+    hideAllViews();
+    syncAllYearSelects(budgetYear);
+    activeReportChannel = null;
+    document.getElementById('view-marketing-reports')?.classList.remove('hidden');
+    renderMarketingReportsView();
+    setActiveNavHighlight('side-app-marketing-reports');
+    syncRouteUrl('/marketing-reports');
+    return;
+  }
 
   if (appId === 'aeo-seo') {
     hideAllViews();
@@ -17177,19 +17186,23 @@ function applyWorkspaceSnapshot(snap) {
     );
     if (isLegacyDefault) {
       appGroups = [
-        { id: 1, name: 'Growth & Budget', collapsed: false },
+        { id: 1, name: 'Marketing', collapsed: false },
         { id: 2, name: 'Pipeline & CRM', collapsed: false },
         { id: 3, name: 'Web & Behavior', collapsed: false }
       ];
-      const v2Map = { channels: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
+      const v2Map = { channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
       apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
       appGroupsMigratedV2 = true;
     } else {
-      if (Array.isArray(snap.appGroups)) appGroups = snap.appGroups;
+      if (Array.isArray(snap.appGroups)) {
+        appGroups = snap.appGroups.map(g => (g && g.id === 1 && g.name === 'Growth & Budget') ? { ...g, name: 'Marketing' } : g);
+      }
       if (snap.appGroupMap && typeof snap.appGroupMap === 'object') {
         apps.forEach(a => {
           if (a.id === 'intent' && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 2;
+          } else if (['budget', 'marketing-reports', 'campaigns'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
+            a.groupId = 1;
           } else {
             a.groupId = snap.appGroupMap[a.id] || null;
           }
@@ -20006,6 +20019,87 @@ let activeCampaignId = null;
 let activeCampaignAssetId = null;
 let campaignSafeGuards = true;
 let campaignFormatFilter = 'all';
+const CAMPAIGN_CHANNEL_CATALOG = ['Meta Ads', 'LinkedIn Ads', 'Google Ads', 'TikTok Ads', 'YouTube Ads'];
+let campaignModalChannelsTemp = ['Meta Ads'];
+
+function normalizeCampaignChannels(camp) {
+  if (!camp) return [];
+  if (Array.isArray(camp.channels) && camp.channels.length) {
+    return camp.channels
+      .filter(ch => ch && ch.name)
+      .map(ch => ({ name: String(ch.name), open: ch.open !== false }));
+  }
+  const fallback = camp.channel ? String(camp.channel) : 'Meta Ads';
+  return [{ name: fallback, open: true }];
+}
+
+function toggleCampaignChannelOpen(campId, channelName) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp) return;
+  camp.channels = normalizeCampaignChannels(camp);
+  const target = camp.channels.find(ch => ch.name === channelName);
+  if (!target) return;
+  target.open = !target.open;
+  persistCampaignsLocal();
+  renderCampaignsView();
+}
+
+function addCampaignChannel(campId, channelName) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp || !channelName) return;
+  camp.channels = normalizeCampaignChannels(camp);
+  if (camp.channels.some(ch => ch.name === channelName)) {
+    const existing = camp.channels.find(ch => ch.name === channelName);
+    if (existing) existing.open = true;
+  } else {
+    camp.channels.push({ name: channelName, open: true });
+  }
+  camp.channel = camp.channels[0]?.name || 'Meta Ads';
+  persistCampaignsLocal();
+  renderCampaignsView();
+}
+
+function removeCampaignChannel(campId, channelName) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp) return;
+  camp.channels = normalizeCampaignChannels(camp).filter(ch => ch.name !== channelName);
+  camp.channel = camp.channels[0]?.name || '';
+  persistCampaignsLocal();
+  renderCampaignsView();
+}
+
+function renderCampaignModalChannelsPicker() {
+  const wrap = document.getElementById('camp-input-channels-picker');
+  if (!wrap) return;
+  wrap.innerHTML = CAMPAIGN_CHANNEL_CATALOG.map(ch => {
+    const active = campaignModalChannelsTemp.includes(ch);
+    return `
+      <button
+        type="button"
+        onclick="toggleCampaignModalChannelTemp('${ch}')"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1.5 ${
+          active
+            ? 'bg-[#0f172a] text-white border-[#0f172a]'
+            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+        }"
+      >
+        <span>${active ? '✓' : '+'}</span>
+        <span>${escHomeHtml(ch)}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function toggleCampaignModalChannelTemp(ch) {
+  if (campaignModalChannelsTemp.includes(ch)) {
+    if (campaignModalChannelsTemp.length > 1) {
+      campaignModalChannelsTemp = campaignModalChannelsTemp.filter(x => x !== ch);
+    }
+  } else {
+    campaignModalChannelsTemp.push(ch);
+  }
+  renderCampaignModalChannelsPicker();
+}
 
 function persistCampaignsLocal() {
   try {
@@ -20028,7 +20122,9 @@ function openCampaignFormModal(editId = null) {
   document.getElementById('camp-modal-title').textContent = item ? `Edit ${item.name}` : 'New Campaign';
   document.getElementById('camp-edit-id').value = item ? String(item.id) : '';
   document.getElementById('camp-input-name').value = item ? (item.name || '') : '';
-  document.getElementById('camp-input-channel').value = item ? (item.channel || 'Meta Ads') : 'Meta Ads';
+  campaignModalChannelsTemp = item ? normalizeCampaignChannels(item).map(ch => ch.name) : ['Meta Ads'];
+  if (!campaignModalChannelsTemp.length) campaignModalChannelsTemp = ['Meta Ads'];
+  renderCampaignModalChannelsPicker();
   document.getElementById('camp-input-objective').value = item ? (item.objective || 'Leads') : 'Leads';
   document.getElementById('camp-input-status').value = item ? (item.status || 'Draft') : 'Draft';
   document.getElementById('camp-input-budget').value = item && item.budget ? String(item.budget) : '';
@@ -20056,7 +20152,8 @@ function saveCampaignFromModal() {
     document.getElementById('camp-input-name')?.focus();
     return;
   }
-  const channel = document.getElementById('camp-input-channel')?.value || 'Meta Ads';
+  const selectedNames = campaignModalChannelsTemp.length ? [...campaignModalChannelsTemp] : ['Meta Ads'];
+  const channel = selectedNames[0];
   const objective = document.getElementById('camp-input-objective')?.value || 'Leads';
   const status = document.getElementById('camp-input-status')?.value || 'Draft';
   const budget = Number(document.getElementById('camp-input-budget')?.value) || 0;
@@ -20067,7 +20164,9 @@ function saveCampaignFromModal() {
   if (editId) {
     const existing = campaignsList.find(c => String(c.id) === String(editId));
     if (existing) {
-      Object.assign(existing, { name, channel, objective, status, budget, primaryText, headline, cta });
+      const prevMap = new Map(normalizeCampaignChannels(existing).map(ch => [ch.name, ch.open]));
+      const channels = selectedNames.map(n => ({ name: n, open: prevMap.has(n) ? prevMap.get(n) : true }));
+      Object.assign(existing, { name, channel, channels, objective, status, budget, primaryText, headline, cta });
       activeCampaignId = existing.id;
     }
   } else {
@@ -20075,6 +20174,7 @@ function saveCampaignFromModal() {
       id: `camp_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       name,
       channel,
+      channels: selectedNames.map(n => ({ name: n, open: true })),
       objective,
       status,
       budget,
@@ -20215,20 +20315,14 @@ function renderCampaignMediaTag(asset, aspectClass) {
   return `<div class="${aspectClass} w-full bg-slate-100 overflow-hidden"><img src="${asset.src}" alt="${escHomeHtml(asset.name || 'Ad creative')}" class="w-full h-full object-cover" /></div>`;
 }
 
-function buildCampaignFormatPreviews(camp, asset) {
-  const brand = escHomeHtml(workspaceSettings?.name || 'Your Brand');
-  const primaryText = escHomeHtml(camp.primaryText || 'Automate workflows and scale faster with our platform.');
-  const headline = escHomeHtml(camp.headline || camp.name || 'Learn More');
-  const cta = escHomeHtml(camp.cta || 'Learn More');
+function buildChannelFormatsFor(channelName, camp, asset, brand, primaryText, headline, cta, siteHost) {
   const sg = campaignSafeGuards;
-
   const feedSafeOverlay = sg ? `
     <div class="pointer-events-none absolute inset-0 z-10 border-[10px] border-amber-400/25">
       <div class="absolute inset-0 border border-dashed border-amber-500/80"></div>
       <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-amber-500/90 text-white text-[9px] font-bold">Safe Margin 5%</span>
     </div>
   ` : '';
-
   const storySafeOverlay = sg ? `
     <div class="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between">
       <div class="h-[14%] bg-rose-500/30 border-b border-dashed border-rose-400 flex items-end justify-center pb-1">
@@ -20240,7 +20334,175 @@ function buildCampaignFormatPreviews(camp, asset) {
     </div>
   ` : '';
 
-  const formats = [
+  if (channelName === 'LinkedIn Ads') {
+    return [
+      {
+        id: 'landscape-1-91',
+        label: 'LinkedIn Single Image (1.91:1)',
+        dim: '1200 × 627',
+        html: `
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow">
+            <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded bg-[#0a66c2] text-white text-[10px] font-bold flex items-center justify-center">in</div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-900">${brand}</div>
+                  <div class="text-[10px] text-slate-400">Promoted · LinkedIn</div>
+                </div>
+              </div>
+              <span class="text-[10px] text-slate-400 font-mono">1.91:1</span>
+            </div>
+            <div class="px-3.5 py-2 text-[11px] text-slate-700 leading-snug">${primaryText}</div>
+            <div class="relative">
+              ${renderCampaignMediaTag(asset, 'aspect-[1.91/1]')}
+              ${feedSafeOverlay}
+            </div>
+            <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
+                <div class="text-[10px] text-slate-400 truncate">${siteHost}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full border border-[#0a66c2] text-[#0a66c2] text-[11px] font-semibold shrink-0">${cta}</span>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'feed-1-1',
+        label: 'LinkedIn Square Feed (1:1)',
+        dim: '1080 × 1080',
+        html: `
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow">
+            <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded bg-[#0a66c2] text-white text-[10px] font-bold flex items-center justify-center">in</div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-900">${brand}</div>
+                  <div class="text-[10px] text-slate-400">Promoted · LinkedIn</div>
+                </div>
+              </div>
+              <span class="text-[10px] text-slate-400 font-mono">1:1</span>
+            </div>
+            <div class="px-3.5 py-2 text-[11px] text-slate-700 leading-snug">${primaryText}</div>
+            <div class="relative">
+              ${renderCampaignMediaTag(asset, 'aspect-square')}
+              ${feedSafeOverlay}
+            </div>
+            <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
+                <div class="text-[10px] text-slate-400 truncate">${siteHost}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full border border-[#0a66c2] text-[#0a66c2] text-[11px] font-semibold shrink-0">${cta}</span>
+            </div>
+          </div>
+        `
+      }
+    ];
+  }
+
+  if (channelName === 'Google Ads') {
+    return [
+      {
+        id: 'landscape-1-91',
+        label: 'Google Display Landscape (1.91:1)',
+        dim: '1200 × 628',
+        html: `
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow">
+            <div class="relative">
+              ${renderCampaignMediaTag(asset, 'aspect-[1.91/1]')}
+              ${feedSafeOverlay}
+              <span class="absolute top-2 right-2 z-20 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-semibold">Ad</span>
+            </div>
+            <div class="px-3.5 py-2.5 bg-white border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
+                <div class="text-[11px] text-slate-500 truncate">${primaryText}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${brand} · ${siteHost}</div>
+              </div>
+              <span class="px-3 py-1.5 rounded-full bg-blue-600 text-white text-[11px] font-semibold shrink-0">${cta}</span>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'feed-1-1',
+        label: 'Google Search & Square Display (1:1)',
+        dim: '1200 × 1200',
+        html: `
+          <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow p-4 space-y-3">
+            <div class="flex items-center justify-between text-[10px] text-slate-400">
+              <span class="font-semibold text-slate-700">Sponsored · Google Search</span>
+              <span class="font-mono">${siteHost}</span>
+            </div>
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-blue-700 leading-snug">${headline} | ${brand}</div>
+              <div class="text-[11px] text-slate-600 leading-relaxed">${primaryText}</div>
+            </div>
+            <div class="relative rounded-xl overflow-hidden border border-slate-100">
+              ${renderCampaignMediaTag(asset, 'aspect-square')}
+              ${feedSafeOverlay}
+            </div>
+          </div>
+        `
+      }
+    ];
+  }
+
+  if (channelName === 'TikTok Ads') {
+    return [
+      {
+        id: 'stories-9-16',
+        label: 'TikTok In-Feed Vertical (9:16)',
+        dim: '1080 × 1920',
+        html: `
+          <div class="rounded-2xl border border-slate-200 bg-slate-950 overflow-hidden card-shadow relative max-w-[270px] mx-auto w-full">
+            <div class="relative">
+              ${renderCampaignMediaTag(asset, 'aspect-[9/16]')}
+              ${storySafeOverlay}
+              <div class="pointer-events-none absolute bottom-3 left-3 right-10 z-20 space-y-1.5">
+                <div class="text-white text-xs font-semibold drop-shadow">@${brand.toLowerCase().replace(/\s+/g, '')}</div>
+                <div class="text-white/90 text-[10px] leading-snug line-clamp-2 drop-shadow">${primaryText}</div>
+                <span class="inline-block px-3 py-1 rounded bg-[#fe2c55] text-white text-[10px] font-bold shadow">${cta}</span>
+              </div>
+            </div>
+          </div>
+        `
+      }
+    ];
+  }
+
+  if (channelName === 'YouTube Ads') {
+    return [
+      {
+        id: 'landscape-1-91',
+        label: 'YouTube In-Stream (16:9)',
+        dim: '1920 × 1080',
+        html: `
+          <div class="rounded-2xl border border-slate-200 bg-slate-950 overflow-hidden card-shadow">
+            <div class="relative">
+              ${renderCampaignMediaTag(asset, 'aspect-video')}
+              ${feedSafeOverlay}
+              <div class="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2">
+                <div class="bg-slate-900/85 backdrop-blur-xs rounded-lg px-2.5 py-1.5 border border-white/10 max-w-[65%]">
+                  <div class="text-white text-[11px] font-semibold truncate">${headline}</div>
+                  <div class="text-slate-300 text-[10px] truncate">${siteHost}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded bg-slate-900/90 text-white text-[10px] font-medium border border-white/20">Skip Ad ▸|</span>
+              </div>
+            </div>
+            <div class="px-3.5 py-2.5 bg-white flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold text-slate-900 truncate">${brand} · Sponsored</div>
+              <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold shrink-0">${cta}</span>
+            </div>
+          </div>
+        `
+      }
+    ];
+  }
+
+  // Default: Meta Ads
+  return [
     {
       id: 'feed-1-1',
       label: 'Meta Feed Square (1:1)',
@@ -20264,7 +20526,7 @@ function buildCampaignFormatPreviews(camp, asset) {
           </div>
           <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-[10px] text-slate-400 uppercase truncate">${escHomeHtml(workspaceSettings?.website || 'bxlogistics.no')}</div>
+              <div class="text-[10px] text-slate-400 uppercase truncate">${siteHost}</div>
               <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
             </div>
             <span class="px-2.5 py-1 rounded-lg bg-slate-200/80 text-slate-800 text-[11px] font-semibold shrink-0">${cta}</span>
@@ -20295,7 +20557,7 @@ function buildCampaignFormatPreviews(camp, asset) {
           </div>
           <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-[10px] text-slate-400 uppercase truncate">${escHomeHtml(workspaceSettings?.website || 'bxlogistics.no')}</div>
+              <div class="text-[10px] text-slate-400 uppercase truncate">${siteHost}</div>
               <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
             </div>
             <span class="px-2.5 py-1 rounded-lg bg-slate-200/80 text-slate-800 text-[11px] font-semibold shrink-0">${cta}</span>
@@ -20328,7 +20590,7 @@ function buildCampaignFormatPreviews(camp, asset) {
     },
     {
       id: 'landscape-1-91',
-      label: 'Landscape / Link Ad (1.91:1)',
+      label: 'Meta Landscape / Link Ad (1.91:1)',
       dim: '1200 × 628',
       html: `
         <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden card-shadow">
@@ -20337,7 +20599,7 @@ function buildCampaignFormatPreviews(camp, asset) {
               <div class="w-7 h-7 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">${brand.slice(0, 2).toUpperCase()}</div>
               <div>
                 <div class="text-xs font-semibold text-slate-900">${brand}</div>
-                <div class="text-[10px] text-slate-400">Promoted · ${escHomeHtml(camp.channel || 'Meta / LinkedIn')}</div>
+                <div class="text-[10px] text-slate-400">Promoted · Meta Ads</div>
               </div>
             </div>
             <span class="text-[10px] text-slate-400 font-mono">1.91:1</span>
@@ -20350,7 +20612,7 @@ function buildCampaignFormatPreviews(camp, asset) {
           <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold text-slate-900 truncate">${headline}</div>
-              <div class="text-[10px] text-slate-400 truncate">${escHomeHtml(workspaceSettings?.website || 'bxlogistics.no')}</div>
+              <div class="text-[10px] text-slate-400 truncate">${siteHost}</div>
             </div>
             <span class="px-2.5 py-1 rounded-lg bg-[#0f172a] text-white text-[11px] font-semibold shrink-0">${cta}</span>
           </div>
@@ -20358,21 +20620,69 @@ function buildCampaignFormatPreviews(camp, asset) {
       `
     }
   ];
+}
 
-  const visible = campaignFormatFilter === 'all' ? formats : formats.filter(f => f.id === campaignFormatFilter);
-  return `
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
-      ${visible.map(f => `
-        <div class="space-y-2">
-          <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-semibold text-slate-800">${f.label}</span>
-            <span class="text-[11px] text-slate-400 font-mono">${f.dim}</span>
+function buildCampaignFormatPreviews(camp, asset) {
+  const brand = escHomeHtml(workspaceSettings?.name || 'Your Brand');
+  const primaryText = escHomeHtml(camp.primaryText || 'Automate workflows and scale faster with our platform.');
+  const headline = escHomeHtml(camp.headline || camp.name || 'Learn More');
+  const cta = escHomeHtml(camp.cta || 'Learn More');
+  const siteHost = escHomeHtml(workspaceSettings?.website || 'bxlogistics.no');
+
+  const channels = normalizeCampaignChannels(camp);
+  const openChannels = channels.filter(ch => ch.open);
+
+  if (!channels.length) {
+    return `
+      <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-10 text-center space-y-2">
+        <div class="text-xs font-semibold text-slate-900">No channels added to this campaign</div>
+        <p class="text-[11px] text-slate-500">Add a channel on the left to start previewing ad formats.</p>
+      </div>
+    `;
+  }
+
+  if (!openChannels.length) {
+    return `
+      <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-10 text-center space-y-2">
+        <div class="text-xs font-semibold text-slate-900">All channels are closed</div>
+        <p class="text-[11px] text-slate-500">Open one or more channels on the left to preview their ad formats here.</p>
+      </div>
+    `;
+  }
+
+  return openChannels.map(ch => {
+    const formats = buildChannelFormatsFor(ch.name, camp, asset, brand, primaryText, headline, cta, siteHost);
+    const visible = campaignFormatFilter === 'all' ? formats : formats.filter(f => f.id === campaignFormatFilter);
+    return `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <h3 class="text-xs font-bold text-slate-900">${escHomeHtml(ch.name)}</h3>
+            <span class="text-[11px] text-slate-400">${visible.length} format${visible.length === 1 ? '' : 's'}</span>
           </div>
-          ${f.html}
+          <button type="button" onclick="toggleCampaignChannelOpen('${camp.id}', '${escHomeHtml(ch.name)}')" class="h-6 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-medium text-slate-600">
+            Close preview
+          </button>
         </div>
-      `).join('')}
-    </div>
-  `;
+        ${visible.length ? `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+            ${visible.map(f => `
+              <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-semibold text-slate-800">${f.label}</span>
+                  <span class="text-[11px] text-slate-400 font-mono">${f.dim}</span>
+                </div>
+                ${f.html}
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="text-[11px] text-slate-400 py-4 text-center">No ${escHomeHtml(ch.name)} formats match the selected aspect-ratio filter.</div>
+        `}
+      </div>
+    `;
+  }).join('');
 }
 
 function renderCampaignsView() {
@@ -20412,7 +20722,7 @@ function renderCampaignsView() {
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="text-[11px] font-medium text-slate-500">Ad Safe Guards</div>
         <div class="text-2xl font-bold ${campaignSafeGuards ? 'text-emerald-600' : 'text-slate-400'} mt-1">${campaignSafeGuards ? 'ON' : 'OFF'}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${campaignSafeGuards ? 'Meta UI & margins shown' : 'Clean creative preview'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${campaignSafeGuards ? 'Safe zones & margins shown' : 'Clean creative preview'}</div>
       </div>
     `;
   }
@@ -20421,7 +20731,7 @@ function renderCampaignsView() {
     root.innerHTML = `
       <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-3">
         <div class="text-sm font-semibold text-slate-900">No campaigns yet</div>
-        <p class="text-xs text-slate-500 max-w-md mx-auto">Create a campaign and upload ad creatives to preview them across Meta Feed (1:1, 4:5), Stories/Reels (9:16), and Landscape (1.91:1) with Ad Safe Guards.</p>
+        <p class="text-xs text-slate-500 max-w-md mx-auto">Create a campaign, add one or more channels, and upload ad creatives to preview open channels with Ad Safe Guards.</p>
         <button type="button" onclick="openCampaignFormModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ New Campaign</button>
       </div>
     `;
@@ -20433,6 +20743,9 @@ function renderCampaignsView() {
     activeCampaignAssetId = assets[0]?.id || null;
   }
   const activeAsset = assets.find(a => String(a.id) === String(activeCampaignAssetId)) || null;
+  const campChannels = normalizeCampaignChannels(activeCamp);
+  const openCount = campChannels.filter(ch => ch.open).length;
+  const availableToAdd = CAMPAIGN_CHANNEL_CATALOG.filter(n => !campChannels.some(ch => ch.name === n));
 
   root.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -20445,20 +20758,59 @@ function renderCampaignsView() {
           <div class="divide-y divide-slate-100">
             ${list.map(c => {
               const sel = String(c.id) === String(activeCamp.id);
+              const chList = normalizeCampaignChannels(c);
+              const chLabel = chList.length ? chList.map(x => x.name.replace(' Ads', '')).join(', ') : 'No channels';
               return `
                 <div onclick="selectCampaign('${c.id}')" class="px-4 py-3 cursor-pointer transition-colors ${sel ? 'bg-slate-50 border-l-2 border-[#0f172a]' : 'hover:bg-slate-50/70'}">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(c.name)}</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${escHomeHtml(c.status || 'Draft')}</span>
                   </div>
-                  <div class="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
-                    <span>${escHomeHtml(c.channel || 'Meta Ads')} · ${escHomeHtml(c.objective || 'Leads')}</span>
-                    <span class="tabular-nums">${(c.assets || []).length} asset${(c.assets || []).length === 1 ? '' : 's'}</span>
+                  <div class="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between gap-2">
+                    <span class="truncate">${escHomeHtml(chLabel)} · ${escHomeHtml(c.objective || 'Leads')}</span>
+                    <span class="tabular-nums shrink-0">${(c.assets || []).length} asset${(c.assets || []).length === 1 ? '' : 's'}</span>
                   </div>
                 </div>
               `;
             }).join('')}
           </div>
+        </div>
+
+        <!-- Campaign Channels (Open = Previewed) -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-slate-900">Campaign Channels</div>
+              <div class="text-[11px] text-slate-400">Open channels are previewed on the right</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold tabular-nums">${openCount}/${campChannels.length} open</span>
+          </div>
+
+          <div class="space-y-1.5">
+            ${campChannels.map(ch => `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-colors ${ch.open ? 'border-slate-900/20 bg-slate-50' : 'border-slate-200 bg-white opacity-75'}">
+                <button type="button" onclick="toggleCampaignChannelOpen('${activeCamp.id}', '${escHomeHtml(ch.name)}')" class="flex items-center gap-2 flex-1 text-left min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0 ${ch.open ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+                  <span class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(ch.name)}</span>
+                  <span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold ${ch.open ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${ch.open ? 'Open' : 'Closed'}</span>
+                </button>
+                <button type="button" onclick="removeCampaignChannel('${activeCamp.id}', '${escHomeHtml(ch.name)}')" title="Remove channel" class="text-[11px] text-slate-400 hover:text-rose-600 px-1 shrink-0">✕</button>
+              </div>
+            `).join('') || `<div class="text-[11px] text-slate-400 text-center py-2">No channels added yet.</div>`}
+          </div>
+
+          ${availableToAdd.length ? `
+            <div class="pt-2 border-t border-slate-100 space-y-1.5">
+              <div class="text-[10px] font-medium uppercase tracking-wider text-slate-400">Add Channel</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${availableToAdd.map(chName => `
+                  <button type="button" onclick="addCampaignChannel('${activeCamp.id}', '${escHomeHtml(chName)}')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">
+                    + ${escHomeHtml(chName)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
         </div>
 
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
@@ -20520,7 +20872,7 @@ function renderCampaignsView() {
             `).join('')}
           </div>
           <span class="text-[11px] font-medium ${campaignSafeGuards ? 'text-emerald-700' : 'text-slate-400'}">
-            ${campaignSafeGuards ? '● Safe Guards Active' : '○ Safe Guards Off'}
+            Previewing ${openCount} open channel${openCount === 1 ? '' : 's'} · ${campaignSafeGuards ? '● Safe Guards Active' : '○ Safe Guards Off'}
           </span>
         </div>
 
