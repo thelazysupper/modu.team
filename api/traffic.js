@@ -392,31 +392,56 @@ function aggregateTrafficRows(rows, range) {
   };
 }
 
+async function fetchSupabaseBatch(url, key, queryPath) {
+  const r = await fetch(`${url}/rest/1/traffic_events?${queryPath}`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` }
+  });
+  if (!r.ok) {
+    const errTxt = await r.text();
+    const err = new Error(`Supabase HTTP ${r.status}: ${errTxt.slice(0, 140)}`);
+    err.rawText = errTxt;
+    throw err;
+  }
+  const data = await r.json();
+  return Array.isArray(data) ? data : [];
+}
+
 async function fetchAllTrafficRows(url, key, domain, prevSinceIso, includeMeta = true) {
   const baseCols = 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at';
   const selectCols = includeMeta ? `${baseCols},meta` : baseCols;
-  const pageSize = 1000;
-  const maxRows = 20000;
-  const all = [];
+  const domEnc = encodeURIComponent(domain);
+  const sinceEnc = encodeURIComponent(prevSinceIso);
 
-  for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const q = `${url}/rest/1/traffic_events?domain=eq.${encodeURIComponent(domain)}&created_at=gte.${encodeURIComponent(prevSinceIso)}&select=${selectCols}&order=created_at.desc&limit=${pageSize}&offset=${offset}`;
-    const r = await fetch(q, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` }
-    });
-    if (!r.ok) {
-      const errTxt = await r.text();
-      if (includeMeta && /meta/i.test(errTxt)) {
-        return fetchAllTrafficRows(url, key, domain, prevSinceIso, false);
-      }
-      throw new Error(`Supabase HTTP ${r.status}: ${errTxt.slice(0, 140)}`);
+  try {
+    // Fetch pageviews & durations (up to 5,000 rows in parallel) + latest 1,000 behavior events
+    // so noisy scroll/click events never crowd out pageviews or cause serverless timeouts.
+    const pvFilter = `domain=eq.${domEnc}&created_at=gte.${sinceEnc}&event_type=in.(pageview,duration)&select=${selectCols}&order=created_at.desc`;
+    const behFilter = `domain=eq.${domEnc}&created_at=gte.${sinceEnc}&event_type=in.(click,rage_click,dead_click,scroll)&select=${selectCols}&order=created_at.desc&limit=1000&offset=0`;
+
+    const [pvPage0, behRows] = await Promise.all([
+      fetchSupabaseBatch(url, key, `${pvFilter}&limit=1000&offset=0`),
+      fetchSupabaseBatch(url, key, behFilter).catch(() => [])
+    ]);
+
+    const pvRows = [...pvPage0];
+    if (pvPage0.length === 1000) {
+      const morePages = await Promise.all(
+        [1000, 2000, 3000, 4000].map(off =>
+          fetchSupabaseBatch(url, key, `${pvFilter}&limit=1000&offset=${off}`).catch(() => [])
+        )
+      );
+      morePages.forEach(b => pvRows.push(...b));
     }
-    const batch = await r.json();
-    if (!Array.isArray(batch) || batch.length === 0) break;
-    all.push(...batch);
-    if (batch.length < pageSize) break;
+
+    const combined = [...pvRows, ...behRows];
+    combined.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    return combined;
+  } catch (err) {
+    if (includeMeta && /meta/i.test(err?.rawText || err?.message || '')) {
+      return fetchAllTrafficRows(url, key, domain, prevSinceIso, false);
+    }
+    throw err;
   }
-  return all.reverse();
 }
 
 export default async function handler(req, res) {

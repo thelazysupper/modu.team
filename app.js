@@ -13273,46 +13273,49 @@ async function fetchTrafficForActiveDomain(opts = {}) {
     if (!resolvedData || resolvedData.setupRequired) {
       const client = typeof initSupabaseClient === 'function' ? initSupabaseClient() : null;
       if (client) {
+        const normDom = String(domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0].split(':')[0];
         const days = range === '7d' ? 7 : range === '90d' ? 90 : range === '12m' ? 365 : 30;
         const sinceIso = new Date(Date.now() - days * 86400 * 1000).toISOString();
-        const pageSize = 1000;
-        const maxRows = 20000;
         let includeMeta = true;
-        let sbRows = [];
-        let sbErr = null;
-
-        for (let offset = 0; offset < maxRows; offset += pageSize) {
+        const runQuery = async (types, from, to) => {
           const cols = includeMeta
             ? 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,meta,created_at'
             : 'event_type,path,title,channel,referrer_host,device,country,visitor_id,session_id,duration_sec,created_at';
-          const resSb = await client
+          let resSb = await client
             .from('traffic_events')
             .select(cols)
-            .eq('domain', domain)
+            .eq('domain', normDom)
+            .in('event_type', types)
             .gte('created_at', sinceIso)
             .order('created_at', { ascending: false })
-            .range(offset, offset + pageSize - 1);
+            .range(from, to);
           if (resSb.error && includeMeta && /meta/i.test(resSb.error.message || '')) {
             includeMeta = false;
-            offset -= pageSize;
-            continue;
+            return runQuery(types, from, to);
           }
-          if (resSb.error) {
-            sbErr = resSb.error;
-            break;
-          }
-          const batch = Array.isArray(resSb.data) ? resSb.data : [];
-          sbRows.push(...batch);
-          if (batch.length < pageSize) break;
-        }
+          return resSb;
+        };
 
-        if (sbErr) {
-          console.warn('Supabase traffic_events select error:', sbErr);
+        const [pvRes0, behRes] = await Promise.all([
+          runQuery(['pageview', 'duration'], 0, 999),
+          runQuery(['click', 'rage_click', 'dead_click', 'scroll'], 0, 999)
+        ]);
+
+        if (pvRes0.error) {
+          console.warn('Supabase traffic_events select error:', pvRes0.error);
           if (opts.manual && typeof showToast === 'function') {
-            showToast(`Supabase error: ${sbErr.message}`, 'error');
+            showToast(`Supabase error: ${pvRes0.error.message}`, 'error');
           }
         } else {
-          const ordered = sbRows.slice().reverse();
+          const pvRows = Array.isArray(pvRes0.data) ? [...pvRes0.data] : [];
+          if (pvRows.length === 1000) {
+            const extra = await Promise.all(
+              [[1000, 1999], [2000, 2999], [3000, 3999], [4000, 4999]].map(([f, t]) => runQuery(['pageview', 'duration'], f, t))
+            );
+            extra.forEach(r => { if (Array.isArray(r?.data)) pvRows.push(...r.data); });
+          }
+          const behRows = Array.isArray(behRes?.data) ? behRes.data : [];
+          const ordered = [...pvRows, ...behRows].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
           resolvedData = aggregateTrafficRowsClient(ordered, range);
           resolvedData.lastEventAt = ordered.length ? (ordered[ordered.length - 1]?.created_at || null) : null;
         }
