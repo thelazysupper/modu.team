@@ -23681,7 +23681,7 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
     openNotePropertyPicker();
     return;
   }
-  if (cmdId === 'h1' || cmdId === 'h2' || cmdId === 'h3') {
+  if (cmdId === 'p' || cmdId === 'h1' || cmdId === 'h2' || cmdId === 'h3') {
     document.execCommand('formatBlock', false, cmdId.toUpperCase());
   } else if (cmdId === 'bullet') {
     document.execCommand('insertUnorderedList', false);
@@ -23690,7 +23690,7 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
   } else if (cmdId === 'quote') {
     document.execCommand('formatBlock', false, 'BLOCKQUOTE');
   } else if (cmdId === 'divider') {
-    document.execCommand('insertHorizontalRule', false);
+    document.execCommand('insertHTML', false, '<hr class="my-4 border-slate-200" /><p><br></p>');
   } else if (cmdId === 'date') {
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     document.execCommand('insertText', false, today);
@@ -23700,6 +23700,79 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
     document.execCommand('insertHTML', false, '<table class="w-full border-collapse border border-slate-200 my-3 text-xs"><thead><tr class="bg-slate-50"><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 1</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 2</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 3</th></tr></thead><tbody><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr></tbody></table><p><br></p>');
   }
   syncActiveNoteBody();
+}
+
+function applyNoteBlockType(type) {
+  const editor = document.getElementById('note-editor-body');
+  if (!editor) return;
+  editor.focus();
+  if (type === 'bullet') {
+    document.execCommand('insertUnorderedList', false);
+  } else if (type === 'numbered') {
+    document.execCommand('insertOrderedList', false);
+  } else if (type === 'quote') {
+    document.execCommand('formatBlock', false, 'BLOCKQUOTE');
+  } else if (type === 'p' || type === 'h1' || type === 'h2' || type === 'h3') {
+    document.execCommand('formatBlock', false, type.toUpperCase());
+  }
+  syncActiveNoteBody();
+  setTimeout(updateNoteSelectionToolbar, 10);
+}
+
+function applyNoteSelectionStyle(style) {
+  const editor = document.getElementById('note-editor-body');
+  if (!editor) return;
+  editor.focus();
+  if (style === 'bold') document.execCommand('bold', false);
+  else if (style === 'italic') document.execCommand('italic', false);
+  else if (style === 'underline') document.execCommand('underline', false);
+  else if (style === 'strike') document.execCommand('strikeThrough', false);
+  else if (style === 'code') {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && !sel.isCollapsed) {
+      const txt = sel.toString();
+      document.execCommand('insertHTML', false, `<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rose-600 font-mono text-[12px]">${escHomeHtml(txt)}</code>`);
+    }
+  } else if (style === 'highlight') {
+    const cur = document.queryCommandValue('hiliteColor');
+    const isHighlighted = cur && cur !== 'rgba(0, 0, 0, 0)' && cur !== 'transparent';
+    document.execCommand('hiliteColor', false, isHighlighted ? 'transparent' : '#fef08a');
+  } else if (style === 'link') {
+    const url = window.prompt('Enter URL:', 'https://');
+    if (url && url.trim()) document.execCommand('createLink', false, url.trim());
+  }
+  syncActiveNoteBody();
+  setTimeout(updateNoteSelectionToolbar, 10);
+}
+
+function updateNoteSelectionToolbar() {
+  const toolbar = document.getElementById('note-selection-toolbar');
+  const editor = document.getElementById('note-editor-body');
+  if (!toolbar || !editor) return;
+  if (noteSlashState.open) {
+    toolbar.classList.add('hidden');
+    return;
+  }
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed || !sel.toString().trim()) {
+    toolbar.classList.add('hidden');
+    return;
+  }
+  const range = sel.getRangeAt(0);
+  if (!editor.contains(range.commonAncestorContainer)) {
+    toolbar.classList.add('hidden');
+    return;
+  }
+
+  const rect = range.getBoundingClientRect();
+  const edRect = editor.getBoundingClientRect();
+  if (rect && (rect.width || rect.height)) {
+    const top = Math.max(4, rect.top - edRect.top - 46);
+    const left = Math.min(Math.max(8, rect.left - edRect.left), Math.max(8, edRect.width - 360));
+    toolbar.style.top = `${top}px`;
+    toolbar.style.left = `${left}px`;
+  }
+  toolbar.classList.remove('hidden');
 }
 
 function handleNoteEditorInput() {
@@ -23824,18 +23897,22 @@ function renderNoteDetailView() {
 
       <div class="px-6 py-2 bg-[#fbfcfd] border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-1">
-          <button type="button" onmousedown="event.preventDefault();document.execCommand('bold');syncActiveNoteBody()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-bold text-slate-700" title="Bold">B</button>
-          <button type="button" onmousedown="event.preventDefault();document.execCommand('italic');syncActiveNoteBody()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 italic text-slate-700" title="Italic">I</button>
-          <button type="button" onmousedown="event.preventDefault();document.execCommand('underline');syncActiveNoteBody()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 underline text-slate-700" title="Underline">U</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('bold')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-bold text-slate-700" title="Bold">B</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('italic')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 italic text-slate-700" title="Italic">I</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('underline')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 underline text-slate-700" title="Underline">U</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 line-through text-slate-700" title="Strikethrough">S</button>
           <span class="w-px h-4 bg-slate-200 mx-1"></span>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('p', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">Text</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h1', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H1</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h2', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H2</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h3', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H3</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('todo', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">☑ To-do</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('bullet', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">• List</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('table', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">⊞ Table</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('quote', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">❝ Quote</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('divider', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">— Divider</button>
         </div>
-        <span class="text-[11px] text-slate-400">Type <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono">/</kbd> for smart commands</span>
+        <span class="text-[11px] text-slate-400">Select text to style · Type <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono">/</kbd> for smart commands</span>
       </div>
 
       <div class="relative p-6">
@@ -23844,8 +23921,37 @@ function renderNoteDetailView() {
           contenteditable="true"
           oninput="handleNoteEditorInput()"
           onkeydown="handleNoteEditorKeydown(event)"
+          onmouseup="updateNoteSelectionToolbar()"
+          onkeyup="updateNoteSelectionToolbar()"
+          onblur="setTimeout(() => document.getElementById('note-selection-toolbar')?.classList.add('hidden'), 180)"
           class="min-h-[380px] text-sm text-slate-800 leading-relaxed focus:outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:my-2.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_blockquote]:border-l-4 [&_blockquote]:border-indigo-400 [&_blockquote]:bg-slate-50 [&_blockquote]:px-3.5 [&_blockquote]:py-2 [&_blockquote]:my-3 [&_blockquote]:text-slate-700 [&_hr]:my-4 [&_hr]:border-slate-200"
         >${note.contentHtml || '<p><br></p>'}</div>
+
+        <div id="note-selection-toolbar" class="hidden absolute z-50 flex items-center gap-0.5 px-1.5 py-1 rounded-xl border border-slate-200 bg-white shadow-xl text-xs">
+          <select
+            aria-label="Turn into block type"
+            onchange="applyNoteBlockType(this.value);this.selectedIndex=0;"
+            class="h-7 px-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700 focus:outline-none cursor-pointer"
+          >
+            <option value="" selected disabled>Type…</option>
+            <option value="p">Text</option>
+            <option value="h1">Heading 1</option>
+            <option value="h2">Heading 2</option>
+            <option value="h3">Heading 3</option>
+            <option value="quote">Quote</option>
+            <option value="bullet">Bullet List</option>
+            <option value="numbered">Numbered List</option>
+          </select>
+          <span class="w-px h-4 bg-slate-200 mx-1"></span>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('bold')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-bold text-slate-700" title="Bold">B</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('italic')" class="h-7 px-2 rounded-md hover:bg-slate-100 italic text-slate-700" title="Italic">I</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('underline')" class="h-7 px-2 rounded-md hover:bg-slate-100 underline text-slate-700" title="Underline">U</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike')" class="h-7 px-2 rounded-md hover:bg-slate-100 line-through text-slate-700" title="Strikethrough">S</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('code')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-mono text-[11px] text-slate-700" title="Inline Code">&lt;/&gt;</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('highlight')" class="h-7 px-2 rounded-md hover:bg-amber-100 text-amber-700 font-medium" title="Highlight">🖍</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="h-7 px-2 rounded-md hover:bg-slate-100 text-slate-700" title="Add Link">🔗</button>
+        </div>
+
         <div id="note-slash-menu" class="hidden absolute w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"></div>
       </div>
     </div>
