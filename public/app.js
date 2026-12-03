@@ -22449,19 +22449,47 @@ function removeEventContact(rowId, colId, idx) {
   else renderEventsView();
 }
 
-function getAllKnownContactLabels() {
-  const set = new Set();
+function getAllKnownContactsRich() {
+  const byKey = new Map();
+  const addItem = (name, email, meta) => {
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim();
+    const cleanMeta = String(meta || '').trim();
+    if (!cleanName && !cleanEmail) return;
+    const label = [cleanName, cleanEmail].filter(Boolean).join(' · ');
+    const key = (cleanEmail || label).toLowerCase();
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        name: cleanName || cleanEmail,
+        email: cleanEmail,
+        meta: cleanMeta,
+        label
+      });
+    }
+  };
   try {
     if (typeof contactGroups !== 'undefined' && Array.isArray(contactGroups)) {
       contactGroups.forEach(g => {
-        (g.contacts || []).forEach(ct => {
-          const lbl = [ct.name, ct.email].filter(Boolean).join(' · ');
-          if (lbl) set.add(lbl);
+        (g.contacts || []).forEach(ct => addItem(ct.name, ct.email, [ct.role, g.name].filter(Boolean).join(' · ')));
+        (g.partners || []).forEach(p => {
+          (p.contacts || []).forEach(ct => {
+            addItem(ct.name, ct.email, [p.name, ct.role || g.name].filter(Boolean).join(' · '));
+          });
         });
       });
     }
+    if (typeof leadsData !== 'undefined' && Array.isArray(leadsData)) {
+      leadsData.forEach(l => addItem(l.name || l.contactName, l.email, [l.company, l.status].filter(Boolean).join(' · ')));
+    }
+    if (typeof workspaceTeamState !== 'undefined' && Array.isArray(workspaceTeamState?.members)) {
+      workspaceTeamState.members.forEach(m => addItem(m.name, m.email, `Team · ${m.role || 'Member'}`));
+    }
   } catch {}
-  return Array.from(set);
+  return Array.from(byKey.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function getAllKnownContactLabels() {
+  return getAllKnownContactsRich().map(c => c.label);
 }
 
 function updateEventsKpisOnly() {
@@ -22618,6 +22646,8 @@ function renderEventDetailView() {
       <div class="space-y-5">
         ${cols.filter(c => c.type === 'contacts').map(col => {
           const arr = Array.isArray(row[col.id]) ? row[col.id] : (row[col.id] ? [String(row[col.id])] : []);
+          const safeColId = escHomeHtml(col.id);
+          const safeRowId = escHomeHtml(row.id);
           return `
             <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
               <div class="flex items-center justify-between">
@@ -22628,24 +22658,105 @@ function renderEventDetailView() {
                 ${arr.length ? arr.map((ct, idx) => `
                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-medium">
                     <span class="truncate max-w-[180px]">${escHomeHtml(ct)}</span>
-                    <button type="button" onclick="removeEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', ${idx})" class="hover:text-rose-600 font-bold leading-none">×</button>
+                    <button type="button" onclick="removeEventContact('${safeRowId}', '${safeColId}', ${idx})" class="hover:text-rose-600 font-bold leading-none">×</button>
                   </span>
                 `).join('') : '<span class="text-[11px] text-slate-400">No contacts added yet.</span>'}
               </div>
-              <input
-                type="text"
-                list="events-contacts-datalist"
-                placeholder="+ Add contact & press Enter"
-                onkeydown="if(event.key==='Enter'){event.preventDefault();addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
-                onblur="if(this.value.trim()){addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
-                class="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
-              />
+              <div class="relative">
+                <div class="relative">
+                  <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
+                  </svg>
+                  <input
+                    id="evt-contact-search-${safeColId}"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Search all contacts..."
+                    onfocus="openEventContactPicker('${safeRowId}', '${safeColId}')"
+                    oninput="filterEventContactPicker('${safeRowId}', '${safeColId}', this.value)"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value.trim()){addEventContact('${safeRowId}', '${safeColId}', this.value);this.value='';closeEventContactPicker('${safeColId}');}}else if(event.key==='Escape'){closeEventContactPicker('${safeColId}');}"
+                    onblur="setTimeout(() => closeEventContactPicker('${safeColId}'), 150)"
+                    class="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
+                  />
+                </div>
+                <div id="evt-contact-dropdown-${safeColId}" class="hidden absolute left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg z-30 divide-y divide-slate-100"></div>
+              </div>
             </div>
           `;
         }).join('')}
       </div>
     </div>
   `;
+}
+
+function renderEventContactPickerList(rowId, colId, query = '') {
+  const dropdown = document.getElementById(`evt-contact-dropdown-${colId}`);
+  if (!dropdown) return;
+  const row = (eventsState.rows || []).find(r => String(r.id) === String(rowId));
+  const assigned = new Set((Array.isArray(row?.[colId]) ? row[colId] : []).map(x => String(x).toLowerCase()));
+  const q = String(query || '').trim().toLowerCase();
+  const allContacts = getAllKnownContactsRich();
+  const matches = allContacts.filter(c => {
+    if (!q) return true;
+    return c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.meta.toLowerCase().includes(q);
+  }).slice(0, 30);
+
+  let html = matches.map(c => {
+    const already = assigned.has(c.label.toLowerCase());
+    const safeLabel = escHomeHtml(c.label).replace(/'/g, '&#39;');
+    return `
+      <button
+        type="button"
+        onmousedown="event.preventDefault();if(!${already}){addEventContact('${escHomeHtml(rowId)}', '${escHomeHtml(colId)}', '${safeLabel}');const inp=document.getElementById('evt-contact-search-${escHomeHtml(colId)}');if(inp)inp.value='';closeEventContactPicker('${escHomeHtml(colId)}');}"
+        class="w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors ${already ? 'bg-slate-50 text-slate-400 cursor-default' : 'hover:bg-slate-50 text-slate-800'}"
+      >
+        <div class="min-w-0">
+          <div class="font-medium truncate">${escHomeHtml(c.name)}</div>
+          <div class="text-[10px] text-slate-400 truncate">${escHomeHtml([c.email, c.meta].filter(Boolean).join(' · '))}</div>
+        </div>
+        <span class="shrink-0 text-[10px] font-medium ${already ? 'text-emerald-600' : 'text-indigo-600'}">${already ? '✓ Added' : '+ Add'}</span>
+      </button>
+    `;
+  }).join('');
+
+  if (q && !matches.some(c => c.label.toLowerCase() === q || c.email.toLowerCase() === q)) {
+    const safeRaw = escHomeHtml(query.trim()).replace(/'/g, '&#39;');
+    html += `
+      <button
+        type="button"
+        onmousedown="event.preventDefault();addEventContact('${escHomeHtml(rowId)}', '${escHomeHtml(colId)}', '${safeRaw}');const inp=document.getElementById('evt-contact-search-${escHomeHtml(colId)}');if(inp)inp.value='';closeEventContactPicker('${escHomeHtml(colId)}');"
+        class="w-full text-left px-3 py-2 text-xs font-medium text-indigo-600 hover:bg-indigo-50/50 transition-colors"
+      >
+        + Add "${escHomeHtml(query.trim())}"
+      </button>
+    `;
+  }
+
+  if (!html) {
+    html = `<div class="px-3 py-3 text-[11px] text-slate-400 text-center">No contacts found. Type a name or email and press Enter.</div>`;
+  }
+
+  dropdown.innerHTML = html;
+}
+
+function openEventContactPicker(rowId, colId) {
+  const inp = document.getElementById(`evt-contact-search-${colId}`);
+  const dropdown = document.getElementById(`evt-contact-dropdown-${colId}`);
+  if (!dropdown) return;
+  renderEventContactPickerList(rowId, colId, inp?.value || '');
+  dropdown.classList.remove('hidden');
+}
+
+function filterEventContactPicker(rowId, colId, query) {
+  const dropdown = document.getElementById(`evt-contact-dropdown-${colId}`);
+  if (!dropdown) return;
+  renderEventContactPickerList(rowId, colId, query);
+  dropdown.classList.remove('hidden');
+}
+
+function closeEventContactPicker(colId) {
+  const dropdown = document.getElementById(`evt-contact-dropdown-${colId}`);
+  if (dropdown) dropdown.classList.add('hidden');
 }
 
 function renderEventsView() {
