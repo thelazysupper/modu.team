@@ -329,6 +329,15 @@ const apps = [
     description: 'Interactive event tracker with contacts, locations, times, statuses, and custom columns.',
     illustration: illustrations.channels,
     actionType: 'open'
+  },
+  {
+    id: 'notes',
+    groupId: 4,
+    title: 'Notes',
+    status: 'Active',
+    description: 'Create documents with / smart commands, connect properties across Modu, and export to PDF.',
+    illustration: illustrations.channels,
+    actionType: 'open'
   }
 ];
 
@@ -834,7 +843,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-notes', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1039,6 +1048,14 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       if (sub) {
         const evt = (eventsState?.rows || []).find(r => String(r.id) === sub || slugifyRouteSegment(r.name) === sub || String(r.name || '').toLowerCase() === sub.toLowerCase());
         if (evt && typeof openEventDetail === 'function') openEventDetail(evt.id);
+      }
+      return;
+    }
+    if (head === 'notes') {
+      openApp('notes');
+      if (sub) {
+        const note = (notesState?.items || []).find(n => String(n.id) === sub || slugifyRouteSegment(n.title) === sub || String(n.title || '').toLowerCase() === sub.toLowerCase());
+        if (note && typeof openNoteDetail === 'function') openNoteDetail(note.id);
       }
       return;
     }
@@ -3793,6 +3810,11 @@ function openApp(appId) {
     document.getElementById('view-events')?.classList.remove('hidden');
     if (typeof renderEventsView === 'function') renderEventsView();
     syncRouteUrl('/events');
+  } else if (appId === 'notes') {
+    document.getElementById('view-notes')?.classList.remove('hidden');
+    if (typeof closeNoteDetail === 'function') closeNoteDetail(true);
+    else if (typeof renderNotesView === 'function') renderNotesView();
+    syncRouteUrl('/notes');
   } else {
     document.getElementById('view-app-detail').classList.remove('hidden');
     document.getElementById('active-app-breadcrumb').textContent = app.title;
@@ -17700,6 +17722,7 @@ function getWorkspaceSnapshot() {
     customApps: typeof getCustomAppsList === 'function' ? getCustomAppsList() : [],
     campaignsList: typeof campaignsList !== 'undefined' ? campaignsList : [],
     eventsState: typeof eventsState !== 'undefined' ? eventsState : null,
+    notesState: typeof notesState !== 'undefined' ? notesState : null,
     companyData: typeof companyData !== 'undefined' ? companyData : null,
     workspaceTeamState: typeof workspaceTeamState !== 'undefined' ? workspaceTeamState : null,
     appGroupsMigratedV2,
@@ -17812,6 +17835,11 @@ function applyWorkspaceSnapshot(snap) {
       eventsState = {
         columns: Array.isArray(snap.eventsState.columns) && snap.eventsState.columns.length ? snap.eventsState.columns : eventsState.columns,
         rows: Array.isArray(snap.eventsState.rows) ? snap.eventsState.rows : []
+      };
+    }
+    if (snap.notesState && typeof snap.notesState === 'object' && typeof notesState !== 'undefined') {
+      notesState = {
+        items: Array.isArray(snap.notesState.items) ? snap.notesState.items : notesState.items
       };
     }
     if (snap.companyData && typeof snap.companyData === 'object' && typeof companyData !== 'undefined') {
@@ -23247,6 +23275,671 @@ function renderTeamSettingsHtml() {
     </div>
   `;
 }
+
+// === NOTES APP (DOCUMENTS, / SMART COMMANDS, PROPERTY CONNECTIONS, PDF EXPORT) ===
+const NOTES_STORAGE_KEY = 'modu_notes_v1';
+let notesState = (() => {
+  const defaults = {
+    items: [
+      {
+        id: 'note_welcome',
+        title: 'Q2 Growth & Launch Strategy',
+        contentHtml: '<h2>Key Objectives</h2><p>Align marketing campaigns, upcoming events, and target accounts for Q2.</p><ul><li>Finalize Nordic Logistics Summit booth &amp; speaker deck</li><li>Review competitor pricing tiers before launch</li></ul><blockquote>Type <strong>/</strong> anywhere to insert headings, to-dos, tables, quotes, or connect workspace properties.</blockquote>',
+        properties: [
+          { type: 'Event', id: 'evt_1', label: 'Nordic Logistics Summit', route: '/events/nordic-logistics-summit' }
+        ],
+        updatedAt: new Date().toISOString()
+      }
+    ]
+  };
+  try {
+    const raw = window.localStorage.getItem(NOTES_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      items: Array.isArray(parsed.items) ? parsed.items : defaults.items
+    };
+  } catch {
+    return defaults;
+  }
+})();
+
+let activeNoteId = null;
+let noteSlashState = { open: false, query: '', activeIndex: 0 };
+
+const NOTE_SLASH_COMMANDS = [
+  { id: 'h1', label: 'Heading 1', desc: 'Large section heading', icon: 'H1' },
+  { id: 'h2', label: 'Heading 2', desc: 'Medium subheading', icon: 'H2' },
+  { id: 'h3', label: 'Heading 3', desc: 'Small section heading', icon: 'H3' },
+  { id: 'todo', label: 'To-do List', desc: 'Track tasks with a checkbox', icon: '☑' },
+  { id: 'bullet', label: 'Bullet List', desc: 'Create a simple bulleted list', icon: '•' },
+  { id: 'numbered', label: 'Numbered List', desc: 'Create a numbered list', icon: '1.' },
+  { id: 'quote', label: 'Quote / Callout', desc: 'Highlight an important note', icon: '❝' },
+  { id: 'table', label: 'Table', desc: 'Insert a 3×3 editable table', icon: '⊞' },
+  { id: 'divider', label: 'Divider', desc: 'Visually divide sections', icon: '—' },
+  { id: 'date', label: 'Today’s Date', desc: 'Insert current date', icon: '📅' },
+  { id: 'connect', label: 'Connect Property', desc: 'Link an Event, Campaign, Contact, or Competitor', icon: '🔗' }
+];
+
+function persistNotesLocal() {
+  try {
+    window.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notesState));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function getAllConnectableSystemProperties() {
+  const items = [];
+  try {
+    if (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows)) {
+      eventsState.rows.forEach(r => {
+        items.push({
+          type: 'Event',
+          id: String(r.id),
+          label: r.name || 'Untitled Event',
+          meta: [r.location, r.status].filter(Boolean).join(' · '),
+          route: `/events/${slugifyRouteSegment(r.name || r.id)}`
+        });
+      });
+    }
+    if (typeof campaignsList !== 'undefined' && Array.isArray(campaignsList)) {
+      campaignsList.forEach(c => {
+        items.push({
+          type: 'Campaign',
+          id: String(c.id),
+          label: c.name || 'Untitled Campaign',
+          meta: c.status || 'Campaign',
+          route: `/campaigns/${slugifyRouteSegment(c.name || c.id)}`
+        });
+      });
+    }
+    if (typeof getAllKnownContactsRich === 'function') {
+      getAllKnownContactsRich().forEach(ct => {
+        items.push({
+          type: 'Contact',
+          id: ct.email || ct.label,
+          label: ct.name,
+          meta: [ct.email, ct.meta].filter(Boolean).join(' · '),
+          route: '/contacts'
+        });
+      });
+    }
+    if (typeof competitorsList !== 'undefined' && Array.isArray(competitorsList)) {
+      competitorsList.forEach(comp => {
+        items.push({
+          type: 'Competitor',
+          id: String(comp.id),
+          label: comp.name || 'Competitor',
+          meta: comp.website || 'Competitor',
+          route: `/competitors/${slugifyRouteSegment(comp.name || comp.id)}`
+        });
+      });
+    }
+    if (typeof channelsList !== 'undefined' && Array.isArray(channelsList)) {
+      channelsList.forEach(ch => {
+        items.push({
+          type: 'Channel',
+          id: String(ch.name),
+          label: ch.name,
+          meta: ch.group || 'Marketing Channel',
+          route: '/channels'
+        });
+      });
+    }
+    if (typeof apps !== 'undefined' && Array.isArray(apps)) {
+      apps.filter(a => a.id !== 'notes').forEach(a => {
+        items.push({
+          type: 'App',
+          id: String(a.id),
+          label: a.title,
+          meta: a.status || 'Workspace App',
+          route: `/${a.id}`
+        });
+      });
+    }
+  } catch {}
+  return items;
+}
+
+function createNewNote() {
+  const id = `note_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  const note = {
+    id,
+    title: 'Untitled Note',
+    contentHtml: '<p><br></p>',
+    properties: [],
+    updatedAt: new Date().toISOString()
+  };
+  notesState.items.unshift(note);
+  persistNotesLocal();
+  openNoteDetail(id);
+  setTimeout(() => {
+    const titleEl = document.getElementById('note-title-input');
+    if (titleEl) {
+      titleEl.focus();
+      titleEl.select();
+    }
+  }, 40);
+}
+
+function openNoteDetail(id) {
+  const note = (notesState.items || []).find(n => String(n.id) === String(id));
+  if (!note) return;
+  activeNoteId = note.id;
+  document.getElementById('notes-overview-wrap')?.classList.add('hidden');
+  document.getElementById('note-detail-view')?.classList.remove('hidden');
+  const crumb = document.getElementById('note-detail-crumb-name');
+  if (crumb) crumb.textContent = note.title || 'Untitled Note';
+  renderNoteDetailView();
+  if (typeof syncRouteUrl === 'function') {
+    syncRouteUrl(`/notes/${slugifyRouteSegment(note.title || note.id)}`);
+  }
+}
+
+function closeNoteDetail(skipRoute = false) {
+  activeNoteId = null;
+  noteSlashState = { open: false, query: '', activeIndex: 0 };
+  document.getElementById('note-detail-view')?.classList.add('hidden');
+  document.getElementById('notes-overview-wrap')?.classList.remove('hidden');
+  renderNotesView();
+  if (!skipRoute && typeof syncRouteUrl === 'function') {
+    syncRouteUrl('/notes');
+  }
+}
+
+function deleteNoteById(id) {
+  const wasActive = String(activeNoteId) === String(id);
+  notesState.items = (notesState.items || []).filter(n => String(n.id) !== String(id));
+  persistNotesLocal();
+  if (wasActive) closeNoteDetail();
+  else renderNotesView();
+}
+
+function deleteActiveNote() {
+  if (!activeNoteId) return;
+  deleteNoteById(activeNoteId);
+}
+
+function updateNoteTitle(noteId, value) {
+  const note = (notesState.items || []).find(n => String(n.id) === String(noteId));
+  if (!note) return;
+  note.title = value;
+  note.updatedAt = new Date().toISOString();
+  persistNotesLocal();
+  const crumb = document.getElementById('note-detail-crumb-name');
+  if (crumb) crumb.textContent = value || 'Untitled Note';
+}
+
+function syncActiveNoteBody() {
+  const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
+  const editor = document.getElementById('note-editor-body');
+  if (!note || !editor) return;
+  note.contentHtml = editor.innerHTML;
+  note.updatedAt = new Date().toISOString();
+  persistNotesLocal();
+}
+
+function connectPropertyToNote(noteId, propJsonEncoded) {
+  const note = (notesState.items || []).find(n => String(n.id) === String(noteId));
+  if (!note) return;
+  try {
+    const prop = JSON.parse(decodeURIComponent(propJsonEncoded));
+    note.properties = Array.isArray(note.properties) ? note.properties : [];
+    const exists = note.properties.some(p => p.type === prop.type && String(p.id) === String(prop.id));
+    if (!exists) {
+      note.properties.push(prop);
+      note.updatedAt = new Date().toISOString();
+      persistNotesLocal();
+    }
+    renderNotePropertiesBar(note);
+    closeNotePropertyPicker();
+  } catch {}
+}
+
+function removePropertyFromNote(noteId, idx) {
+  const note = (notesState.items || []).find(n => String(n.id) === String(noteId));
+  if (!note || !Array.isArray(note.properties)) return;
+  note.properties.splice(idx, 1);
+  note.updatedAt = new Date().toISOString();
+  persistNotesLocal();
+  renderNotePropertiesBar(note);
+}
+
+function navigateToConnectedProperty(route) {
+  if (!route) return;
+  if (typeof navigateToRoute === 'function') navigateToRoute(route, { push: true });
+}
+
+function renderNotePropertiesBar(note) {
+  const bar = document.getElementById('note-properties-chips');
+  if (!bar) return;
+  const props = Array.isArray(note?.properties) ? note.properties : [];
+  const typeStyles = {
+    Event: 'bg-amber-50 text-amber-800 border-amber-200',
+    Campaign: 'bg-purple-50 text-purple-800 border-purple-200',
+    Contact: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    Competitor: 'bg-rose-50 text-rose-800 border-rose-200',
+    Channel: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    App: 'bg-slate-100 text-slate-700 border-slate-200'
+  };
+  bar.innerHTML = props.map((p, idx) => {
+    const cls = typeStyles[p.type] || typeStyles.App;
+    return `
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium ${cls}">
+        <button type="button" onclick="navigateToConnectedProperty('${escHomeHtml(p.route || '')}')" class="inline-flex items-center gap-1 hover:underline underline-offset-2">
+          <span class="opacity-70 text-[10px] uppercase tracking-wide">${escHomeHtml(p.type)}:</span>
+          <span>${escHomeHtml(p.label)}</span>
+        </button>
+        <button type="button" onclick="removePropertyFromNote('${escHomeHtml(note.id)}', ${idx})" class="hover:text-rose-600 font-bold leading-none ml-0.5">×</button>
+      </span>
+    `;
+  }).join('');
+}
+
+function openNotePropertyPicker() {
+  const wrap = document.getElementById('note-prop-picker-wrap');
+  const inp = document.getElementById('note-prop-search');
+  if (!wrap) return;
+  wrap.classList.remove('hidden');
+  renderNotePropertyPickerList(inp?.value || '');
+  setTimeout(() => inp?.focus(), 20);
+}
+
+function closeNotePropertyPicker() {
+  const wrap = document.getElementById('note-prop-picker-wrap');
+  const inp = document.getElementById('note-prop-search');
+  if (wrap) wrap.classList.add('hidden');
+  if (inp) inp.value = '';
+}
+
+function renderNotePropertyPickerList(query = '') {
+  const listEl = document.getElementById('note-prop-dropdown');
+  if (!listEl || !activeNoteId) return;
+  const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
+  const existing = new Set((note?.properties || []).map(p => `${p.type}:${p.id}`));
+  const q = String(query || '').trim().toLowerCase();
+  const all = getAllConnectableSystemProperties();
+  const matches = all.filter(item => {
+    if (!q) return true;
+    return item.label.toLowerCase().includes(q) || item.type.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q);
+  }).slice(0, 40);
+
+  if (!matches.length) {
+    listEl.innerHTML = `<div class="px-3 py-4 text-[11px] text-slate-400 text-center">No matching properties found.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = matches.map(item => {
+    const already = existing.has(`${item.type}:${item.id}`);
+    const payload = encodeURIComponent(JSON.stringify(item));
+    return `
+      <button
+        type="button"
+        onmousedown="event.preventDefault();if(!${already})connectPropertyToNote('${escHomeHtml(activeNoteId)}', '${payload}');"
+        class="w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors ${already ? 'bg-slate-50 text-slate-400 cursor-default' : 'hover:bg-slate-50 text-slate-800'}"
+      >
+        <div class="min-w-0 flex items-center gap-2">
+          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold uppercase shrink-0">${escHomeHtml(item.type)}</span>
+          <div class="min-w-0">
+            <div class="font-medium truncate">${escHomeHtml(item.label)}</div>
+            ${item.meta ? `<div class="text-[10px] text-slate-400 truncate">${escHomeHtml(item.meta)}</div>` : ''}
+          </div>
+        </div>
+        <span class="shrink-0 text-[10px] font-medium ${already ? 'text-emerald-600' : 'text-indigo-600'}">${already ? '✓ Connected' : '+ Connect'}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function getSlashContextBeforeCaret() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0);
+  if (!range.collapsed) return null;
+  const node = range.startContainer;
+  if (!node || node.nodeType !== 3) return null;
+  const textBefore = node.textContent.slice(0, range.startOffset);
+  const match = textBefore.match(/(?:^|\s)\/([a-z0-9]*)$/i);
+  if (!match) return null;
+  const slashIdx = textBefore.lastIndexOf('/');
+  return { node, slashIdx, endOffset: range.startOffset, query: match[1] || '' };
+}
+
+function renderNoteSlashMenu() {
+  const menu = document.getElementById('note-slash-menu');
+  if (!menu) return;
+  if (!noteSlashState.open) {
+    menu.classList.add('hidden');
+    return;
+  }
+  const q = noteSlashState.query.toLowerCase();
+  const filtered = NOTE_SLASH_COMMANDS.filter(cmd =>
+    !q || cmd.label.toLowerCase().includes(q) || cmd.id.toLowerCase().includes(q) || cmd.desc.toLowerCase().includes(q)
+  );
+  if (!filtered.length) {
+    menu.classList.add('hidden');
+    return;
+  }
+  if (noteSlashState.activeIndex >= filtered.length) noteSlashState.activeIndex = 0;
+
+  menu.innerHTML = `
+    <div class="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100">Smart Commands</div>
+    <div class="p-1 space-y-0.5 max-h-64 overflow-y-auto">
+      ${filtered.map((cmd, idx) => `
+        <button
+          type="button"
+          onmousedown="event.preventDefault();executeNoteSlashCommand('${cmd.id}')"
+          class="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 text-xs transition-colors ${idx === noteSlashState.activeIndex ? 'bg-slate-100 text-slate-900' : 'text-slate-700 hover:bg-slate-50'}"
+        >
+          <span class="w-7 h-7 rounded-md border border-slate-200 bg-white flex items-center justify-center text-[11px] font-semibold text-slate-700 shrink-0">${cmd.icon}</span>
+          <div class="min-w-0">
+            <div class="font-medium leading-tight">${escHomeHtml(cmd.label)}</div>
+            <div class="text-[10px] text-slate-400 truncate">${escHomeHtml(cmd.desc)}</div>
+          </div>
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  try {
+    const sel = window.getSelection();
+    const editor = document.getElementById('note-editor-body');
+    if (sel && sel.rangeCount && editor) {
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      const edRect = editor.getBoundingClientRect();
+      if (rect && (rect.top || rect.left)) {
+        menu.style.top = `${Math.max(8, rect.bottom - edRect.top + 6)}px`;
+        menu.style.left = `${Math.min(Math.max(8, rect.left - edRect.left), Math.max(8, edRect.width - 260))}px`;
+      }
+    }
+  } catch {}
+  menu.classList.remove('hidden');
+}
+
+function executeNoteSlashCommand(cmdId, fromToolbar = false) {
+  const editor = document.getElementById('note-editor-body');
+  if (!editor) return;
+  editor.focus();
+
+  if (!fromToolbar) {
+    const ctx = getSlashContextBeforeCaret();
+    if (ctx) {
+      const sel = window.getSelection();
+      const delRange = document.createRange();
+      delRange.setStart(ctx.node, ctx.slashIdx);
+      delRange.setEnd(ctx.node, ctx.endOffset);
+      delRange.deleteContents();
+      sel.removeAllRanges();
+      sel.addRange(delRange);
+    }
+  }
+
+  noteSlashState = { open: false, query: '', activeIndex: 0 };
+  renderNoteSlashMenu();
+
+  if (cmdId === 'connect') {
+    openNotePropertyPicker();
+    return;
+  }
+  if (cmdId === 'h1' || cmdId === 'h2' || cmdId === 'h3') {
+    document.execCommand('formatBlock', false, cmdId.toUpperCase());
+  } else if (cmdId === 'bullet') {
+    document.execCommand('insertUnorderedList', false);
+  } else if (cmdId === 'numbered') {
+    document.execCommand('insertOrderedList', false);
+  } else if (cmdId === 'quote') {
+    document.execCommand('formatBlock', false, 'BLOCKQUOTE');
+  } else if (cmdId === 'divider') {
+    document.execCommand('insertHorizontalRule', false);
+  } else if (cmdId === 'date') {
+    const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    document.execCommand('insertText', false, today);
+  } else if (cmdId === 'todo') {
+    document.execCommand('insertHTML', false, '<div class="note-todo-row flex items-start gap-2 my-1"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="mt-1 rounded border-slate-300" /><span>To-do item</span></div>');
+  } else if (cmdId === 'table') {
+    document.execCommand('insertHTML', false, '<table class="w-full border-collapse border border-slate-200 my-3 text-xs"><thead><tr class="bg-slate-50"><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 1</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 2</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 3</th></tr></thead><tbody><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr></tbody></table><p><br></p>');
+  }
+  syncActiveNoteBody();
+}
+
+function handleNoteEditorInput() {
+  syncActiveNoteBody();
+  const ctx = getSlashContextBeforeCaret();
+  if (ctx) {
+    noteSlashState.open = true;
+    noteSlashState.query = ctx.query;
+    renderNoteSlashMenu();
+  } else if (noteSlashState.open) {
+    noteSlashState = { open: false, query: '', activeIndex: 0 };
+    renderNoteSlashMenu();
+  }
+}
+
+function handleNoteEditorKeydown(e) {
+  if (!noteSlashState.open) return;
+  const q = noteSlashState.query.toLowerCase();
+  const filtered = NOTE_SLASH_COMMANDS.filter(cmd =>
+    !q || cmd.label.toLowerCase().includes(q) || cmd.id.toLowerCase().includes(q) || cmd.desc.toLowerCase().includes(q)
+  );
+  if (!filtered.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    noteSlashState.activeIndex = (noteSlashState.activeIndex + 1) % filtered.length;
+    renderNoteSlashMenu();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    noteSlashState.activeIndex = (noteSlashState.activeIndex - 1 + filtered.length) % filtered.length;
+    renderNoteSlashMenu();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const chosen = filtered[noteSlashState.activeIndex] || filtered[0];
+    if (chosen) executeNoteSlashCommand(chosen.id);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    noteSlashState = { open: false, query: '', activeIndex: 0 };
+    renderNoteSlashMenu();
+  }
+}
+
+function exportNoteToPdf() {
+  const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
+  if (!note) return;
+  const title = escHomeHtml(note.title || 'Untitled Note');
+  const props = Array.isArray(note.properties) ? note.properties : [];
+  const propsHtml = props.length
+    ? `<div style="margin:10px 0 18px;display:flex;flex-wrap:wrap;gap:6px;">${props.map(p => `<span style="padding:3px 9px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-size:11px;color:#334155;"><strong>${escHomeHtml(p.type)}:</strong> ${escHomeHtml(p.label)}</span>`).join('')}</div>`
+    : '';
+  const bodyHtml = note.contentHtml || '';
+  const dateStr = new Date(note.updatedAt || Date.now()).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;max-width:760px;margin:40px auto;padding:0 24px;line-height:1.6;font-size:14px;}
+    h1{font-size:26px;font-weight:700;margin:0 0 6px;}
+    .meta{font-size:12px;color:#64748b;margin-bottom:14px;}
+    h2{font-size:18px;font-weight:600;margin:20px 0 8px;}
+    h3{font-size:15px;font-weight:600;margin:16px 0 6px;}
+    blockquote{border-left:3px solid #6366f1;background:#f8fafc;padding:8px 14px;margin:12px 0;color:#334155;}
+    table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}
+    th,td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left;}
+    th{background:#f8fafc;font-weight:600;}
+    hr{border:none;border-top:1px solid #e2e8f0;margin:18px 0;}
+    @media print{body{margin:0;}}
+  </style></head><body><h1>${title}</h1><div class="meta">Exported from Modu Notes · ${dateStr}</div>${propsHtml}<hr/>${bodyHtml}</body></html>`;
+
+  const w = window.open('', '_blank', 'width=900,height=700');
+  if (w) {
+    w.document.open();
+    w.document.write(docHtml);
+    w.document.close();
+    w.focus();
+    setTimeout(() => { try { w.print(); } catch {} }, 250);
+  } else if (typeof window.print === 'function') {
+    window.print();
+  }
+}
+
+function renderNoteDetailView() {
+  const root = document.getElementById('note-detail-root');
+  if (!root) return;
+  const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
+  if (!note) {
+    closeNoteDetail();
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-visible">
+      <div class="p-6 pb-4 border-b border-slate-100 space-y-4">
+        <input
+          id="note-title-input"
+          type="text"
+          value="${escHomeHtml(note.title || '')}"
+          placeholder="Untitled Note"
+          oninput="updateNoteTitle('${escHomeHtml(note.id)}', this.value)"
+          class="w-full text-2xl font-bold tracking-tight text-slate-900 bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-300 rounded-lg px-2 py-1 -mx-2 focus:outline-none transition-colors"
+        />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="note-properties-chips" class="flex flex-wrap items-center gap-1.5"></div>
+          <div class="relative">
+            <button type="button" onclick="openNotePropertyPicker()" class="h-7 px-2.5 rounded-full border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/70 text-[11px] font-medium text-slate-600 hover:text-slate-900 transition-colors">
+              + Connect Property
+            </button>
+            <div id="note-prop-picker-wrap" class="hidden absolute left-0 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden">
+              <div class="p-2 border-b border-slate-100 flex items-center gap-1.5">
+                <input
+                  id="note-prop-search"
+                  type="text"
+                  placeholder="Search events, campaigns, contacts..."
+                  oninput="renderNotePropertyPickerList(this.value)"
+                  onkeydown="if(event.key==='Escape')closeNotePropertyPicker()"
+                  onblur="setTimeout(() => closeNotePropertyPicker(), 160)"
+                  class="w-full h-7 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400"
+                />
+              </div>
+              <div id="note-prop-dropdown" class="max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-2 bg-[#fbfcfd] border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1">
+          <button type="button" onmousedown="event.preventDefault();document.execCommand('bold');syncActiveNoteBody()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-bold text-slate-700" title="Bold">B</button>
+          <button type="button" onmousedown="event.preventDefault();document.execCommand('italic');syncActiveNoteBody()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 italic text-slate-700" title="Italic">I</button>
+          <button type="button" onmousedown="event.preventDefault();document.execCommand('underline');syncActiveNoteBody()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 underline text-slate-700" title="Underline">U</button>
+          <span class="w-px h-4 bg-slate-200 mx-1"></span>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h1', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H1</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h2', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H2</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('todo', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">☑ To-do</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('bullet', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">• List</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('table', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">⊞ Table</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('quote', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">❝ Quote</button>
+        </div>
+        <span class="text-[11px] text-slate-400">Type <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono">/</kbd> for smart commands</span>
+      </div>
+
+      <div class="relative p-6">
+        <div
+          id="note-editor-body"
+          contenteditable="true"
+          oninput="handleNoteEditorInput()"
+          onkeydown="handleNoteEditorKeydown(event)"
+          class="min-h-[380px] text-sm text-slate-800 leading-relaxed focus:outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:my-2.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_blockquote]:border-l-4 [&_blockquote]:border-indigo-400 [&_blockquote]:bg-slate-50 [&_blockquote]:px-3.5 [&_blockquote]:py-2 [&_blockquote]:my-3 [&_blockquote]:text-slate-700 [&_hr]:my-4 [&_hr]:border-slate-200"
+        >${note.contentHtml || '<p><br></p>'}</div>
+        <div id="note-slash-menu" class="hidden absolute w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"></div>
+      </div>
+    </div>
+  `;
+
+  renderNotePropertiesBar(note);
+}
+
+function renderNotesView() {
+  const items = Array.isArray(notesState?.items) ? notesState.items : [];
+  const overviewWrap = document.getElementById('notes-overview-wrap');
+  const detailView = document.getElementById('note-detail-view');
+  if (activeNoteId && items.some(n => String(n.id) === String(activeNoteId))) {
+    overviewWrap?.classList.add('hidden');
+    detailView?.classList.remove('hidden');
+    renderNoteDetailView();
+    return;
+  }
+  activeNoteId = null;
+  detailView?.classList.add('hidden');
+  overviewWrap?.classList.remove('hidden');
+
+  const kpiEl = document.getElementById('notes-kpis');
+  const totalProps = items.reduce((s, n) => s + ((n.properties || []).length), 0);
+  const todayStr = new Date().toDateString();
+  const updatedToday = items.filter(n => n.updatedAt && new Date(n.updatedAt).toDateString() === todayStr).length;
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Total Notes</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${items.length}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Connected Properties</div>
+        <div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${totalProps}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Updated Today</div>
+        <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${updatedToday}</div>
+      </div>
+    `;
+  }
+
+  const gridEl = document.getElementById('notes-overview-grid');
+  if (!gridEl) return;
+  const q = (document.getElementById('notes-search-input')?.value || '').trim().toLowerCase();
+  const filtered = items.filter(n => {
+    if (!q) return true;
+    const plain = String(n.contentHtml || '').replace(/<[^>]+>/g, ' ').toLowerCase();
+    const propsText = (n.properties || []).map(p => `${p.type} ${p.label}`).join(' ').toLowerCase();
+    return String(n.title || '').toLowerCase().includes(q) || plain.includes(q) || propsText.includes(q);
+  });
+
+  if (!filtered.length) {
+    gridEl.innerHTML = `
+      <div class="col-span-full rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-2">
+        <div class="text-sm font-semibold text-slate-900">${items.length ? 'No notes match your search' : 'No notes yet'}</div>
+        <p class="text-xs text-slate-500">Click <span class="font-semibold text-slate-700">+ New Note</span> to create a document with / smart commands.</p>
+      </div>
+    `;
+    return;
+  }
+
+  gridEl.innerHTML = filtered.map(n => {
+    const plain = String(n.contentHtml || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const preview = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
+    const props = Array.isArray(n.properties) ? n.properties : [];
+    const dateLabel = n.updatedAt ? new Date(n.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+    return `
+      <div onclick="openNoteDetail('${escHomeHtml(n.id)}')" class="group rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all cursor-pointer flex flex-col justify-between gap-4">
+        <div class="space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900 group-hover:underline underline-offset-2 line-clamp-1">${escHomeHtml(n.title || 'Untitled Note')}</h3>
+            <button type="button" onclick="event.stopPropagation();deleteNoteById('${escHomeHtml(n.id)}')" title="Delete note" class="text-xs text-slate-400 hover:text-rose-600 px-1 shrink-0">✕</button>
+          </div>
+          <p class="text-xs text-slate-500 line-clamp-3 leading-relaxed">${escHomeHtml(preview || 'Empty document — click to start writing.')}</p>
+        </div>
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          ${props.length ? `
+            <div class="flex flex-wrap gap-1">
+              ${props.slice(0, 3).map(p => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-medium">${escHomeHtml(p.type)}: ${escHomeHtml(p.label)}</span>`).join('')}
+              ${props.length > 3 ? `<span class="text-[10px] text-slate-400">+${props.length - 3}</span>` : ''}
+            </div>
+          ` : ''}
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>Updated ${escHomeHtml(dateLabel)}</span>
+            <span class="font-medium text-slate-700 group-hover:text-slate-900">Open →</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 
 
 
