@@ -2281,6 +2281,42 @@ function renderHomeOverview() {
   const root = document.getElementById('home-overview-root');
   if (!root) return;
 
+  if (typeof isCurrentUserAdmin === 'function' && !isCurrentUserAdmin()) {
+    const visibleApps = apps.filter(a => typeof canAccessApp !== 'function' || canAccessApp(a.id));
+    const sections = appGroups
+      .map(g => ({
+        name: g.name,
+        items: visibleApps.filter(a => a.groupId === g.id)
+      }))
+      .filter(s => s.items.length > 0);
+    const ungrouped = visibleApps.filter(a => !a.groupId || !appGroups.some(g => g.id === a.groupId));
+    if (ungrouped.length) sections.push({ name: 'Other', items: ungrouped });
+
+    if (!sections.length) {
+      root.innerHTML = `
+        <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-2">
+          <div class="text-sm font-semibold text-slate-900">No apps assigned yet</div>
+          <p class="text-xs text-slate-500">Ask a workspace admin to grant you access to apps.</p>
+        </div>
+      `;
+      return;
+    }
+
+    root.innerHTML = `
+      <div class="space-y-8">
+        ${sections.map(sec => `
+          <div class="space-y-3">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-0.5">${escHomeHtml(sec.name)}</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              ${sec.items.map(renderAppCardHtml).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    return;
+  }
+
   const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain)
     ? activeTrafficDomain
     : (workspaceSettings?.website || 'bxlogistics.no');
@@ -17420,12 +17456,25 @@ function finalizeAcceptedInvite(email) {
   if (!pendingInviteContext) return;
   const inv = pendingInviteContext;
   if (typeof workspaceTeamState !== 'undefined' && Array.isArray(workspaceTeamState?.members)) {
-    const member = workspaceTeamState.members.find(m =>
+    let member = workspaceTeamState.members.find(m =>
       String(m.token || m.id) === inv.token || (email && String(m.email || '').toLowerCase() === email)
     );
+    if (!member && email) {
+      member = {
+        id: `mem_${Date.now()}`,
+        name: inv.name || email.split('@')[0],
+        email,
+        role: 'Member',
+        status: 'Active',
+        allowedApps: [],
+        token: inv.token
+      };
+      workspaceTeamState.members.push(member);
+    }
     if (member) {
       member.status = 'Active';
       workspaceTeamState.currentUserId = member.id;
+      workspaceTeamState.isAdminPreviewMode = false;
       if (typeof persistTeamLocal === 'function') persistTeamLocal();
     }
   }
@@ -17440,6 +17489,10 @@ function finalizeAcceptedInvite(email) {
       window.history.replaceState({}, '', window.location.pathname || '/');
     }
   } catch {}
+  if (typeof syncMemberPreviewBanner === 'function') syncMemberPreviewBanner();
+  if (typeof renderSidebarApps === 'function') renderSidebarApps();
+  if (typeof renderCards === 'function') renderCards();
+  if (typeof renderHomeOverview === 'function') renderHomeOverview();
 }
 
 async function handleLogin(e) {
@@ -22531,15 +22584,16 @@ let workspaceTeamState = (() => {
   };
   try {
     const raw = window.localStorage.getItem(TEAM_STORAGE_KEY);
-    if (!raw) return { currentUserId: 'admin_owner', members: [defaultOwner] };
+    if (!raw) return { currentUserId: 'admin_owner', isAdminPreviewMode: false, members: [defaultOwner] };
     const parsed = JSON.parse(raw);
     const members = Array.isArray(parsed.members) && parsed.members.length ? parsed.members : [defaultOwner];
     return {
       currentUserId: parsed.currentUserId || 'admin_owner',
+      isAdminPreviewMode: Boolean(parsed.isAdminPreviewMode),
       members
     };
   } catch {
-    return { currentUserId: 'admin_owner', members: [defaultOwner] };
+    return { currentUserId: 'admin_owner', isAdminPreviewMode: false, members: [defaultOwner] };
   }
 })();
 
@@ -22576,7 +22630,7 @@ function syncMemberPreviewBanner() {
   const banner = document.getElementById('member-preview-banner');
   if (!banner) return;
   const m = getCurrentTeamMember();
-  if (!m || isCurrentUserAdmin()) {
+  if (!m || isCurrentUserAdmin() || !workspaceTeamState.isAdminPreviewMode) {
     banner.classList.add('hidden');
     return;
   }
@@ -22594,10 +22648,12 @@ function previewWorkspaceAsMember(memberId) {
   const target = (workspaceTeamState.members || []).find(m => m.id === memberId);
   if (!target) return;
   workspaceTeamState.currentUserId = target.id;
+  workspaceTeamState.isAdminPreviewMode = (target.id !== 'admin_owner' && target.role !== 'Admin');
   persistTeamLocal();
   syncMemberPreviewBanner();
   renderSidebarApps();
   renderCards();
+  if (typeof renderHomeOverview === 'function') renderHomeOverview();
   if (typeof renderSettingsView === 'function' && !document.getElementById('view-settings')?.classList.contains('hidden')) {
     renderSettingsView();
   }
@@ -22762,7 +22818,7 @@ function renderTeamSettingsHtml() {
             <h3 class="text-sm font-semibold text-slate-900">Your Workspace Access</h3>
             <p class="text-[11px] text-slate-500 mt-0.5">Signed in as <strong>${escHomeHtml(me.name)}</strong> (${escHomeHtml(me.role)}).</p>
           </div>
-          <button type="button" onclick="previewWorkspaceAsMember('admin_owner')" class="h-8 px-3 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Switch back to Admin</button>
+          ${workspaceTeamState.isAdminPreviewMode ? `<button type="button" onclick="previewWorkspaceAsMember('admin_owner')" class="h-8 px-3 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Switch back to Admin</button>` : ''}
         </div>
         <p class="text-[11px] text-slate-500">Only workspace Admins can invite members and edit app permissions.</p>
       </div>
