@@ -2144,12 +2144,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
           <!-- 4 KPI Cards -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-2">
+            <div onclick="openThreatScoreModal()" title="Click for Threat Score breakdown" class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-2 cursor-pointer hover:border-slate-300 transition-colors">
               <div class="flex items-center justify-between text-xs text-slate-500">
                 <span>Threat Score</span>
                 <span id="comp-detail-tier-lbl" class="text-[11px] font-medium">0–100</span>
               </div>
-              <div id="comp-detail-kpi-score" class="text-xl font-bold tabular-nums text-slate-900">0 / 100</div>
+              <div class="flex items-baseline justify-between gap-2">
+                <div id="comp-detail-kpi-score" class="text-xl font-bold tabular-nums text-slate-900">0 / 100</div>
+                <span class="text-[10px] font-medium text-indigo-600">Details ↗</span>
+              </div>
               <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div id="comp-detail-score-bar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
               </div>
@@ -2171,64 +2174,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
           </div>
 
-          <!-- Threat Score & Explainer -->
-          <div id="comp-detail-threat-explainer" class="p-5 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-              <div class="space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Threat Score Explainer</span>
-                  <span id="comp-explainer-tier-badge" class="px-2 py-0.5 rounded-full border text-[11px] font-semibold bg-slate-50 text-slate-700 border-slate-200">—</span>
-                </div>
-                <h3 id="comp-explainer-headline" class="text-sm font-semibold text-slate-900">How this threat score is assessed</h3>
-                <p id="comp-explainer-summary" class="text-xs text-slate-600 leading-relaxed">
-                  Threat score (0–100) reflects how directly this competitor competes for your target audience, search visibility, and paid acquisition channels.
-                </p>
-              </div>
-              <div class="shrink-0 flex sm:flex-col items-baseline sm:items-end gap-2 sm:gap-0.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span class="text-[11px] font-medium text-slate-500">Overall Score</span>
-                <div class="flex items-baseline gap-1">
-                  <span id="comp-explainer-score-num" class="text-2xl font-bold tabular-nums text-slate-900">0</span>
-                  <span class="text-xs text-slate-400 font-medium">/ 100</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Score Scale Legend -->
-            <div class="space-y-1.5">
-              <div class="relative h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
-                <div class="h-full bg-slate-300" style="width:45%"></div>
-                <div class="h-full bg-sky-500/80" style="width:30%"></div>
-                <div class="h-full bg-rose-500/85" style="width:25%"></div>
-              </div>
-              <div class="flex justify-between text-[10px] text-slate-500 font-medium">
-                <span>0–44 Low / Emerging</span>
-                <span>45–74 Medium Threat</span>
-                <span>75–100 High Threat</span>
-              </div>
-            </div>
-
-            <!-- Contributing Factors Breakdown -->
-            <div class="pt-1 border-t border-slate-100 space-y-2">
-              <div class="flex items-center justify-between text-[11px] text-slate-500">
-                <span class="font-medium text-slate-700">Contributing Signals</span>
-                <span id="comp-explainer-signal-note">Calculated from tracked profile &amp; SEO data</span>
-              </div>
-              <div id="comp-explainer-factors" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
-            </div>
-          </div>
-
-          <!-- Packages & Pricing -->
-          <div id="comp-detail-packages-section" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-              <div>
-                <h3 class="text-sm font-semibold text-slate-900">Packages &amp; Pricing</h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Individual plans, tiers, and pricing offered by this competitor.</p>
-              </div>
-              <button type="button" onclick="openPackageModal('competitor')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Package</button>
-            </div>
-            <div id="comp-detail-packages-grid"></div>
-          </div>
-
           <!-- Clean Read-Only Profile & SWOT -->
           <div id="comp-detail-clean-profile" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
@@ -2246,6 +2191,18 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               </div>
               <div id="comp-clean-swot-body" class="space-y-4 text-xs"></div>
             </div>
+          </div>
+
+          <!-- Packages & Pricing -->
+          <div id="comp-detail-packages-section" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Packages &amp; Pricing</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Individual plans, tiers, and pricing offered by this competitor.</p>
+              </div>
+              <button type="button" onclick="openPackageModal('competitor')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Package</button>
+            </div>
+            <div id="comp-detail-packages-grid"></div>
           </div>
         </div>
       </section>
@@ -4952,6 +4909,62 @@ notify pgrst, 'reload schema';</pre>
         <button type="button" onclick="closeCompanyEditModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
       </div>
       <div id="company-edit-modal-body" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
+  <!-- THREAT SCORE EXPLAINER MODAL -->
+  <div id="threat-score-modal" onclick="if(event.target===this) closeThreatScoreModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-bold text-slate-900">Threat Score Explainer</h3>
+          <span id="comp-explainer-tier-badge" class="px-2 py-0.5 rounded-full border text-[11px] font-semibold bg-slate-50 text-slate-700 border-slate-200">—</span>
+        </div>
+        <button type="button" onclick="closeThreatScoreModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="space-y-1">
+            <h4 id="comp-explainer-headline" class="text-sm font-semibold text-slate-900">How this threat score is assessed</h4>
+            <p id="comp-explainer-summary" class="text-xs text-slate-600 leading-relaxed">
+              Threat score (0–100) reflects how directly this competitor competes for your target audience, search visibility, and paid acquisition channels.
+            </p>
+          </div>
+          <div class="shrink-0 flex sm:flex-col items-baseline sm:items-end gap-2 sm:gap-0.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+            <span class="text-[11px] font-medium text-slate-500">Overall Score</span>
+            <div class="flex items-baseline gap-1">
+              <span id="comp-explainer-score-num" class="text-2xl font-bold tabular-nums text-slate-900">0</span>
+              <span class="text-xs text-slate-400 font-medium">/ 100</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="relative h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+            <div class="h-full bg-slate-300" style="width:45%"></div>
+            <div class="h-full bg-sky-500/80" style="width:30%"></div>
+            <div class="h-full bg-rose-500/85" style="width:25%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+            <span>0–44 Low / Emerging</span>
+            <span>45–74 Medium Threat</span>
+            <span>75–100 High Threat</span>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="flex items-center justify-between text-[11px] text-slate-500">
+            <span class="font-medium text-slate-700">Contributing Signals</span>
+            <span id="comp-explainer-signal-note">Calculated from tracked profile &amp; SEO data</span>
+          </div>
+          <div id="comp-explainer-factors" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeThreatScoreModal();openCompetitorEditModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Edit Score</button>
+          <button type="button" onclick="closeThreatScoreModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Close</button>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -12045,6 +12045,26 @@ function closeCompetitorDetail(skipRoute = false) {
   }
 }
 
+function openThreatScoreModal() {
+  const modal = document.getElementById('threat-score-modal');
+  if (!modal) return;
+  const id = Number(document.getElementById('cd-id')?.value || activeCompetitorDetailId);
+  const c = (competitorsList || []).find(x => x.id === id);
+  if (c && typeof renderCompetitorThreatExplainer === 'function') {
+    renderCompetitorThreatExplainer(c);
+  }
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+}
+
+function closeThreatScoreModal() {
+  const modal = document.getElementById('threat-score-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
 function openCompetitorEditModal() {
   const modal = document.getElementById('competitor-edit-modal');
   if (!modal) return;
