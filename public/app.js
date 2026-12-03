@@ -1034,7 +1034,15 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (['company-profile', 'company-pricing', 'company-brand', 'company-icp', 'contacts', 'leads', 'intent', 'clarity', 'events', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
+    if (head === 'events') {
+      openApp('events');
+      if (sub) {
+        const evt = (eventsState?.rows || []).find(r => String(r.id) === sub || slugifyRouteSegment(r.name) === sub || String(r.name || '').toLowerCase() === sub.toLowerCase());
+        if (evt && typeof openEventDetail === 'function') openEventDetail(evt.id);
+      }
+      return;
+    }
+    if (['company-profile', 'company-pricing', 'company-brand', 'company-icp', 'contacts', 'leads', 'intent', 'clarity', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
       openApp(head);
       return;
     }
@@ -22396,10 +22404,15 @@ function addEventRow() {
   }, 30);
 }
 
+let activeEventId = null;
+
 function deleteEventRow(rowId) {
+  const wasActive = String(activeEventId) === String(rowId);
   eventsState.rows = eventsState.rows.filter(r => String(r.id) !== String(rowId));
+  if (wasActive) activeEventId = null;
   persistEventsLocal();
-  renderEventsView();
+  if (wasActive) closeEventDetail();
+  else renderEventsView();
 }
 
 function updateEventCell(rowId, colId, value) {
@@ -22408,6 +22421,10 @@ function updateEventCell(rowId, colId, value) {
   row[colId] = value;
   persistEventsLocal();
   updateEventsKpisOnly();
+  if (String(activeEventId) === String(rowId) && colId === 'name') {
+    const crumb = document.getElementById('event-detail-crumb-name');
+    if (crumb) crumb.textContent = value || 'Untitled Event';
+  }
 }
 
 function addEventContact(rowId, colId, rawVal) {
@@ -22419,7 +22436,8 @@ function addEventContact(rowId, colId, rawVal) {
   if (!arr.includes(val)) arr.push(val);
   row[colId] = arr;
   persistEventsLocal();
-  renderEventsView();
+  if (String(activeEventId) === String(rowId)) renderEventDetailView();
+  else renderEventsView();
 }
 
 function removeEventContact(rowId, colId, idx) {
@@ -22427,7 +22445,8 @@ function removeEventContact(rowId, colId, idx) {
   if (!row || !Array.isArray(row[colId])) return;
   row[colId].splice(idx, 1);
   persistEventsLocal();
-  renderEventsView();
+  if (String(activeEventId) === String(rowId)) renderEventDetailView();
+  else renderEventsView();
 }
 
 function getAllKnownContactLabels() {
@@ -22478,13 +22497,176 @@ function updateEventsKpisOnly() {
   `;
 }
 
+function openEventDetail(id) {
+  const row = (eventsState.rows || []).find(r => String(r.id) === String(id));
+  if (!row) return;
+  activeEventId = row.id;
+  document.getElementById('events-overview-wrap')?.classList.add('hidden');
+  document.getElementById('event-detail-view')?.classList.remove('hidden');
+  const crumb = document.getElementById('event-detail-crumb-name');
+  if (crumb) crumb.textContent = row.name || 'Untitled Event';
+  renderEventDetailView();
+  if (typeof syncRouteUrl === 'function') {
+    syncRouteUrl(`/events/${slugifyRouteSegment(row.name || row.id)}`);
+  }
+}
+
+function closeEventDetail(skipRoute = false) {
+  activeEventId = null;
+  document.getElementById('event-detail-view')?.classList.add('hidden');
+  document.getElementById('events-overview-wrap')?.classList.remove('hidden');
+  renderEventsView();
+  if (!skipRoute && typeof syncRouteUrl === 'function') {
+    syncRouteUrl('/events');
+  }
+}
+
+function renderEventDetailView() {
+  const root = document.getElementById('event-detail-root');
+  if (!root) return;
+  const row = (eventsState.rows || []).find(r => String(r.id) === String(activeEventId));
+  if (!row) {
+    closeEventDetail();
+    return;
+  }
+
+  const cols = eventsState.columns || EVENT_DEFAULT_COLUMNS;
+  const knownContacts = getAllKnownContactLabels();
+  const statusColors = {
+    'Planned': 'bg-slate-100 text-slate-700 border-slate-200',
+    'Confirmed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'In Progress': 'bg-sky-50 text-sky-700 border-sky-200',
+    'Completed': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'Cancelled': 'bg-rose-50 text-rose-700 border-rose-200'
+  };
+  const st = String(row.status || 'Planned');
+  const stCls = statusColors[st] || statusColors['Planned'];
+  const contactsArr = Array.isArray(row.contacts) ? row.contacts : (row.contacts ? [String(row.contacts)] : []);
+  const detailCols = cols.filter(c => c.id !== 'name' && c.id !== 'status' && c.id !== 'contacts');
+
+  root.innerHTML = `
+    <datalist id="events-contacts-datalist">
+      ${knownContacts.map(c => `<option value="${escHomeHtml(c)}"></option>`).join('')}
+    </datalist>
+
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-6 card-shadow space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex-1 min-w-[240px] space-y-1.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Event</div>
+          <input
+            type="text"
+            value="${escHomeHtml(row.name || '')}"
+            placeholder="Untitled Event"
+            oninput="updateEventCell('${escHomeHtml(row.id)}', 'name', this.value)"
+            class="w-full text-xl font-bold tracking-tight text-slate-900 bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white rounded-lg px-2 py-1 -mx-2 focus:outline-none transition-colors"
+          />
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <span>${escHomeHtml(row.location || 'No location set')}</span>
+            <span>•</span>
+            <span>${escHomeHtml(row.time || 'No time set')}</span>
+            <span>•</span>
+            <span>${contactsArr.length} contact${contactsArr.length === 1 ? '' : 's'}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <select
+            onchange="updateEventCell('${escHomeHtml(row.id)}', 'status', this.value);renderEventDetailView()"
+            class="h-8 px-3 rounded-lg border text-xs font-medium cursor-pointer focus:outline-none ${stCls}"
+          >
+            ${['Planned', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+          </select>
+          <button type="button" onclick="deleteEventRow('${escHomeHtml(row.id)}')" class="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition-colors">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 space-y-5">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+          <h3 class="text-sm font-semibold text-slate-900">Event Details</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            ${detailCols.map(col => {
+              const val = row[col.id] ?? '';
+              const inputType = col.type === 'number' ? 'number' : 'text';
+              return `
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">${escHomeHtml(col.label)}</label>
+                  <input
+                    type="${inputType}"
+                    value="${escHomeHtml(val)}"
+                    placeholder="${escHomeHtml(col.label)}"
+                    oninput="updateEventCell('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value)"
+                    class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-400"
+                  />
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">Notes & Agenda</h3>
+          <textarea
+            rows="6"
+            placeholder="Add agenda, speakers, booth logistics, or follow-up notes..."
+            oninput="updateEventCell('${escHomeHtml(row.id)}', 'notes', this.value)"
+            class="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 leading-relaxed focus:outline-none focus:border-slate-400"
+          >${escHomeHtml(row.notes || '')}</textarea>
+        </div>
+      </div>
+
+      <div class="space-y-5">
+        ${cols.filter(c => c.type === 'contacts').map(col => {
+          const arr = Array.isArray(row[col.id]) ? row[col.id] : (row[col.id] ? [String(row[col.id])] : []);
+          return `
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-slate-900">${escHomeHtml(col.label)}</h3>
+                <span class="text-[11px] text-slate-400">${arr.length}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${arr.length ? arr.map((ct, idx) => `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-medium">
+                    <span class="truncate max-w-[180px]">${escHomeHtml(ct)}</span>
+                    <button type="button" onclick="removeEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', ${idx})" class="hover:text-rose-600 font-bold leading-none">×</button>
+                  </span>
+                `).join('') : '<span class="text-[11px] text-slate-400">No contacts added yet.</span>'}
+              </div>
+              <input
+                type="text"
+                list="events-contacts-datalist"
+                placeholder="+ Add contact & press Enter"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
+                onblur="if(this.value.trim()){addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
+                class="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
+              />
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderEventsView() {
+  const rows = eventsState.rows || [];
+  const overviewWrap = document.getElementById('events-overview-wrap');
+  const detailView = document.getElementById('event-detail-view');
+  if (activeEventId && rows.some(r => String(r.id) === String(activeEventId))) {
+    overviewWrap?.classList.add('hidden');
+    detailView?.classList.remove('hidden');
+    renderEventDetailView();
+    return;
+  }
+  activeEventId = null;
+  detailView?.classList.add('hidden');
+  overviewWrap?.classList.remove('hidden');
+
   updateEventsKpisOnly();
   const wrap = document.getElementById('events-table-wrap');
   if (!wrap) return;
 
   const cols = eventsState.columns || EVENT_DEFAULT_COLUMNS;
-  const rows = eventsState.rows || [];
   const knownContacts = getAllKnownContactLabels();
 
   const datalistHtml = `
@@ -22579,8 +22761,11 @@ function renderEventsView() {
                   </td>
                 `;
               }).join('')}
-              <td class="px-3 py-2.5 text-right">
-                <button type="button" onclick="deleteEventRow('${escHomeHtml(row.id)}')" title="Delete row" class="text-xs text-slate-400 hover:text-rose-600 px-1">✕</button>
+              <td class="px-3 py-2 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button type="button" onclick="openEventDetail('${escHomeHtml(row.id)}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">Open →</button>
+                  <button type="button" onclick="deleteEventRow('${escHomeHtml(row.id)}')" title="Delete row" class="text-xs text-slate-400 hover:text-rose-600 px-1">✕</button>
+                </div>
               </td>
             </tr>
           `).join('') : `

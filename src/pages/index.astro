@@ -3409,59 +3409,85 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: EVENTS (MARKETING) -->
       <section id="view-events" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Events</span>
+        <div id="events-overview-wrap" class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span>Apps</span>
+              </button>
+              <span class="text-slate-300">/</span>
+              <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
+              <span class="text-slate-300">/</span>
+              <span class="font-semibold text-slate-900">Events</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="toggleEventAddColumnBar()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
+                + Add Column
+              </button>
+              <button type="button" onclick="addEventRow()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">
+                + Add Row
+              </button>
+            </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="toggleEventAddColumnBar()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
-              + Add Column
-            </button>
-            <button type="button" onclick="addEventRow()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">
-              + Add Row
-            </button>
+          <div class="space-y-1">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900">Events</h2>
+            <p class="text-xs text-slate-500">Interactive event table — click any event to open its dedicated page, or manage contacts, locations, times, and custom columns inline.</p>
           </div>
+
+          <div id="events-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+          <!-- Inline Add Column Bar -->
+          <div id="events-add-col-bar" class="hidden rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-end gap-3 text-xs">
+            <div class="flex-1 min-w-[180px]">
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">New Column Name</label>
+              <input id="events-new-col-name" type="text" placeholder="e.g. Budget, Owner, Target Leads" onkeydown="if(event.key==='Enter') addEventColumnFromBar()" class="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+            <div class="w-40">
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Column Type</label>
+              <select id="events-new-col-type" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+                <option value="text">Text</option>
+                <option value="number">Number</option>
+                <option value="date">Date / Time</option>
+                <option value="contacts">Contacts</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="addEventColumnFromBar()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Add Column</button>
+              <button type="button" onclick="toggleEventAddColumnBar(false)" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+            </div>
+          </div>
+
+          <div id="events-table-wrap" class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden"></div>
         </div>
 
-        <div class="space-y-1">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Events</h2>
-          <p class="text-xs text-slate-500">Interactive event table — manage contacts, names, locations, times, statuses, and custom columns.</p>
+        <div id="event-detail-view" class="hidden space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span>Apps</span>
+              </button>
+              <span class="text-slate-300">/</span>
+              <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
+              <span class="text-slate-300">/</span>
+              <button onclick="closeEventDetail()" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Events</button>
+              <span class="text-slate-300">/</span>
+              <span id="event-detail-crumb-name" class="font-semibold text-slate-900">Event</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="closeEventDetail()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">← All Events</button>
+            </div>
+          </div>
+
+          <div id="event-detail-root" class="space-y-5"></div>
         </div>
-
-        <div id="events-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
-
-        <!-- Inline Add Column Bar -->
-        <div id="events-add-col-bar" class="hidden rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-end gap-3 text-xs">
-          <div class="flex-1 min-w-[180px]">
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">New Column Name</label>
-            <input id="events-new-col-name" type="text" placeholder="e.g. Budget, Owner, Target Leads" onkeydown="if(event.key==='Enter') addEventColumnFromBar()" class="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-          </div>
-          <div class="w-40">
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Column Type</label>
-            <select id="events-new-col-type" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
-              <option value="text">Text</option>
-              <option value="number">Number</option>
-              <option value="date">Date / Time</option>
-              <option value="contacts">Contacts</option>
-            </select>
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="addEventColumnFromBar()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Add Column</button>
-            <button type="button" onclick="toggleEventAddColumnBar(false)" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
-          </div>
-        </div>
-
-        <div id="events-table-wrap" class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden"></div>
       </section>
 
       <!-- VIEW: COMPANY PROFILE -->
