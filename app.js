@@ -17284,8 +17284,19 @@ function writeAuthSession(val) {
 }
 
 function updateSidebarUserLabel(email) {
-  if (email && !userAccountSettings.email) {
-    userAccountSettings.email = email;
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (normalizedEmail) {
+    const prevEmail = String(userAccountSettings.email || '').trim().toLowerCase();
+    if (!prevEmail) {
+      userAccountSettings.email = normalizedEmail;
+    } else if (prevEmail !== normalizedEmail) {
+      userAccountSettings.email = normalizedEmail;
+      const matchedMember = (typeof workspaceTeamState !== 'undefined' && Array.isArray(workspaceTeamState?.members))
+        ? workspaceTeamState.members.find(m => String(m.email || '').trim().toLowerCase() === normalizedEmail)
+        : null;
+      userAccountSettings.displayName = matchedMember?.name || '';
+      if (typeof persistUserAccount === 'function') persistUserAccount();
+    }
   }
   const resolved = typeof getResolvedUserDisplayName === 'function'
     ? getResolvedUserDisplayName(email)
@@ -17409,6 +17420,9 @@ function syncAuthState() {
   const hasSupabase = Boolean(initSupabaseClient());
   const authed = pendingInviteContext ? false : (hasSupabase ? Boolean(currentAuthUser) : (isAuthenticated || readAuthSession()));
   isAuthenticated = authed;
+  if (authed && typeof reconcileTeamUserWithAuth === 'function') {
+    reconcileTeamUserWithAuth(currentAuthUser?.email || '');
+  }
   updateSidebarUserLabel(currentAuthUser?.email || (authed && !hasSupabase ? AUTH_USERNAME : ''));
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
@@ -17426,6 +17440,10 @@ function syncAuthState() {
       geminiFab.classList.remove('hidden');
       geminiFab.style.display = 'flex';
     }
+    if (typeof syncMemberPreviewBanner === 'function') syncMemberPreviewBanner();
+    if (typeof renderSidebarApps === 'function') renderSidebarApps();
+    if (typeof renderCards === 'function') renderCards();
+    if (typeof renderHomeOverview === 'function') renderHomeOverview();
     window.dispatchEvent(new Event('resize'));
   } else {
     appShell.classList.add('hidden');
@@ -17619,6 +17637,13 @@ async function handleLogout() {
   }
   currentAuthUser = null;
   hasHydratedOnce = false;
+  if (typeof workspaceTeamState === 'object' && workspaceTeamState) {
+    workspaceTeamState.isAdminPreviewMode = false;
+    workspaceTeamState.currentUserId = 'admin_owner';
+    try {
+      window.localStorage.setItem(TEAM_STORAGE_KEY, JSON.stringify(workspaceTeamState));
+    } catch {}
+  }
   writeAuthSession(false);
   syncAuthState();
 }
@@ -17787,14 +17812,19 @@ function applyWorkspaceSnapshot(snap) {
     if (snap.workspaceTeamState && typeof snap.workspaceTeamState === 'object' && typeof workspaceTeamState !== 'undefined') {
       workspaceTeamState = {
         currentUserId: snap.workspaceTeamState.currentUserId || 'admin_owner',
+        isAdminPreviewMode: false,
         members: Array.isArray(snap.workspaceTeamState.members) && snap.workspaceTeamState.members.length
           ? snap.workspaceTeamState.members
           : workspaceTeamState.members
       };
+      if (typeof reconcileTeamUserWithAuth === 'function') {
+        reconcileTeamUserWithAuth(currentAuthUser?.email || '');
+      }
       if (typeof syncMemberPreviewBanner === 'function') syncMemberPreviewBanner();
     }
     renderSidebarApps();
     renderCards();
+    if (typeof renderHomeOverview === 'function') renderHomeOverview();
     const currentPath = getCurrentRoutePath();
     if (currentPath && currentPath !== '/') {
       navigateToRoute(currentPath, { push: false });
@@ -22610,6 +22640,24 @@ function persistTeamLocal() {
 function getCurrentTeamMember() {
   const list = workspaceTeamState?.members || [];
   return list.find(m => m.id === workspaceTeamState.currentUserId) || list[0] || { id: 'admin_owner', role: 'Admin', allowedApps: ['*'] };
+}
+
+function reconcileTeamUserWithAuth(authEmail) {
+  if (typeof workspaceTeamState !== 'object' || !workspaceTeamState) return;
+  if (workspaceTeamState.isAdminPreviewMode) return;
+  const email = String(authEmail || '').trim().toLowerCase();
+  const members = Array.isArray(workspaceTeamState.members) ? workspaceTeamState.members : [];
+  let nextId = 'admin_owner';
+  if (email) {
+    const matched = members.find(m => String(m.email || '').trim().toLowerCase() === email);
+    if (matched && matched.id) nextId = matched.id;
+  }
+  if (workspaceTeamState.currentUserId !== nextId) {
+    workspaceTeamState.currentUserId = nextId;
+    try {
+      window.localStorage.setItem(TEAM_STORAGE_KEY, JSON.stringify(workspaceTeamState));
+    } catch {}
+  }
 }
 
 function isCurrentUserAdmin() {
