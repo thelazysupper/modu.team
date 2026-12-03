@@ -167,6 +167,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               </span>
               <span id="sidebar-app-count" class="sidebar-label text-[11px] text-slate-500">8</span>
             </button>
+            <button onclick="openAppGroup(4)" id="nav-company" title="Company" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                </svg>
+                <span class="sidebar-label">Company</span>
+              </span>
+            </button>
             <button onclick="openAppGroup(1)" id="nav-marketing" title="Marketing" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
               <span class="flex items-center gap-2.5">
                 <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2097,6 +2105,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <div class="flex items-center gap-2 text-xs">
               <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Apps</button>
               <span class="text-slate-300">/</span>
+              <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
+              <span class="text-slate-300">/</span>
               <button onclick="closeCompetitorDetail()" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Competitors</button>
               <span class="text-slate-300">/</span>
               <span id="cd-crumb-name" class="font-semibold text-slate-900">Competitor</span>
@@ -2106,13 +2116,16 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <button type="button" id="comp-detail-enrich-btn" onclick="enrichCompetitorDetailWithGemini()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 inline-flex items-center gap-1.5">
                 <span class="text-indigo-600">✦</span><span>Enrich with Gemini</span>
               </button>
+              <button type="button" onclick="openCompetitorEditModal()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                <span>Edit</span>
+              </button>
               <button type="button" onclick="deleteCompetitorFromDetail()" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Delete</button>
-              <button type="button" onclick="saveCompetitorDetail()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Changes</button>
             </div>
           </div>
 
           <!-- Header Hero -->
-          <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow">
             <div class="flex items-center gap-3.5 min-w-0">
               <div id="comp-detail-logo" class="w-12 h-12 rounded-2xl border border-slate-200 bg-white flex items-center justify-center shrink-0 card-shadow"></div>
               <div class="min-w-0">
@@ -2126,6 +2139,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 </div>
               </div>
             </div>
+            <div id="comp-detail-social-icons" class="flex items-center gap-2 shrink-0"></div>
           </div>
 
           <!-- 4 KPI Cards -->
@@ -2141,9 +2155,9 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               </div>
             </div>
             <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
-              <div class="text-xs text-slate-500">Pricing</div>
+              <div class="text-xs text-slate-500">Pricing / Packages</div>
               <div id="comp-detail-kpi-pricing" class="text-xl font-bold text-slate-900 truncate">—</div>
-              <div class="text-[11px] text-slate-400">Public / estimated tier</div>
+              <div id="comp-detail-kpi-pkg-sub" class="text-[11px] text-slate-400">Public / estimated tier</div>
             </div>
             <div class="p-4 rounded-2xl border border-slate-200/80 bg-white card-shadow space-y-1">
               <div class="text-xs text-slate-500">Country</div>
@@ -2203,71 +2217,34 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
           </div>
 
-          <!-- Profile & SWOT Editor -->
-          <input type="hidden" id="cd-id" value="" />
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 text-xs">
-              <h3 class="text-sm font-semibold text-slate-900 pb-2.5 border-b border-slate-100">Company Profile</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
-                  <input id="cd-name" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Website</label>
-                  <input id="cd-website" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
-                  <input id="cd-country" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Score (0–100)</label>
-                  <input id="cd-score" type="number" min="0" max="100" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
-                  <input id="cd-positioning" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Pricing</label>
-                  <input id="cd-pricing" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-              </div>
+          <!-- Packages & Pricing -->
+          <div id="comp-detail-packages-section" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
               <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Summary</label>
-                <textarea id="cd-description" rows="3" class="w-full p-3 rounded-lg border border-slate-200 bg-white text-slate-900 leading-relaxed"></textarea>
+                <h3 class="text-sm font-semibold text-slate-900">Packages &amp; Pricing</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Individual plans, tiers, and pricing offered by this competitor.</p>
               </div>
+              <button type="button" onclick="openPackageModal('competitor')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Package</button>
+            </div>
+            <div id="comp-detail-packages-grid"></div>
+          </div>
+
+          <!-- Clean Read-Only Profile & SWOT -->
+          <div id="comp-detail-clean-profile" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+              <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <h3 class="text-sm font-semibold text-slate-900">Overview &amp; Positioning</h3>
+                <button type="button" onclick="openCompetitorEditModal()" class="text-[11px] font-medium text-indigo-600 hover:underline">Edit details</button>
+              </div>
+              <div id="comp-clean-overview-body" class="space-y-4 text-xs"></div>
             </div>
 
-            <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 text-xs">
-              <h3 class="text-sm font-semibold text-slate-900 pb-2.5 border-b border-slate-100">SWOT, Channels &amp; Social</h3>
-              <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Strengths</label>
-                <textarea id="cd-strengths" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+            <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+              <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <h3 class="text-sm font-semibold text-slate-900">SWOT Highlights</h3>
+                <button type="button" onclick="openCompetitorEditModal()" class="text-[11px] font-medium text-indigo-600 hover:underline">Edit SWOT</button>
               </div>
-              <div>
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Weaknesses / Gaps</label>
-                <textarea id="cd-weaknesses" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
-              </div>
-              <div class="space-y-1.5">
-                <label class="block text-[11px] font-medium text-slate-600">Active Channels</label>
-                <div id="cd-channels-picker" class="flex flex-wrap gap-1.5"></div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
-                <div class="sm:col-span-1">
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Social URL</label>
-                  <input id="cd-social-url" type="text" placeholder="https://..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Followers</label>
-                  <input id="cd-followers" type="text" placeholder="5.2K" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Posts</label>
-                  <input id="cd-posts" type="text" placeholder="84" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
-                </div>
-              </div>
+              <div id="comp-clean-swot-body" class="space-y-4 text-xs"></div>
             </div>
           </div>
         </div>
@@ -3543,6 +3520,95 @@ notify pgrst, 'reload schema';</pre>
         </div>
       </section>
 
+      <!-- VIEW: COMPANY PROFILE -->
+      <section id="view-company-profile" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Company Profile</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openCompanyEditModal('profile')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              <span>Edit</span>
+            </button>
+          </div>
+        </div>
+        <div id="company-profile-root" class="space-y-6"></div>
+      </section>
+
+      <!-- VIEW: COMPANY PRICING & PACKAGES -->
+      <section id="view-company-pricing" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Pricing &amp; Packages</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openPackageModal('company')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Package</button>
+          </div>
+        </div>
+        <div id="company-pricing-root" class="space-y-6"></div>
+      </section>
+
+      <!-- VIEW: COMPANY BRAND GUIDE -->
+      <section id="view-company-brand" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Brand Guide</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openCompanyEditModal('brand')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              <span>Edit Brand Guide</span>
+            </button>
+          </div>
+        </div>
+        <div id="company-brand-root" class="space-y-6"></div>
+      </section>
+
+      <!-- VIEW: COMPANY ICP & AUDIENCE -->
+      <section id="view-company-icp" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Target Audience &amp; ICP</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openCompanyEditModal('icp')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              <span>Edit ICP</span>
+            </button>
+          </div>
+        </div>
+        <div id="company-icp-root" class="space-y-6"></div>
+      </section>
+
       <!-- VIEW: INTEGRATIONS -->
       <section id="view-integrations" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
@@ -4729,6 +4795,163 @@ notify pgrst, 'reload schema';</pre>
           <button type="button" onclick="saveCampaignFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Campaign</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- COMPETITOR EDIT MODAL -->
+  <div id="competitor-edit-modal" onclick="if(event.target===this) closeCompetitorEditModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
+        <div>
+          <h3 id="comp-edit-modal-title" class="text-sm font-bold text-slate-900">Edit Competitor</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Update key profile info, SWOT, channels, and social accounts.</p>
+        </div>
+        <button type="button" onclick="closeCompetitorEditModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs">
+        <input type="hidden" id="cd-id" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
+            <input id="cd-name" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Website</label>
+            <input id="cd-website" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Country</label>
+            <input id="cd-country" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Threat Score (0–100)</label>
+            <input id="cd-score" type="number" min="0" max="100" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
+            <input id="cd-positioning" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Pricing Summary</label>
+            <input id="cd-pricing" type="text" placeholder="e.g. From €199/mo" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Summary</label>
+          <textarea id="cd-description" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 leading-relaxed"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Strengths</label>
+            <textarea id="cd-strengths" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Weaknesses / Gaps</label>
+            <textarea id="cd-weaknesses" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-[11px] font-medium text-slate-600">Active Channels</label>
+          <div id="cd-channels-picker" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+          <div class="text-[11px] font-semibold text-slate-700">Social Accounts</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Instagram URL</label>
+              <input id="cd-social-ig" type="text" placeholder="https://instagram.com/..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Facebook URL</label>
+              <input id="cd-social-fb" type="text" placeholder="https://facebook.com/..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">LinkedIn URL</label>
+              <input id="cd-social-li" type="text" placeholder="https://linkedin.com/company/..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Followers</label>
+              <input id="cd-followers" type="text" placeholder="5.2K" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Posts</label>
+              <input id="cd-posts" type="text" placeholder="84" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeCompetitorEditModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="saveCompetitorDetail()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PACKAGE FORM MODAL (Competitors & Company) -->
+  <div id="package-form-modal" onclick="if(event.target===this) closePackageModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
+        <div>
+          <h3 id="pkg-modal-title" class="text-sm font-bold text-slate-900">Add Package</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Define an individual pricing tier and its included features.</p>
+        </div>
+        <button type="button" onclick="closePackageModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 max-h-[82vh] overflow-y-auto text-xs">
+        <input type="hidden" id="pkg-target-type" value="competitor" />
+        <input type="hidden" id="pkg-edit-id" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Package Name</label>
+            <input id="pkg-input-name" type="text" placeholder="e.g. Growth, Pro, Enterprise" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Price</label>
+            <input id="pkg-input-price" type="text" placeholder="e.g. 2 990 kr or €299" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Billing Cycle</label>
+            <select id="pkg-input-billing" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+              <option value="/mo">Per month (/mo)</option>
+              <option value="/yr">Per year (/yr)</option>
+              <option value="One-time">One-time</option>
+              <option value="Custom">Custom quote</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Badge / Highlight (optional)</label>
+            <input id="pkg-input-badge" type="text" placeholder="e.g. Most Popular, Best Value" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Short Description</label>
+            <input id="pkg-input-desc" type="text" placeholder="For mid-sized warehouse teams..." class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Features (one per line)</label>
+            <textarea id="pkg-input-features" rows="4" placeholder="Unlimited SKUs&#10;ERP integration&#10;Priority support" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closePackageModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="savePackageFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Package</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPANY EDIT MODAL (Profile / Brand Guide / ICP) -->
+  <div id="company-edit-modal" onclick="if(event.target===this) closeCompanyEditModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
+        <div>
+          <h3 id="company-edit-modal-title" class="text-sm font-bold text-slate-900">Edit Company</h3>
+          <p id="company-edit-modal-sub" class="text-[11px] text-slate-500 mt-0.5">Update your company details.</p>
+        </div>
+        <button type="button" onclick="closeCompanyEditModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div id="company-edit-modal-body" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs"></div>
     </div>
   </div>
 

@@ -187,6 +187,42 @@ const illustrations = {
 
 const apps = [
   {
+    id: 'company-profile',
+    groupId: 4,
+    title: 'Company Profile',
+    status: 'Active',
+    description: 'Your company identity, positioning, elevator pitch, and social links.',
+    illustration: illustrations.contacts,
+    actionType: 'open'
+  },
+  {
+    id: 'company-pricing',
+    groupId: 4,
+    title: 'Pricing & Packages',
+    status: 'Active',
+    description: 'Define your own packages, pricing tiers, features, and compare with competitors.',
+    illustration: illustrations.channels,
+    actionType: 'open'
+  },
+  {
+    id: 'company-brand',
+    groupId: 4,
+    title: 'Brand Guide',
+    status: 'Active',
+    description: 'Brand colors, typography, tone of voice, and messaging guidelines.',
+    illustration: illustrations.traffic,
+    actionType: 'open'
+  },
+  {
+    id: 'company-icp',
+    groupId: 4,
+    title: 'Target Audience & ICP',
+    status: 'Active',
+    description: 'Ideal customer profiles, buyer personas, pain points, and value propositions.',
+    illustration: illustrations.leads,
+    actionType: 'open'
+  },
+  {
     id: 'channels',
     groupId: 1,
     title: 'Channels',
@@ -344,6 +380,7 @@ function toggleSidebar() {
 }
 
 let appGroups = [
+  { id: 4, name: 'Company', collapsed: false },
   { id: 1, name: 'Marketing', collapsed: false },
   { id: 2, name: 'Pipeline & CRM', collapsed: false },
   { id: 3, name: 'Web & Behavior', collapsed: false }
@@ -484,8 +521,8 @@ function openAppGroup(groupId) {
   hideAllViews();
   document.getElementById('view-app-group').classList.remove('hidden');
   renderAppGroupView();
-  setActiveNavHighlight(groupId === 1 ? 'nav-marketing' : 'nav-hub');
-  syncRouteUrl(groupId === 1 ? '/marketing' : `/groups/${slugifyRouteSegment(grp.name)}`);
+  setActiveNavHighlight(groupId === 4 ? 'nav-company' : groupId === 1 ? 'nav-marketing' : 'nav-hub');
+  syncRouteUrl(groupId === 4 ? '/company' : groupId === 1 ? '/marketing' : `/groups/${slugifyRouteSegment(grp.name)}`);
 }
 
 function renderAppGroupView() {
@@ -497,9 +534,11 @@ function renderAppGroupView() {
   const grpApps = apps.filter(a => a.groupId === grp.id);
   document.getElementById('group-view-breadcrumb').textContent = grp.name;
   document.getElementById('group-view-title').textContent = grp.name;
-  document.getElementById('group-view-subtitle').textContent = grp.id === 1
-    ? `${grpApps.length} marketing apps — open any app below to manage it in its own workspace`
-    : `${grpApps.length} app${grpApps.length === 1 ? '' : 's'} in this group`;
+  document.getElementById('group-view-subtitle').textContent = grp.id === 4
+    ? `${grpApps.length} company apps — your profile, pricing packages, brand guide, and ICP`
+    : grp.id === 1
+      ? `${grpApps.length} marketing apps — open any app below to manage it in its own workspace`
+      : `${grpApps.length} app${grpApps.length === 1 ? '' : 's'} in this group`;
 
   document.getElementById('group-view-edit-btn').onclick = () => {
     openHub();
@@ -746,7 +785,7 @@ function cycleStatusFilter() {
 function setActiveNavHighlight(activeId) {
   currentNavId = activeId;
   const navAlign = sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5';
-  ['nav-home', 'nav-hub', 'nav-marketing', 'nav-wishlist', 'nav-settings'].forEach(id => {
+  ['nav-home', 'nav-hub', 'nav-company', 'nav-marketing', 'nav-wishlist', 'nav-settings'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     const isMatch = id === activeId;
@@ -764,7 +803,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -911,6 +950,10 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       return;
     }
     const [head, sub] = parts;
+    if (head === 'company') {
+      openAppGroup(4);
+      return;
+    }
     if (head === 'marketing') {
       openAppGroup(1);
       return;
@@ -960,7 +1003,7 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (['contacts', 'leads', 'intent', 'clarity', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
+    if (['company-profile', 'company-pricing', 'company-brand', 'company-icp', 'contacts', 'leads', 'intent', 'clarity', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
       openApp(head);
       return;
     }
@@ -3619,7 +3662,23 @@ function openApp(appId) {
   hideAllViews();
   syncAllYearSelects(budgetYear);
 
-  if (appId === 'contacts') {
+  if (appId === 'company-profile') {
+    document.getElementById('view-company-profile')?.classList.remove('hidden');
+    if (typeof renderCompanyProfileView === 'function') renderCompanyProfileView();
+    syncRouteUrl('/company-profile');
+  } else if (appId === 'company-pricing') {
+    document.getElementById('view-company-pricing')?.classList.remove('hidden');
+    if (typeof renderCompanyPricingView === 'function') renderCompanyPricingView();
+    syncRouteUrl('/company-pricing');
+  } else if (appId === 'company-brand') {
+    document.getElementById('view-company-brand')?.classList.remove('hidden');
+    if (typeof renderCompanyBrandView === 'function') renderCompanyBrandView();
+    syncRouteUrl('/company-brand');
+  } else if (appId === 'company-icp') {
+    document.getElementById('view-company-icp')?.classList.remove('hidden');
+    if (typeof renderCompanyIcpView === 'function') renderCompanyIcpView();
+    syncRouteUrl('/company-icp');
+  } else if (appId === 'contacts') {
     document.getElementById('view-contacts').classList.remove('hidden');
     renderContactsView();
     syncRouteUrl('/contacts');
@@ -11737,12 +11796,77 @@ function openCompetitorDetail(id) {
     barEl.style.width = `${score}%`;
     barEl.style.background = tier.dot;
   }
+  const pkgs = Array.isArray(c.packages) ? c.packages : [];
   const kpiPricing = document.getElementById('comp-detail-kpi-pricing');
-  if (kpiPricing) kpiPricing.textContent = c.pricing || '—';
+  if (kpiPricing) kpiPricing.textContent = c.pricing || (pkgs[0]?.price ? `From ${pkgs[0].price}` : '—');
+  const kpiPkgSub = document.getElementById('comp-detail-kpi-pkg-sub');
+  if (kpiPkgSub) kpiPkgSub.textContent = pkgs.length ? `${pkgs.length} package${pkgs.length === 1 ? '' : 's'} tracked` : 'Public / estimated tier';
   const kpiCountry = document.getElementById('comp-detail-kpi-country');
   if (kpiCountry) kpiCountry.textContent = c.country || '—';
   const kpiCh = document.getElementById('comp-detail-kpi-channels');
   if (kpiCh) kpiCh.textContent = String(detailCompChannelsTemp.length);
+
+  const socialIconsEl = document.getElementById('comp-detail-social-icons');
+  if (socialIconsEl && typeof renderSocialIconButtons === 'function') {
+    socialIconsEl.innerHTML = renderSocialIconButtons(
+      { ig: c.socialIg, fb: c.socialFb, li: c.socialLi, fallback: c.socialUrl },
+      'openCompetitorEditModal()'
+    );
+  }
+
+  const pkgGridEl = document.getElementById('comp-detail-packages-grid');
+  if (pkgGridEl && typeof renderPackagesGrid === 'function') {
+    pkgGridEl.innerHTML = renderPackagesGrid(pkgs, 'competitor');
+  }
+
+  const cleanOvEl = document.getElementById('comp-clean-overview-body');
+  if (cleanOvEl) {
+    const chList = Array.isArray(c.channels) ? c.channels : [];
+    cleanOvEl.innerHTML = `
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Summary</div>
+        <p class="text-xs text-slate-700 leading-relaxed">${escHomeHtml(c.description || 'No summary added yet. Click Edit to add positioning and company notes.')}</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+        <div>
+          <div class="text-[11px] font-medium text-slate-400">Positioning</div>
+          <div class="text-xs font-semibold text-slate-900 mt-0.5">${escHomeHtml(c.positioning || '—')}</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-medium text-slate-400">Website</div>
+          <div class="text-xs font-semibold text-slate-900 mt-0.5 truncate">${c.website ? `<a href="${escHomeHtml(c.website)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline">${escHomeHtml(getDomainFromUrl(c.website) || c.website)} ↗</a>` : '—'}</div>
+        </div>
+      </div>
+      <div class="pt-2 border-t border-slate-100 space-y-1.5">
+        <div class="text-[11px] font-medium text-slate-400">Active Acquisition Channels</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${chList.length ? chList.map(ch => `<span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">${escHomeHtml(ch)}</span>`).join('') : '<span class="text-xs text-slate-400">No channels tagged yet</span>'}
+        </div>
+      </div>
+    `;
+  }
+
+  const cleanSwotEl = document.getElementById('comp-clean-swot-body');
+  if (cleanSwotEl) {
+    const strItems = String(c.strengths || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+    const wkItems = String(c.weaknesses || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+    cleanSwotEl.innerHTML = `
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-semibold text-emerald-700">Strengths</div>
+        ${strItems.length ? `<ul class="space-y-1">${strItems.map(s => `<li class="flex items-start gap-2 text-xs text-slate-700"><span class="text-emerald-500 mt-0.5">•</span><span>${escHomeHtml(s)}</span></li>`).join('')}</ul>` : '<p class="text-xs text-slate-400">No strengths logged yet.</p>'}
+      </div>
+      <div class="space-y-1.5 pt-2 border-t border-slate-100">
+        <div class="text-[11px] font-semibold text-amber-700">Weaknesses / Gaps</div>
+        ${wkItems.length ? `<ul class="space-y-1">${wkItems.map(w => `<li class="flex items-start gap-2 text-xs text-slate-700"><span class="text-amber-500 mt-0.5">•</span><span>${escHomeHtml(w)}</span></li>`).join('')}</ul>` : '<p class="text-xs text-slate-400">No weaknesses logged yet.</p>'}
+      </div>
+      ${(c.followers || c.posts) ? `
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div><div class="text-[11px] text-slate-400">Followers</div><div class="text-xs font-semibold text-slate-900 mt-0.5">${escHomeHtml(c.followers || '—')}</div></div>
+          <div><div class="text-[11px] text-slate-400">Posts</div><div class="text-xs font-semibold text-slate-900 mt-0.5">${escHomeHtml(c.posts || '—')}</div></div>
+        </div>
+      ` : ''}
+    `;
+  }
 
   document.getElementById('cd-id').value = String(c.id);
   document.getElementById('cd-name').value = c.name || '';
@@ -11754,8 +11878,12 @@ function openCompetitorDetail(id) {
   document.getElementById('cd-description').value = c.description || '';
   document.getElementById('cd-strengths').value = c.strengths || '';
   document.getElementById('cd-weaknesses').value = c.weaknesses || '';
-  const socEl = document.getElementById('cd-social-url');
-  if (socEl) socEl.value = c.socialUrl || '';
+  const igEl = document.getElementById('cd-social-ig');
+  if (igEl) igEl.value = c.socialIg || (String(c.socialUrl || '').includes('instagram') ? c.socialUrl : '');
+  const fbEl = document.getElementById('cd-social-fb');
+  if (fbEl) fbEl.value = c.socialFb || (String(c.socialUrl || '').includes('facebook') ? c.socialUrl : '');
+  const liEl = document.getElementById('cd-social-li');
+  if (liEl) liEl.value = c.socialLi || (String(c.socialUrl || '').includes('linkedin') ? c.socialUrl : '');
   const folEl = document.getElementById('cd-followers');
   if (folEl) folEl.value = c.followers || '';
   const pstEl = document.getElementById('cd-posts');
@@ -11917,8 +12045,28 @@ function closeCompetitorDetail(skipRoute = false) {
   }
 }
 
+function openCompetitorEditModal() {
+  const modal = document.getElementById('competitor-edit-modal');
+  if (!modal) return;
+  const id = Number(document.getElementById('cd-id')?.value || activeCompetitorDetailId);
+  const c = (competitorsList || []).find(x => x.id === id);
+  const titleEl = document.getElementById('comp-edit-modal-title');
+  if (titleEl) titleEl.textContent = c ? `Edit ${c.name}` : 'Edit Competitor';
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('cd-name')?.focus(), 40);
+}
+
+function closeCompetitorEditModal() {
+  const modal = document.getElementById('competitor-edit-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
 function saveCompetitorDetail() {
-  const id = Number(document.getElementById('cd-id')?.value);
+  const id = Number(document.getElementById('cd-id')?.value || activeCompetitorDetailId);
   const c = (competitorsList || []).find(x => x.id === id);
   if (!c) return;
   const name = (document.getElementById('cd-name')?.value || '').trim();
@@ -11934,11 +12082,15 @@ function saveCompetitorDetail() {
   c.strengths = (document.getElementById('cd-strengths')?.value || '').trim();
   c.weaknesses = (document.getElementById('cd-weaknesses')?.value || '').trim();
   c.channels = [...detailCompChannelsTemp];
-  c.socialUrl = normalizeWebsiteUrl(document.getElementById('cd-social-url')?.value || '');
+  c.socialIg = normalizeWebsiteUrl(document.getElementById('cd-social-ig')?.value || '');
+  c.socialFb = normalizeWebsiteUrl(document.getElementById('cd-social-fb')?.value || '');
+  c.socialLi = normalizeWebsiteUrl(document.getElementById('cd-social-li')?.value || '');
+  c.socialUrl = c.socialLi || c.socialIg || c.socialFb || '';
   c.followers = (document.getElementById('cd-followers')?.value || '').trim();
   c.posts = (document.getElementById('cd-posts')?.value || '').trim();
   if (c.website) c.logo = getLogoUrl(c.website);
 
+  closeCompetitorEditModal();
   openCompetitorDetail(c.id);
   renderCompetitorsView();
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
@@ -17134,6 +17286,7 @@ function getWorkspaceSnapshot() {
     appGroupMap,
     customApps: typeof getCustomAppsList === 'function' ? getCustomAppsList() : [],
     campaignsList: typeof campaignsList !== 'undefined' ? campaignsList : [],
+    companyData: typeof companyData !== 'undefined' ? companyData : null,
     appGroupsMigratedV2,
     buyerIntentAccounts,
     buyerIntentConfig,
@@ -17195,16 +17348,20 @@ function applyWorkspaceSnapshot(snap) {
     );
     if (isLegacyDefault) {
       appGroups = [
+        { id: 4, name: 'Company', collapsed: false },
         { id: 1, name: 'Marketing', collapsed: false },
         { id: 2, name: 'Pipeline & CRM', collapsed: false },
         { id: 3, name: 'Web & Behavior', collapsed: false }
       ];
-      const v2Map = { channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
+      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
       apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
       appGroupsMigratedV2 = true;
     } else {
       if (Array.isArray(snap.appGroups)) {
         appGroups = snap.appGroups.map(g => (g && g.id === 1 && g.name === 'Growth & Budget') ? { ...g, name: 'Marketing' } : g);
+      }
+      if (!appGroups.some(g => g && g.id === 4)) {
+        appGroups.unshift({ id: 4, name: 'Company', collapsed: false });
       }
       if (snap.appGroupMap && typeof snap.appGroupMap === 'object') {
         apps.forEach(a => {
@@ -17212,6 +17369,8 @@ function applyWorkspaceSnapshot(snap) {
             a.groupId = 2;
           } else if (['budget', 'marketing-reports', 'campaigns'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 1;
+          } else if (['company-profile', 'company-pricing', 'company-brand', 'company-icp'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
+            a.groupId = 4;
           } else {
             a.groupId = snap.appGroupMap[a.id] || null;
           }
@@ -17234,6 +17393,9 @@ function applyWorkspaceSnapshot(snap) {
       });
     }
     if (Array.isArray(snap.campaignsList)) campaignsList = snap.campaignsList;
+    if (snap.companyData && typeof snap.companyData === 'object' && typeof companyData !== 'undefined') {
+      companyData = { ...companyData, ...snap.companyData };
+    }
     renderSidebarApps();
     renderCards();
     const currentPath = getCurrentRoutePath();
@@ -21022,3 +21184,685 @@ function renderCampaignDetailView() {
     </div>
   `;
 }
+
+// === SOCIAL ICON BUTTONS (IG / FB / LINKEDIN) ===
+function renderSocialIconButtons({ ig = '', fb = '', li = '', fallback = '' } = {}, editOnclick = '') {
+  const igUrl = ig || (String(fallback || '').includes('instagram') ? fallback : '');
+  const fbUrl = fb || (String(fallback || '').includes('facebook') ? fallback : '');
+  const liUrl = li || (String(fallback || '').includes('linkedin') ? fallback : '');
+
+  const items = [
+    {
+      label: 'Instagram',
+      url: igUrl,
+      svg: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>`,
+      activeCls: 'border-pink-200 bg-pink-50/70 text-pink-600 hover:bg-pink-100/80'
+    },
+    {
+      label: 'Facebook',
+      url: fbUrl,
+      svg: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 9H16V6h-2.5C11.57 6 10 7.57 10 9.5V11H8v3h2v7h3v-7h2.3l.7-3H13V9.5c0-.28.22-.5.5-.5z"/></svg>`,
+      activeCls: 'border-blue-200 bg-blue-50/70 text-blue-600 hover:bg-blue-100/80'
+    },
+    {
+      label: 'LinkedIn',
+      url: liUrl,
+      svg: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6.94 8.5H3.56V19.5H6.94V8.5ZM5.25 3.5C4.14 3.5 3.25 4.39 3.25 5.5C3.25 6.6 4.14 7.5 5.25 7.5C6.35 7.5 7.25 6.6 7.25 5.5C7.25 4.39 6.35 3.5 5.25 3.5ZM20.44 13.02C20.44 9.88 18.76 8.22 16.16 8.22C14.37 8.22 13.48 9.21 13.02 9.93V8.5H9.65C9.7 9.48 9.65 19.5 9.65 19.5H13.02V13.36C13.02 13.02 13.05 12.69 13.15 12.45C13.42 11.78 14.03 11.09 15.07 11.09C16.41 11.09 17.06 12.11 17.06 13.6V19.5H20.44V13.02Z"/></svg>`,
+      activeCls: 'border-sky-200 bg-sky-50/70 text-sky-700 hover:bg-sky-100/80'
+    }
+  ];
+
+  const linked = items.filter(it => Boolean(it.url));
+  if (!linked.length) {
+    return editOnclick
+      ? `<button type="button" onclick="${editOnclick}" class="h-8 px-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 hover:bg-slate-100 text-[11px] font-medium text-slate-500 inline-flex items-center gap-1.5">+ Socials</button>`
+      : '';
+  }
+
+  return items.map(it => {
+    if (it.url) {
+      return `<a href="${escHomeHtml(it.url)}" target="_blank" rel="noopener noreferrer" title="${it.label}" aria-label="${it.label}" class="w-8 h-8 rounded-lg border ${it.activeCls} inline-flex items-center justify-center transition-colors">${it.svg}</a>`;
+    }
+    if (editOnclick) {
+      return `<button type="button" onclick="${editOnclick}" title="Add ${it.label}" aria-label="Add ${it.label}" class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-300 hover:text-slate-500 inline-flex items-center justify-center transition-colors">${it.svg}</button>`;
+    }
+    return '';
+  }).join('');
+}
+
+// === PACKAGES & PRICING (SHARED BY COMPETITORS & COMPANY) ===
+function renderPackagesGrid(packages, targetType = 'competitor') {
+  const list = Array.isArray(packages) ? packages : [];
+  if (!list.length) {
+    return `
+      <div class="rounded-xl border border-dashed border-slate-200 bg-[#fbfcfd] p-8 text-center space-y-2">
+        <div class="text-xs font-semibold text-slate-800">No packages added yet</div>
+        <p class="text-[11px] text-slate-500">Add individual pricing packages to track tiers, prices, and included features.</p>
+        <button type="button" onclick="openPackageModal('${targetType}')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Add Package</button>
+      </div>
+    `;
+  }
+  return `
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      ${list.map(pkg => {
+        const features = Array.isArray(pkg.features)
+          ? pkg.features
+          : String(pkg.features || '').split('\n').map(s => s.trim()).filter(Boolean);
+        return `
+          <div class="rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h4 class="text-sm font-bold text-slate-900 truncate">${escHomeHtml(pkg.name || 'Package')}</h4>
+                    ${pkg.badge ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/60 text-[10px] font-semibold">${escHomeHtml(pkg.badge)}</span>` : ''}
+                  </div>
+                  ${pkg.description ? `<p class="text-[11px] text-slate-500 mt-0.5">${escHomeHtml(pkg.description)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="openPackageModal('${targetType}', '${escHomeHtml(pkg.id)}')" class="h-6 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[10px] font-medium text-slate-600">Edit</button>
+                  <button type="button" onclick="deletePackageItem('${targetType}', '${escHomeHtml(pkg.id)}')" class="h-6 px-1.5 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-[10px] text-rose-600">✕</button>
+                </div>
+              </div>
+
+              <div class="flex items-baseline gap-1 pt-1">
+                <span class="text-xl font-bold text-slate-900 tabular-nums">${escHomeHtml(pkg.price || 'Custom')}</span>
+                ${pkg.billing && pkg.billing !== 'Custom' ? `<span class="text-xs text-slate-500">${escHomeHtml(pkg.billing)}</span>` : ''}
+              </div>
+
+              ${features.length ? `
+                <ul class="space-y-1 pt-2 border-t border-slate-200/60">
+                  ${features.map(f => `<li class="flex items-start gap-1.5 text-[11px] text-slate-700"><span class="text-emerald-500 font-bold">✓</span><span>${escHomeHtml(f)}</span></li>`).join('')}
+                </ul>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function openPackageModal(targetType = 'competitor', editId = '') {
+  const modal = document.getElementById('package-form-modal');
+  if (!modal) return;
+  document.getElementById('pkg-target-type').value = targetType;
+  document.getElementById('pkg-edit-id').value = editId ? String(editId) : '';
+
+  let existing = null;
+  if (editId) {
+    if (targetType === 'company') {
+      existing = (companyData.packages || []).find(p => String(p.id) === String(editId)) || null;
+    } else {
+      const comp = (competitorsList || []).find(x => String(x.id) === String(activeCompetitorDetailId));
+      existing = (comp?.packages || []).find(p => String(p.id) === String(editId)) || null;
+    }
+  }
+
+  document.getElementById('pkg-modal-title').textContent = existing ? `Edit ${existing.name}` : 'Add Package';
+  document.getElementById('pkg-input-name').value = existing ? (existing.name || '') : '';
+  document.getElementById('pkg-input-price').value = existing ? (existing.price || '') : '';
+  document.getElementById('pkg-input-billing').value = existing ? (existing.billing || '/mo') : '/mo';
+  document.getElementById('pkg-input-badge').value = existing ? (existing.badge || '') : '';
+  document.getElementById('pkg-input-desc').value = existing ? (existing.description || '') : '';
+  const featArr = Array.isArray(existing?.features) ? existing.features : [];
+  document.getElementById('pkg-input-features').value = featArr.join('\n');
+
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('pkg-input-name')?.focus(), 40);
+}
+
+function closePackageModal() {
+  const modal = document.getElementById('package-form-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+function savePackageFromModal() {
+  const targetType = document.getElementById('pkg-target-type')?.value || 'competitor';
+  const editId = (document.getElementById('pkg-edit-id')?.value || '').trim();
+  const name = (document.getElementById('pkg-input-name')?.value || '').trim();
+  if (!name) {
+    if (typeof showToast === 'function') showToast('Enter a package name', 'info');
+    document.getElementById('pkg-input-name')?.focus();
+    return;
+  }
+  const price = (document.getElementById('pkg-input-price')?.value || '').trim();
+  const billing = document.getElementById('pkg-input-billing')?.value || '/mo';
+  const badge = (document.getElementById('pkg-input-badge')?.value || '').trim();
+  const description = (document.getElementById('pkg-input-desc')?.value || '').trim();
+  const features = String(document.getElementById('pkg-input-features')?.value || '')
+    .split('\n')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  if (targetType === 'company') {
+    companyData.packages = Array.isArray(companyData.packages) ? companyData.packages : [];
+    if (editId) {
+      const ex = companyData.packages.find(p => String(p.id) === String(editId));
+      if (ex) Object.assign(ex, { name, price, billing, badge, description, features });
+    } else {
+      companyData.packages.push({ id: `pkg_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name, price, billing, badge, description, features });
+    }
+    persistCompanyLocal();
+    closePackageModal();
+    renderCompanyPricingView();
+  } else {
+    const comp = (competitorsList || []).find(x => String(x.id) === String(activeCompetitorDetailId));
+    if (!comp) return;
+    comp.packages = Array.isArray(comp.packages) ? comp.packages : [];
+    if (editId) {
+      const ex = comp.packages.find(p => String(p.id) === String(editId));
+      if (ex) Object.assign(ex, { name, price, billing, badge, description, features });
+    } else {
+      comp.packages.push({ id: `pkg_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name, price, billing, badge, description, features });
+    }
+    if (!comp.pricing && price) comp.pricing = `From ${price}${billing && billing !== 'Custom' ? billing : ''}`;
+    closePackageModal();
+    openCompetitorDetail(comp.id);
+    renderCompetitorsView();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  }
+  if (typeof showToast === 'function') showToast(editId ? 'Package updated' : 'Package added', 'success');
+}
+
+function deletePackageItem(targetType, pkgId) {
+  if (targetType === 'company') {
+    companyData.packages = (companyData.packages || []).filter(p => String(p.id) !== String(pkgId));
+    persistCompanyLocal();
+    renderCompanyPricingView();
+  } else {
+    const comp = (competitorsList || []).find(x => String(x.id) === String(activeCompetitorDetailId));
+    if (!comp) return;
+    comp.packages = (comp.packages || []).filter(p => String(p.id) !== String(pkgId));
+    openCompetitorDetail(comp.id);
+    renderCompetitorsView();
+    if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+  }
+  if (typeof showToast === 'function') showToast('Package removed', 'success');
+}
+
+// === COMPANY APP (PROFILE, PRICING, BRAND GUIDE, ICP) ===
+const COMPANY_STORAGE_KEY = 'modu_company_v1';
+let companyData = (() => {
+  const defaults = {
+    profile: {
+      name: (typeof workspaceSettings !== 'undefined' && workspaceSettings?.name) ? workspaceSettings.name : 'Your Company',
+      website: (typeof workspaceSettings !== 'undefined' && workspaceSettings?.website) ? workspaceSettings.website : '',
+      tagline: 'Modern growth & operations workspace',
+      positioning: '',
+      description: '',
+      socialIg: '',
+      socialFb: '',
+      socialLi: ''
+    },
+    packages: [],
+    brand: {
+      colors: ['#0f172a', '#6366f1', '#10b981', '#f8fafc'],
+      primaryFont: 'Inter',
+      headingFont: 'Inter',
+      toneOfVoice: 'Clear, confident, helpful, and direct.',
+      messagingPillars: '',
+      dosAndDonts: ''
+    },
+    icp: {
+      industries: '',
+      countries: '',
+      companySize: '',
+      personas: '',
+      painPoints: '',
+      valueProps: ''
+    }
+  };
+  try {
+    const raw = window.localStorage.getItem(COMPANY_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      ...defaults,
+      ...parsed,
+      profile: { ...defaults.profile, ...(parsed.profile || {}) },
+      brand: { ...defaults.brand, ...(parsed.brand || {}) },
+      icp: { ...defaults.icp, ...(parsed.icp || {}) },
+      packages: Array.isArray(parsed.packages) ? parsed.packages : []
+    };
+  } catch {
+    return defaults;
+  }
+})();
+
+function persistCompanyLocal() {
+  try {
+    window.localStorage.setItem(COMPANY_STORAGE_KEY, JSON.stringify(companyData));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function renderCompanyProfileView() {
+  const root = document.getElementById('company-profile-root');
+  if (!root) return;
+  const p = companyData.profile || {};
+  const pkgs = companyData.packages || [];
+  const logoUrl = p.website ? getLogoUrl(p.website) : '';
+  const initials = (p.name || 'C').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+
+  root.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="w-12 h-12 rounded-2xl border border-slate-200 bg-white flex items-center justify-center shrink-0 card-shadow overflow-hidden">
+          ${logoUrl
+            ? `<img src="${logoUrl}" alt="${escHomeHtml(p.name)}" class="w-7 h-7 object-contain" onerror="this.parentElement.innerHTML='<span class=\\'text-xs font-bold text-slate-700\\'>${initials}</span>'" />`
+            : `<span class="text-xs font-bold text-slate-700">${initials}</span>`}
+        </div>
+        <div class="min-w-0">
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 truncate">${escHomeHtml(p.name || 'Your Company')}</h2>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
+            <span>${escHomeHtml(p.tagline || p.positioning || 'Company profile & positioning')}</span>
+            ${p.website ? `<a href="${escHomeHtml(normalizeWebsiteUrl(p.website))}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-slate-900">${escHomeHtml(getDomainFromUrl(p.website) || p.website)} ↗</a>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        ${renderSocialIconButtons({ ig: p.socialIg, fb: p.socialFb, li: p.socialLi }, "openCompanyEditModal('profile')")}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-xs text-slate-500">Active Packages</div>
+        <div class="text-xl font-bold text-slate-900 tabular-nums mt-1">${pkgs.length}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5"><button type="button" onclick="openApp('company-pricing')" class="text-indigo-600 hover:underline">Manage pricing →</button></div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-xs text-slate-500">Brand Colors</div>
+        <div class="flex items-center gap-1.5 mt-2">
+          ${(companyData.brand?.colors || []).slice(0, 6).map(hex => `<span class="w-5 h-5 rounded-md border border-slate-200" style="background:${escHomeHtml(hex)}" title="${escHomeHtml(hex)}"></span>`).join('')}
+        </div>
+        <div class="text-[11px] text-slate-400 mt-1"><button type="button" onclick="openApp('company-brand')" class="text-indigo-600 hover:underline">Open Brand Guide →</button></div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-xs text-slate-500">Target Audience</div>
+        <div class="text-sm font-semibold text-slate-900 mt-1 truncate">${escHomeHtml(companyData.icp?.industries || 'Not set')}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5"><button type="button" onclick="openApp('company-icp')" class="text-indigo-600 hover:underline">Open ICP →</button></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <h3 class="text-sm font-semibold text-slate-900">About &amp; Elevator Pitch</h3>
+          <button type="button" onclick="openCompanyEditModal('profile')" class="text-[11px] font-medium text-indigo-600 hover:underline">Edit</button>
+        </div>
+        <p class="text-xs text-slate-700 leading-relaxed">${escHomeHtml(p.description || 'Add your company summary, elevator pitch, and core story.')}</p>
+      </div>
+      <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <h3 class="text-sm font-semibold text-slate-900">Positioning</h3>
+          <button type="button" onclick="openCompanyEditModal('profile')" class="text-[11px] font-medium text-indigo-600 hover:underline">Edit</button>
+        </div>
+        <p class="text-xs text-slate-700 leading-relaxed">${escHomeHtml(p.positioning || 'Define how you position your product against competitors.')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderCompanyPricingView() {
+  const root = document.getElementById('company-pricing-root');
+  if (!root) return;
+  const pkgs = companyData.packages || [];
+  const p = companyData.profile || {};
+  const compsWithPkgs = (competitorsList || []).filter(c => Array.isArray(c.packages) && c.packages.length);
+
+  root.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Pricing &amp; Packages</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Manage your own pricing tiers and compare them against tracked competitors.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        ${renderSocialIconButtons({ ig: p.socialIg, fb: p.socialFb, li: p.socialLi }, "openCompanyEditModal('profile')")}
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+      <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+        <h3 class="text-sm font-semibold text-slate-900">Your Packages (${pkgs.length})</h3>
+        <button type="button" onclick="openPackageModal('company')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Package</button>
+      </div>
+      ${renderPackagesGrid(pkgs, 'company')}
+    </div>
+
+    ${compsWithPkgs.length ? `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div class="pb-2.5 border-b border-slate-100">
+          <h3 class="text-sm font-semibold text-slate-900">Competitor Packages Reference</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Quick comparison of packages logged on competitor profiles.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${compsWithPkgs.map(c => `
+            <div class="rounded-xl border border-slate-200/80 bg-[#fbfcfd] p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <button type="button" onclick="openApp('competitors');openCompetitorDetail(${c.id})" class="text-xs font-bold text-slate-900 hover:underline">${escHomeHtml(c.name)}</button>
+                <span class="text-[11px] text-slate-400">${c.packages.length} package${c.packages.length === 1 ? '' : 's'}</span>
+              </div>
+              <div class="space-y-1">
+                ${c.packages.map(pk => `
+                  <div class="flex items-center justify-between text-xs py-1 border-t border-slate-200/50 first:border-t-0">
+                    <span class="font-medium text-slate-700">${escHomeHtml(pk.name)}</span>
+                    <span class="font-semibold text-slate-900 tabular-nums">${escHomeHtml(pk.price || 'Custom')}${pk.billing && pk.billing !== 'Custom' ? ` ${escHomeHtml(pk.billing)}` : ''}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderCompanyBrandView() {
+  const root = document.getElementById('company-brand-root');
+  if (!root) return;
+  const b = companyData.brand || {};
+  const p = companyData.profile || {};
+  const colors = Array.isArray(b.colors) ? b.colors : [];
+
+  root.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Brand Guide</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Visual identity, color palette, typography, and tone of voice.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        ${renderSocialIconButtons({ ig: p.socialIg, fb: p.socialFb, li: p.socialLi }, "openCompanyEditModal('profile')")}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <h3 class="text-sm font-semibold text-slate-900">Color Palette</h3>
+          <button type="button" onclick="openCompanyEditModal('brand')" class="text-[11px] font-medium text-indigo-600 hover:underline">Edit colors</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          ${colors.map(hex => `
+            <button type="button" onclick="navigator.clipboard?.writeText('${escHomeHtml(hex)}');if(typeof showToast==='function')showToast('Copied ${escHomeHtml(hex)}','success')" class="rounded-xl border border-slate-200 overflow-hidden text-left hover:border-slate-300 transition-colors">
+              <div class="h-14 w-full" style="background:${escHomeHtml(hex)}"></div>
+              <div class="px-2.5 py-1.5 text-[11px] font-mono font-semibold text-slate-800 bg-white">${escHomeHtml(hex)}</div>
+            </button>
+          `).join('')}
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 text-xs">
+          <div><div class="text-[11px] text-slate-400">Primary Font</div><div class="font-semibold text-slate-900 mt-0.5">${escHomeHtml(b.primaryFont || 'Inter')}</div></div>
+          <div><div class="text-[11px] text-slate-400">Heading Font</div><div class="font-semibold text-slate-900 mt-0.5">${escHomeHtml(b.headingFont || 'Inter')}</div></div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 text-xs">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <h3 class="text-sm font-semibold text-slate-900">Tone of Voice &amp; Messaging</h3>
+          <button type="button" onclick="openCompanyEditModal('brand')" class="text-[11px] font-medium text-indigo-600 hover:underline">Edit</button>
+        </div>
+        <div>
+          <div class="text-[11px] font-medium text-slate-400">Tone of Voice</div>
+          <p class="text-slate-700 leading-relaxed mt-1">${escHomeHtml(b.toneOfVoice || 'Not set')}</p>
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+          <div class="text-[11px] font-medium text-slate-400">Key Messaging Pillars</div>
+          <p class="text-slate-700 leading-relaxed mt-1 whitespace-pre-line">${escHomeHtml(b.messagingPillars || 'Add your core messaging pillars.')}</p>
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+          <div class="text-[11px] font-medium text-slate-400">Do's &amp; Don'ts</div>
+          <p class="text-slate-700 leading-relaxed mt-1 whitespace-pre-line">${escHomeHtml(b.dosAndDonts || 'Add brand writing and visual do/don’t rules.')}</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCompanyIcpView() {
+  const root = document.getElementById('company-icp-root');
+  if (!root) return;
+  const icp = companyData.icp || {};
+  const p = companyData.profile || {};
+
+  root.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Target Audience &amp; ICP</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Ideal customer profile, decision makers, pain points, and value propositions.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        ${renderSocialIconButtons({ ig: p.socialIg, fb: p.socialFb, li: p.socialLi }, "openCompanyEditModal('profile')")}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-1">
+        <div class="text-[11px] text-slate-400">Target Industries</div>
+        <div class="text-sm font-semibold text-slate-900">${escHomeHtml(icp.industries || 'Not set')}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-1">
+        <div class="text-[11px] text-slate-400">Target Markets / Countries</div>
+        <div class="text-sm font-semibold text-slate-900">${escHomeHtml(icp.countries || 'Not set')}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-1">
+        <div class="text-[11px] text-slate-400">Company Size</div>
+        <div class="text-sm font-semibold text-slate-900">${escHomeHtml(icp.companySize || 'Not set')}</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-2">
+        <h3 class="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-100">Buyer Personas</h3>
+        <p class="text-slate-700 leading-relaxed whitespace-pre-line">${escHomeHtml(icp.personas || 'Add decision makers and champions.')}</p>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-2">
+        <h3 class="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-100">Key Pain Points</h3>
+        <p class="text-slate-700 leading-relaxed whitespace-pre-line">${escHomeHtml(icp.painPoints || 'List the top problems you solve.')}</p>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-2">
+        <h3 class="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-100">Value Propositions</h3>
+        <p class="text-slate-700 leading-relaxed whitespace-pre-line">${escHomeHtml(icp.valueProps || 'Summarize why customers choose you.')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function openCompanyEditModal(section = 'profile') {
+  const modal = document.getElementById('company-edit-modal');
+  const body = document.getElementById('company-edit-modal-body');
+  const titleEl = document.getElementById('company-edit-modal-title');
+  const subEl = document.getElementById('company-edit-modal-sub');
+  if (!modal || !body) return;
+
+  if (section === 'brand') {
+    if (titleEl) titleEl.textContent = 'Edit Brand Guide';
+    if (subEl) subEl.textContent = 'Update brand colors, typography, and tone of voice.';
+    const b = companyData.brand || {};
+    body.innerHTML = `
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Brand Colors (comma-separated hex)</label>
+          <input id="ce-brand-colors" type="text" value="${escHomeHtml((b.colors || []).join(', '))}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Font</label>
+            <input id="ce-brand-pfont" type="text" value="${escHomeHtml(b.primaryFont || 'Inter')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Heading Font</label>
+            <input id="ce-brand-hfont" type="text" value="${escHomeHtml(b.headingFont || 'Inter')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Tone of Voice</label>
+          <textarea id="ce-brand-tone" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">${escHomeHtml(b.toneOfVoice || '')}</textarea>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Messaging Pillars</label>
+          <textarea id="ce-brand-pillars" rows="3" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">${escHomeHtml(b.messagingPillars || '')}</textarea>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Do's &amp; Don'ts</label>
+          <textarea id="ce-brand-dos" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">${escHomeHtml(b.dosAndDonts || '')}</textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeCompanyEditModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="saveCompanyEditModal('brand')" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Brand Guide</button>
+        </div>
+      </div>
+    `;
+  } else if (section === 'icp') {
+    if (titleEl) titleEl.textContent = 'Edit Target Audience & ICP';
+    if (subEl) subEl.textContent = 'Define your ideal customer profile and personas.';
+    const icp = companyData.icp || {};
+    body.innerHTML = `
+      <div class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Industries</label>
+            <input id="ce-icp-ind" type="text" value="${escHomeHtml(icp.industries || '')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Countries</label>
+            <input id="ce-icp-countries" type="text" value="${escHomeHtml(icp.countries || '')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Size</label>
+            <input id="ce-icp-size" type="text" value="${escHomeHtml(icp.companySize || '')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Buyer Personas</label>
+          <textarea id="ce-icp-personas" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">${escHomeHtml(icp.personas || '')}</textarea>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Key Pain Points</label>
+          <textarea id="ce-icp-pains" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">${escHomeHtml(icp.painPoints || '')}</textarea>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Value Propositions</label>
+          <textarea id="ce-icp-values" rows="2" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">${escHomeHtml(icp.valueProps || '')}</textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeCompanyEditModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="saveCompanyEditModal('icp')" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save ICP</button>
+        </div>
+      </div>
+    `;
+  } else {
+    if (titleEl) titleEl.textContent = 'Edit Company Profile';
+    if (subEl) subEl.textContent = 'Update your company info, positioning, and social accounts.';
+    const p = companyData.profile || {};
+    body.innerHTML = `
+      <div class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Company Name</label>
+            <input id="ce-prof-name" type="text" value="${escHomeHtml(p.name || '')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Website</label>
+            <input id="ce-prof-website" type="text" value="${escHomeHtml(p.website || '')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Tagline</label>
+          <input id="ce-prof-tagline" type="text" value="${escHomeHtml(p.tagline || '')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Positioning</label>
+          <input id="ce-prof-positioning" type="text" value="${escHomeHtml(p.positioning || '')}" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">About / Elevator Pitch</label>
+          <textarea id="ce-prof-desc" rows="3" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">${escHomeHtml(p.description || '')}</textarea>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="text-[11px] font-semibold text-slate-700">Social Accounts</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Instagram URL</label>
+              <input id="ce-prof-ig" type="text" value="${escHomeHtml(p.socialIg || '')}" placeholder="https://instagram.com/..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">Facebook URL</label>
+              <input id="ce-prof-fb" type="text" value="${escHomeHtml(p.socialFb || '')}" placeholder="https://facebook.com/..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">LinkedIn URL</label>
+              <input id="ce-prof-li" type="text" value="${escHomeHtml(p.socialLi || '')}" placeholder="https://linkedin.com/company/..." class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeCompanyEditModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
+          <button type="button" onclick="saveCompanyEditModal('profile')" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Profile</button>
+        </div>
+      </div>
+    `;
+  }
+
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+}
+
+function closeCompanyEditModal() {
+  const modal = document.getElementById('company-edit-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+function saveCompanyEditModal(section = 'profile') {
+  if (section === 'brand') {
+    const rawColors = String(document.getElementById('ce-brand-colors')?.value || '');
+    const colors = rawColors.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+    companyData.brand = {
+      colors: colors.length ? colors : ['#0f172a', '#6366f1', '#10b981', '#f8fafc'],
+      primaryFont: (document.getElementById('ce-brand-pfont')?.value || 'Inter').trim(),
+      headingFont: (document.getElementById('ce-brand-hfont')?.value || 'Inter').trim(),
+      toneOfVoice: (document.getElementById('ce-brand-tone')?.value || '').trim(),
+      messagingPillars: (document.getElementById('ce-brand-pillars')?.value || '').trim(),
+      dosAndDonts: (document.getElementById('ce-brand-dos')?.value || '').trim()
+    };
+    persistCompanyLocal();
+    closeCompanyEditModal();
+    renderCompanyBrandView();
+  } else if (section === 'icp') {
+    companyData.icp = {
+      industries: (document.getElementById('ce-icp-ind')?.value || '').trim(),
+      countries: (document.getElementById('ce-icp-countries')?.value || '').trim(),
+      companySize: (document.getElementById('ce-icp-size')?.value || '').trim(),
+      personas: (document.getElementById('ce-icp-personas')?.value || '').trim(),
+      painPoints: (document.getElementById('ce-icp-pains')?.value || '').trim(),
+      valueProps: (document.getElementById('ce-icp-values')?.value || '').trim()
+    };
+    persistCompanyLocal();
+    closeCompanyEditModal();
+    renderCompanyIcpView();
+  } else {
+    companyData.profile = {
+      name: (document.getElementById('ce-prof-name')?.value || 'Your Company').trim(),
+      website: normalizeWebsiteUrl(document.getElementById('ce-prof-website')?.value || ''),
+      tagline: (document.getElementById('ce-prof-tagline')?.value || '').trim(),
+      positioning: (document.getElementById('ce-prof-positioning')?.value || '').trim(),
+      description: (document.getElementById('ce-prof-desc')?.value || '').trim(),
+      socialIg: normalizeWebsiteUrl(document.getElementById('ce-prof-ig')?.value || ''),
+      socialFb: normalizeWebsiteUrl(document.getElementById('ce-prof-fb')?.value || ''),
+      socialLi: normalizeWebsiteUrl(document.getElementById('ce-prof-li')?.value || '')
+    };
+    persistCompanyLocal();
+    closeCompanyEditModal();
+    renderCompanyProfileView();
+  }
+  if (typeof showToast === 'function') showToast('Saved', 'success');
+}
+
