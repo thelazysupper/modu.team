@@ -952,7 +952,15 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (['contacts', 'leads', 'intent', 'clarity', 'campaigns', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
+    if (head === 'campaigns') {
+      openApp('campaigns');
+      if (sub) {
+        const camp = (campaignsList || []).find(c => String(c.id) === sub || slugifyRouteSegment(c.name) === sub || String(c.name || '').toLowerCase() === sub.toLowerCase());
+        if (camp && typeof openCampaignDetail === 'function') openCampaignDetail(camp.id);
+      }
+      return;
+    }
+    if (['contacts', 'leads', 'intent', 'clarity', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
       openApp(head);
       return;
     }
@@ -3638,7 +3646,8 @@ function openApp(appId) {
     syncRouteUrl('/intent');
   } else if (appId === 'campaigns') {
     document.getElementById('view-campaigns')?.classList.remove('hidden');
-    if (typeof renderCampaignsView === 'function') renderCampaignsView();
+    if (typeof closeCampaignDetail === 'function') closeCampaignDetail(true);
+    else if (typeof renderCampaignsView === 'function') renderCampaignsView();
     syncRouteUrl('/campaigns');
   } else {
     document.getElementById('view-app-detail').classList.remove('hidden');
@@ -20191,7 +20200,11 @@ function saveCampaignFromModal() {
 
   persistCampaignsLocal();
   closeCampaignFormModal();
-  renderCampaignsView();
+  if (!editId && activeCampaignId && typeof openCampaignDetail === 'function') {
+    openCampaignDetail(activeCampaignId);
+  } else {
+    renderCampaignsView();
+  }
   if (typeof showToast === 'function') showToast(editId ? 'Campaign updated' : 'Campaign created', 'success');
 }
 
@@ -20199,20 +20212,29 @@ function deleteCampaign(id) {
   const idx = campaignsList.findIndex(c => String(c.id) === String(id));
   if (idx === -1) return;
   const name = campaignsList[idx].name;
+  const wasActive = String(activeCampaignId) === String(id);
   campaignsList.splice(idx, 1);
-  if (String(activeCampaignId) === String(id)) {
-    activeCampaignId = campaignsList[0]?.id || null;
+  if (wasActive) {
+    activeCampaignId = null;
     activeCampaignAssetId = null;
   }
   persistCampaignsLocal();
-  renderCampaignsView();
+  if (wasActive && typeof closeCampaignDetail === 'function') {
+    closeCampaignDetail();
+  } else {
+    renderCampaignsView();
+  }
   if (typeof showToast === 'function') showToast(`Deleted ${name}`, 'success');
 }
 
 function selectCampaign(id) {
-  activeCampaignId = id;
-  activeCampaignAssetId = null;
-  renderCampaignsView();
+  if (typeof openCampaignDetail === 'function') {
+    openCampaignDetail(id);
+  } else {
+    activeCampaignId = id;
+    activeCampaignAssetId = null;
+    renderCampaignsView();
+  }
 }
 
 function selectCampaignAsset(assetId) {
@@ -20685,18 +20707,54 @@ function buildCampaignFormatPreviews(camp, asset) {
   }).join('');
 }
 
+function openCampaignDetail(id) {
+  const camp = (campaignsList || []).find(c => String(c.id) === String(id));
+  if (!camp) return;
+  activeCampaignId = camp.id;
+  activeCampaignAssetId = (camp.assets || [])[0]?.id || null;
+
+  document.getElementById('campaigns-overview-wrap')?.classList.add('hidden');
+  document.getElementById('campaign-detail-view')?.classList.remove('hidden');
+  const crumb = document.getElementById('camp-detail-crumb-name');
+  if (crumb) crumb.textContent = camp.name || 'Campaign';
+
+  renderCampaignDetailView();
+  if (typeof syncRouteUrl === 'function' && camp.name) {
+    syncRouteUrl(`/campaigns/${slugifyRouteSegment(camp.name)}`);
+  }
+}
+
+function closeCampaignDetail(skipRoute = false) {
+  activeCampaignId = null;
+  activeCampaignAssetId = null;
+  document.getElementById('campaign-detail-view')?.classList.add('hidden');
+  document.getElementById('campaigns-overview-wrap')?.classList.remove('hidden');
+  renderCampaignsView();
+  if (!skipRoute && typeof syncRouteUrl === 'function') {
+    syncRouteUrl('/campaigns');
+  }
+}
+
 function renderCampaignsView() {
-  const kpiEl = document.getElementById('campaigns-kpis');
-  const root = document.getElementById('campaigns-workspace-root');
+  const detailView = document.getElementById('campaign-detail-view');
+  const overviewWrap = document.getElementById('campaigns-overview-wrap');
   const sgToggle = document.getElementById('camp-safeguard-toggle');
   if (sgToggle) sgToggle.checked = campaignSafeGuards;
-  if (!root) return;
 
   const list = Array.isArray(campaignsList) ? campaignsList : [];
-  if (!activeCampaignId || !list.some(c => String(c.id) === String(activeCampaignId))) {
-    activeCampaignId = list[0]?.id || null;
+  if (activeCampaignId && list.some(c => String(c.id) === String(activeCampaignId))) {
+    overviewWrap?.classList.add('hidden');
+    detailView?.classList.remove('hidden');
+    renderCampaignDetailView();
+    return;
   }
-  const activeCamp = list.find(c => String(c.id) === String(activeCampaignId)) || null;
+
+  activeCampaignId = null;
+  detailView?.classList.add('hidden');
+  overviewWrap?.classList.remove('hidden');
+
+  const kpiEl = document.getElementById('campaigns-kpis');
+  const gridEl = document.getElementById('campaigns-overview-grid');
   const totalAssets = list.reduce((s, c) => s + ((c.assets || []).length), 0);
   const activeCount = list.filter(c => c.status === 'Active').length;
   const totalBudget = list.reduce((s, c) => s + (Number(c.budget) || 0), 0);
@@ -20727,8 +20785,10 @@ function renderCampaignsView() {
     `;
   }
 
-  if (!activeCamp) {
-    root.innerHTML = `
+  if (!gridEl) return;
+
+  if (!list.length) {
+    gridEl.innerHTML = `
       <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-3">
         <div class="text-sm font-semibold text-slate-900">No campaigns yet</div>
         <p class="text-xs text-slate-500 max-w-md mx-auto">Create a campaign, add one or more channels, and upload ad creatives to preview open channels with Ad Safe Guards.</p>
@@ -20738,6 +20798,97 @@ function renderCampaignsView() {
     return;
   }
 
+  gridEl.innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      ${list.map(c => {
+        const chList = normalizeCampaignChannels(c);
+        const openCh = chList.filter(x => x.open);
+        const assets = Array.isArray(c.assets) ? c.assets : [];
+        const thumb = assets.find(a => a.kind !== 'video') || assets[0] || null;
+        const badgeClass = c.status === 'Active'
+          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+          : c.status === 'Paused'
+            ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+            : 'bg-slate-100 text-slate-700';
+
+        const previewBanner = thumb
+          ? (thumb.kind === 'video'
+              ? `<div class="w-full h-full bg-slate-900 flex items-center justify-center text-white text-xs font-semibold">MP4 · ${escHomeHtml(thumb.name || 'Video')}</div>`
+              : `<img src="${thumb.src}" alt="${escHomeHtml(c.name)}" class="w-full h-full object-cover" />`)
+          : `<div class="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center">
+               <div class="flex flex-wrap items-center justify-center gap-1.5">
+                 ${chList.map(ch => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${ch.open ? 'bg-white text-slate-800 border-slate-200 shadow-2xs' : 'bg-slate-100 text-slate-400 border-slate-200/60'}">${escHomeHtml(ch.name)}</span>`).join('') || '<span class="text-[11px] text-slate-400">No channels</span>'}
+               </div>
+               <span class="text-[11px] text-slate-400">${assets.length ? `${assets.length} asset${assets.length === 1 ? '' : 's'}` : 'No creative assets yet'}</span>
+             </div>`;
+
+        return `
+          <article class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden flex flex-col justify-between card-shadow transition-all">
+            <div>
+              <div onclick="openCampaignDetail('${c.id}')" class="h-40 bg-[#f5f7fa] border-b border-slate-200/60 overflow-hidden cursor-pointer">
+                ${previewBanner}
+              </div>
+
+              <div class="p-5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <h3 onclick="openCampaignDetail('${c.id}')" class="text-[15px] font-bold text-slate-900 cursor-pointer hover:underline underline-offset-2 truncate">
+                    ${escHomeHtml(c.name)}
+                  </h3>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${badgeClass}">
+                    ${escHomeHtml(c.status || 'Draft')}
+                  </span>
+                </div>
+
+                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                  ${escHomeHtml(c.primaryText || c.headline || 'No primary ad copy added yet.')}
+                </p>
+
+                <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  ${chList.map(ch => `
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium ${ch.open ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
+                      <span class="w-1.5 h-1.5 rounded-full ${ch.open ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+                      ${escHomeHtml(ch.name.replace(' Ads', ''))}
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="px-5 pb-4 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-500 tabular-nums">
+                ${Number(c.budget || 0).toLocaleString('en-US')} ${curLabel} · ${openCh.length}/${chList.length} open · ${assets.length} asset${assets.length === 1 ? '' : 's'}
+              </div>
+              <button type="button" onclick="openCampaignDetail('${c.id}')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0">
+                <span>Open</span>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 17L17 7M9 7h8v8"/>
+                </svg>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderCampaignDetailView() {
+  const root = document.getElementById('campaigns-detail-root');
+  const sgToggle = document.getElementById('camp-safeguard-toggle');
+  if (sgToggle) sgToggle.checked = campaignSafeGuards;
+  if (!root) return;
+
+  const list = Array.isArray(campaignsList) ? campaignsList : [];
+  const activeCamp = list.find(c => String(c.id) === String(activeCampaignId)) || null;
+  if (!activeCamp) {
+    closeCampaignDetail(true);
+    return;
+  }
+
+  const crumb = document.getElementById('camp-detail-crumb-name');
+  if (crumb) crumb.textContent = activeCamp.name || 'Campaign';
+
+  const curLabel = typeof currency !== 'undefined' && currency ? currency : 'NOK';
   const assets = Array.isArray(activeCamp.assets) ? activeCamp.assets : [];
   if (!activeCampaignAssetId || !assets.some(a => String(a.id) === String(activeCampaignAssetId))) {
     activeCampaignAssetId = assets[0]?.id || null;
@@ -20746,36 +20897,34 @@ function renderCampaignsView() {
   const campChannels = normalizeCampaignChannels(activeCamp);
   const openCount = campChannels.filter(ch => ch.open).length;
   const availableToAdd = CAMPAIGN_CHANNEL_CATALOG.filter(n => !campChannels.some(ch => ch.name === n));
+  const badgeClass = activeCamp.status === 'Active'
+    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+    : activeCamp.status === 'Paused'
+      ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+      : 'bg-slate-100 text-slate-700';
 
   root.innerHTML = `
+    <!-- Campaign Header -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="space-y-1 min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="text-xl font-bold tracking-tight text-slate-900 truncate">${escHomeHtml(activeCamp.name)}</h2>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeClass}">${escHomeHtml(activeCamp.status || 'Draft')}</span>
+        </div>
+        <p class="text-xs text-slate-500">
+          Objective: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.objective || 'Leads')}</span>
+          · Budget: <span class="font-medium text-slate-700 tabular-nums">${Number(activeCamp.budget || 0).toLocaleString('en-US')} ${curLabel}</span>
+          · CTA: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.cta || 'Learn More')}</span>
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="openCampaignFormModal('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Edit Campaign</button>
+        <button type="button" onclick="deleteCampaign('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-xs font-medium text-rose-600">Delete</button>
+      </div>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <div class="lg:col-span-4 space-y-4">
-        <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
-          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-900">Campaigns (${list.length})</span>
-            <button type="button" onclick="openCampaignFormModal()" class="text-[11px] font-medium text-indigo-600 hover:underline">+ New</button>
-          </div>
-          <div class="divide-y divide-slate-100">
-            ${list.map(c => {
-              const sel = String(c.id) === String(activeCamp.id);
-              const chList = normalizeCampaignChannels(c);
-              const chLabel = chList.length ? chList.map(x => x.name.replace(' Ads', '')).join(', ') : 'No channels';
-              return `
-                <div onclick="selectCampaign('${c.id}')" class="px-4 py-3 cursor-pointer transition-colors ${sel ? 'bg-slate-50 border-l-2 border-[#0f172a]' : 'hover:bg-slate-50/70'}">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(c.name)}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${escHomeHtml(c.status || 'Draft')}</span>
-                  </div>
-                  <div class="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between gap-2">
-                    <span class="truncate">${escHomeHtml(chLabel)} · ${escHomeHtml(c.objective || 'Leads')}</span>
-                    <span class="tabular-nums shrink-0">${(c.assets || []).length} asset${(c.assets || []).length === 1 ? '' : 's'}</span>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-
         <!-- Campaign Channels (Open = Previewed) -->
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
           <div class="flex items-center justify-between gap-2">
@@ -20813,17 +20962,9 @@ function renderCampaignsView() {
           ` : ''}
         </div>
 
+        <!-- Creative Assets -->
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-semibold text-slate-900">${escHomeHtml(activeCamp.name)}</div>
-              <div class="text-[11px] text-slate-500">${Number(activeCamp.budget || 0).toLocaleString('en-US')} ${curLabel} · ${escHomeHtml(activeCamp.objective || 'Leads')}</div>
-            </div>
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="openCampaignFormModal('${activeCamp.id}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Edit</button>
-              <button type="button" onclick="deleteCampaign('${activeCamp.id}')" class="h-7 px-2 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-[11px] text-rose-600">✕</button>
-            </div>
-          </div>
+          <div class="text-xs font-semibold text-slate-900">Creative Assets</div>
 
           <label class="block rounded-xl border-2 border-dashed border-slate-200 hover:border-slate-300 bg-[#fbfcfd] p-4 text-center cursor-pointer transition-colors">
             <input id="camp-asset-upload-input" type="file" accept="image/*,video/*" multiple class="hidden" onchange="handleCampaignAssetUpload('${activeCamp.id}', this)" />
