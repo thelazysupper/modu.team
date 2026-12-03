@@ -24003,35 +24003,46 @@ async function exportNoteToPdf() {
   const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
   if (!note) return;
   const filename = `${slugifyRouteSegment(note.title || 'untitled-note') || 'note'}.pdf`;
-  const wrapper = document.createElement('div');
-  wrapper.style.position = 'fixed';
-  wrapper.style.left = '-99999px';
-  wrapper.style.top = '0';
-  wrapper.style.width = '760px';
-  wrapper.style.padding = '24px';
-  wrapper.style.background = '#ffffff';
-  wrapper.innerHTML = buildNotePdfContentHtml(note);
-  document.body.appendChild(wrapper);
+
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '0';
+  iframe.style.top = '0';
+  iframe.style.width = '794px';
+  iframe.style.height = '1123px';
+  iframe.style.zIndex = '-9999';
+  iframe.style.border = '0';
+  iframe.style.pointerEvents = 'none';
+  iframe.style.background = '#ffffff';
+  document.body.appendChild(iframe);
 
   try {
+    const idoc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!idoc) throw new Error('PDF frame unavailable');
+    idoc.open();
+    idoc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#ffffff;color:#0f172a;}</style></head><body><div id="pdf-root" style="width:746px;padding:24px;background:#ffffff;">${buildNotePdfContentHtml(note)}</div></body></html>`);
+    idoc.close();
+
+    const targetEl = idoc.getElementById('pdf-root') || idoc.body;
     const html2pdfFn = await ensureHtml2PdfLoaded();
     if (typeof html2pdfFn !== 'function') throw new Error('PDF generator unavailable');
     await html2pdfFn()
       .set({
-        margin: [14, 14, 14, 14],
+        margin: [12, 12, 12, 12],
         filename,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 794 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       })
-      .from(wrapper)
+      .from(targetEl)
       .save();
     if (typeof showToast === 'function') showToast(`Downloaded ${filename}`, 'success');
   } catch (err) {
     console.warn('PDF export failed:', err);
     if (typeof showToast === 'function') showToast('Unable to download PDF right now', 'error');
   } finally {
-    wrapper.remove();
+    iframe.remove();
   }
 }
 
