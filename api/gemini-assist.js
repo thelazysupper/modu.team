@@ -247,5 +247,27 @@ Provide 4 contentSuggestions and 3 insights.`;
     });
   }
 
+  if (action === 'note_assist') {
+    const text = String(body.text || body.message || '').trim();
+    const mode = String(body.mode || 'improve').trim();
+    if (!text) {
+      return res.status(400).json({ ok: false, error: 'Text is required.' });
+    }
+    const promptsByMode = {
+      improve: `Improve the clarity, flow, and tone of the following text while preserving its original meaning and language. Return ONLY the improved text without quotes or commentary:\n\n${text}`,
+      spellcheck: `Fix any spelling, grammar, and punctuation errors in the following text while keeping the exact tone, structure, and language. Return ONLY the corrected text without quotes or commentary:\n\n${text}`,
+      rewrite: `Rewrite the following text so it is sharper, clearer, and more engaging while preserving its meaning and language. Return ONLY the rewritten text without quotes or commentary:\n\n${text}`,
+      summarize: `Summarize the following text into a concise, clear 2-4 sentence summary in the same language. Return ONLY the summary without quotes or commentary:\n\n${text}`
+    };
+    const prompt = promptsByMode[mode] || promptsByMode.improve;
+    const result = await runInteraction(prompt, apiKey, false);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+    return res.status(200).json({
+      ok: true,
+      model: result.model,
+      reply: result.text || ''
+    });
+  }
+
   return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
 }

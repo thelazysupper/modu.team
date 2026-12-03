@@ -23829,7 +23829,7 @@ async function runNoteGeminiAssist(mode, scope = 'document') {
     const res = await fetch('/api/gemini-assist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: prompt, geminiApiKey: apiKey })
+      body: JSON.stringify({ action: 'note_assist', mode, text: sourceText, geminiApiKey: apiKey })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data?.error) {
