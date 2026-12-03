@@ -46,6 +46,16 @@ button, input, select, textarea {
   display: none !important;
 }
 
+[id$="-modal"].fixed.inset-0,
+[id$="-drawer"].fixed.inset-0 {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+}
+
 .home-canvas-grid {
   background-color: #f8fafc;
   background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
