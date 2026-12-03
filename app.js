@@ -22397,11 +22397,11 @@ function addEventRow() {
   });
   eventsState.rows.push(row);
   persistEventsLocal();
-  renderEventsView();
-  setTimeout(() => {
-    const inp = document.querySelector(`[data-evt-row="${id}"][data-evt-col="name"]`);
-    inp?.focus();
-  }, 30);
+  if (typeof openEventDetail === 'function') {
+    openEventDetail(id);
+  } else {
+    renderEventsView();
+  }
 }
 
 let activeEventId = null;
@@ -22702,33 +22702,20 @@ function renderEventsView() {
         </thead>
         <tbody class="divide-y divide-slate-100">
           ${rows.length ? rows.map(row => `
-            <tr class="hover:bg-slate-50/50 transition-colors align-top">
+            <tr onclick="openEventDetail('${escHomeHtml(row.id)}')" class="hover:bg-slate-50/80 transition-colors align-middle cursor-pointer">
               ${cols.map(col => {
                 const val = row[col.id];
                 if (col.type === 'contacts') {
                   const arr = Array.isArray(val) ? val : (val ? [String(val)] : []);
                   return `
-                    <td class="px-3 py-2">
-                      <div class="space-y-1.5">
-                        ${arr.length ? `
-                          <div class="flex flex-wrap gap-1">
-                            ${arr.map((ct, idx) => `
-                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-medium">
-                                <span class="truncate max-w-[160px]">${escHomeHtml(ct)}</span>
-                                <button type="button" onclick="removeEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', ${idx})" class="hover:text-rose-600 font-bold leading-none">×</button>
-                              </span>
-                            `).join('')}
-                          </div>
-                        ` : ''}
-                        <input
-                          type="text"
-                          list="events-contacts-datalist"
-                          placeholder="+ Add contact & Enter"
-                          onkeydown="if(event.key==='Enter'){event.preventDefault();addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
-                          onblur="if(this.value.trim()){addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
-                          class="w-full h-7 px-2 rounded-md border border-slate-200/80 bg-white text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
-                        />
-                      </div>
+                    <td class="px-3.5 py-3">
+                      ${arr.length ? `
+                        <div class="flex flex-wrap gap-1">
+                          ${arr.map(ct => `
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-medium truncate max-w-[170px]">${escHomeHtml(ct)}</span>
+                          `).join('')}
+                        </div>
+                      ` : '<span class="text-slate-400">—</span>'}
                     </td>
                   `;
                 }
@@ -22736,35 +22723,23 @@ function renderEventsView() {
                   const st = String(val || 'Planned');
                   const cls = statusColors[st] || statusColors['Planned'];
                   return `
-                    <td class="px-3 py-2">
-                      <select
-                        onchange="updateEventCell('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.className='h-8 px-2.5 rounded-lg border text-xs font-medium cursor-pointer focus:outline-none '+({'Planned':'bg-slate-100 text-slate-700 border-slate-200','Confirmed':'bg-emerald-50 text-emerald-700 border-emerald-200','In Progress':'bg-sky-50 text-sky-700 border-sky-200','Completed':'bg-indigo-50 text-indigo-700 border-indigo-200','Cancelled':'bg-rose-50 text-rose-700 border-rose-200'}[this.value]||'bg-slate-100 text-slate-700 border-slate-200')"
-                        class="h-8 px-2.5 rounded-lg border text-xs font-medium cursor-pointer focus:outline-none ${cls}"
-                      >
-                        ${['Planned', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-                      </select>
+                    <td class="px-3.5 py-3">
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${cls}">${escHomeHtml(st)}</span>
                     </td>
                   `;
                 }
-                const inputType = col.type === 'number' ? 'number' : 'text';
+                const displayVal = String(val ?? '').trim();
+                const isName = col.id === 'name';
                 return `
-                  <td class="px-3 py-2">
-                    <input
-                      type="${inputType}"
-                      data-evt-row="${escHomeHtml(row.id)}"
-                      data-evt-col="${escHomeHtml(col.id)}"
-                      value="${escHomeHtml(val ?? '')}"
-                      placeholder="${escHomeHtml(col.label)}"
-                      oninput="updateEventCell('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value)"
-                      class="w-full h-8 px-2.5 rounded-lg border border-transparent hover:border-slate-200 focus:border-slate-300 bg-transparent focus:bg-white text-xs text-slate-900 focus:outline-none transition-colors"
-                    />
+                  <td class="px-3.5 py-3 ${isName ? 'font-semibold text-slate-900' : 'text-slate-700'}">
+                    ${displayVal ? escHomeHtml(displayVal) : '<span class="text-slate-400 font-normal">—</span>'}
                   </td>
                 `;
               }).join('')}
-              <td class="px-3 py-2 text-right whitespace-nowrap">
+              <td class="px-3 py-3 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
-                  <button type="button" onclick="openEventDetail('${escHomeHtml(row.id)}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">Open →</button>
-                  <button type="button" onclick="deleteEventRow('${escHomeHtml(row.id)}')" title="Delete row" class="text-xs text-slate-400 hover:text-rose-600 px-1">✕</button>
+                  <button type="button" onclick="event.stopPropagation();openEventDetail('${escHomeHtml(row.id)}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">Open →</button>
+                  <button type="button" onclick="event.stopPropagation();deleteEventRow('${escHomeHtml(row.id)}')" title="Delete row" class="text-xs text-slate-400 hover:text-rose-600 px-1">✕</button>
                 </div>
               </td>
             </tr>
