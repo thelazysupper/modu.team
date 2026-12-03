@@ -320,6 +320,15 @@ const apps = [
     description: 'Create campaigns, upload ad creatives, preview Meta & social formats, and toggle ad safe guards.',
     illustration: illustrations.channels,
     actionType: 'open'
+  },
+  {
+    id: 'events',
+    groupId: 1,
+    title: 'Events',
+    status: 'Active',
+    description: 'Interactive event tracker with contacts, locations, times, statuses, and custom columns.',
+    illustration: illustrations.channels,
+    actionType: 'open'
   }
 ];
 
@@ -803,7 +812,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1003,7 +1012,7 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (['company-profile', 'company-pricing', 'company-brand', 'company-icp', 'contacts', 'leads', 'intent', 'clarity', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
+    if (['company-profile', 'company-pricing', 'company-brand', 'company-icp', 'contacts', 'leads', 'intent', 'clarity', 'events', 'integrations', 'aeo-seo', 'seo-audit', 'traffic'].includes(head)) {
       openApp(head);
       return;
     }
@@ -3708,6 +3717,10 @@ function openApp(appId) {
     if (typeof closeCampaignDetail === 'function') closeCampaignDetail(true);
     else if (typeof renderCampaignsView === 'function') renderCampaignsView();
     syncRouteUrl('/campaigns');
+  } else if (appId === 'events') {
+    document.getElementById('view-events')?.classList.remove('hidden');
+    if (typeof renderEventsView === 'function') renderEventsView();
+    syncRouteUrl('/events');
   } else {
     document.getElementById('view-app-detail').classList.remove('hidden');
     document.getElementById('active-app-breadcrumb').textContent = app.title;
@@ -17306,6 +17319,7 @@ function getWorkspaceSnapshot() {
     appGroupMap,
     customApps: typeof getCustomAppsList === 'function' ? getCustomAppsList() : [],
     campaignsList: typeof campaignsList !== 'undefined' ? campaignsList : [],
+    eventsState: typeof eventsState !== 'undefined' ? eventsState : null,
     companyData: typeof companyData !== 'undefined' ? companyData : null,
     appGroupsMigratedV2,
     buyerIntentAccounts,
@@ -17373,7 +17387,7 @@ function applyWorkspaceSnapshot(snap) {
         { id: 2, name: 'Pipeline & CRM', collapsed: false },
         { id: 3, name: 'Web & Behavior', collapsed: false }
       ];
-      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
+      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, events: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
       apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
       appGroupsMigratedV2 = true;
     } else {
@@ -17387,7 +17401,7 @@ function applyWorkspaceSnapshot(snap) {
         apps.forEach(a => {
           if (a.id === 'intent' && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 2;
-          } else if (['budget', 'marketing-reports', 'campaigns'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
+          } else if (['budget', 'marketing-reports', 'campaigns', 'events'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 1;
           } else if (['company-profile', 'company-pricing', 'company-brand', 'company-icp'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 4;
@@ -17413,6 +17427,12 @@ function applyWorkspaceSnapshot(snap) {
       });
     }
     if (Array.isArray(snap.campaignsList)) campaignsList = snap.campaignsList;
+    if (snap.eventsState && typeof snap.eventsState === 'object' && typeof eventsState !== 'undefined') {
+      eventsState = {
+        columns: Array.isArray(snap.eventsState.columns) && snap.eventsState.columns.length ? snap.eventsState.columns : eventsState.columns,
+        rows: Array.isArray(snap.eventsState.rows) ? snap.eventsState.rows : []
+      };
+    }
     if (snap.companyData && typeof snap.companyData === 'object' && typeof companyData !== 'undefined') {
       companyData = { ...companyData, ...snap.companyData };
     }
@@ -21885,4 +21905,312 @@ function saveCompanyEditModal(section = 'profile') {
   }
   if (typeof showToast === 'function') showToast('Saved', 'success');
 }
+
+// === EVENTS APP (INTERACTIVE TABLE UNDER MARKETING) ===
+const EVENTS_STORAGE_KEY = 'modu_events_v1';
+const EVENT_DEFAULT_COLUMNS = [
+  { id: 'name', label: 'Name', type: 'text', system: true },
+  { id: 'contacts', label: 'Contacts', type: 'contacts', system: true },
+  { id: 'location', label: 'Location', type: 'text', system: true },
+  { id: 'time', label: 'Time', type: 'text', system: true },
+  { id: 'status', label: 'Status', type: 'status', system: true }
+];
+
+let eventsState = (() => {
+  const defaults = {
+    columns: EVENT_DEFAULT_COLUMNS.map(c => ({ ...c })),
+    rows: [
+      {
+        id: 'evt_1',
+        name: 'Nordic Logistics Summit',
+        contacts: ['ola@bxlogistics.no'],
+        location: 'Oslo Spektrum',
+        time: '2026-05-14 09:00',
+        status: 'Confirmed'
+      }
+    ]
+  };
+  try {
+    const raw = window.localStorage.getItem(EVENTS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      columns: Array.isArray(parsed.columns) && parsed.columns.length ? parsed.columns : defaults.columns,
+      rows: Array.isArray(parsed.rows) ? parsed.rows : defaults.rows
+    };
+  } catch {
+    return defaults;
+  }
+})();
+
+function persistEventsLocal() {
+  try {
+    window.localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(eventsState));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function toggleEventAddColumnBar(force) {
+  const bar = document.getElementById('events-add-col-bar');
+  if (!bar) return;
+  const show = typeof force === 'boolean' ? force : bar.classList.contains('hidden');
+  bar.classList.toggle('hidden', !show);
+  if (show) {
+    setTimeout(() => document.getElementById('events-new-col-name')?.focus(), 30);
+  }
+}
+
+function addEventColumnFromBar() {
+  const nameEl = document.getElementById('events-new-col-name');
+  const typeEl = document.getElementById('events-new-col-type');
+  const label = (nameEl?.value || '').trim();
+  if (!label) {
+    if (typeof showToast === 'function') showToast('Enter a column name', 'info');
+    nameEl?.focus();
+    return;
+  }
+  const type = typeEl?.value || 'text';
+  const id = `col_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  eventsState.columns.push({ id, label, type, system: false });
+  eventsState.rows.forEach(r => {
+    if (r[id] === undefined) r[id] = type === 'contacts' ? [] : '';
+  });
+  if (nameEl) nameEl.value = '';
+  toggleEventAddColumnBar(false);
+  persistEventsLocal();
+  renderEventsView();
+  if (typeof showToast === 'function') showToast(`Added column "${label}"`, 'success');
+}
+
+function deleteEventColumn(colId) {
+  const col = eventsState.columns.find(c => c.id === colId);
+  if (!col || col.system) return;
+  eventsState.columns = eventsState.columns.filter(c => c.id !== colId);
+  eventsState.rows.forEach(r => { delete r[colId]; });
+  persistEventsLocal();
+  renderEventsView();
+  if (typeof showToast === 'function') showToast(`Removed column "${col.label}"`, 'success');
+}
+
+function addEventRow() {
+  const id = `evt_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  const row = { id };
+  eventsState.columns.forEach(c => {
+    if (c.type === 'contacts') row[c.id] = [];
+    else if (c.type === 'status') row[c.id] = 'Planned';
+    else row[c.id] = '';
+  });
+  eventsState.rows.push(row);
+  persistEventsLocal();
+  renderEventsView();
+  setTimeout(() => {
+    const inp = document.querySelector(`[data-evt-row="${id}"][data-evt-col="name"]`);
+    inp?.focus();
+  }, 30);
+}
+
+function deleteEventRow(rowId) {
+  eventsState.rows = eventsState.rows.filter(r => String(r.id) !== String(rowId));
+  persistEventsLocal();
+  renderEventsView();
+}
+
+function updateEventCell(rowId, colId, value) {
+  const row = eventsState.rows.find(r => String(r.id) === String(rowId));
+  if (!row) return;
+  row[colId] = value;
+  persistEventsLocal();
+  updateEventsKpisOnly();
+}
+
+function addEventContact(rowId, colId, rawVal) {
+  const val = String(rawVal || '').trim();
+  if (!val) return;
+  const row = eventsState.rows.find(r => String(r.id) === String(rowId));
+  if (!row) return;
+  const arr = Array.isArray(row[colId]) ? row[colId] : [];
+  if (!arr.includes(val)) arr.push(val);
+  row[colId] = arr;
+  persistEventsLocal();
+  renderEventsView();
+}
+
+function removeEventContact(rowId, colId, idx) {
+  const row = eventsState.rows.find(r => String(r.id) === String(rowId));
+  if (!row || !Array.isArray(row[colId])) return;
+  row[colId].splice(idx, 1);
+  persistEventsLocal();
+  renderEventsView();
+}
+
+function getAllKnownContactLabels() {
+  const set = new Set();
+  try {
+    if (typeof contactGroups !== 'undefined' && Array.isArray(contactGroups)) {
+      contactGroups.forEach(g => {
+        (g.contacts || []).forEach(ct => {
+          const lbl = [ct.name, ct.email].filter(Boolean).join(' · ');
+          if (lbl) set.add(lbl);
+        });
+      });
+    }
+  } catch {}
+  return Array.from(set);
+}
+
+function updateEventsKpisOnly() {
+  const kpiEl = document.getElementById('events-kpis');
+  if (!kpiEl) return;
+  const rows = eventsState.rows || [];
+  const cols = eventsState.columns || [];
+  const confirmed = rows.filter(r => r.status === 'Confirmed' || r.status === 'In Progress').length;
+  const planned = rows.filter(r => r.status === 'Planned').length;
+  const totalContacts = rows.reduce((s, r) => s + (Array.isArray(r.contacts) ? r.contacts.length : 0), 0);
+
+  kpiEl.innerHTML = `
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div class="text-[11px] font-medium text-slate-500">Total Events</div>
+      <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${rows.length}</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">${planned} planned</div>
+    </div>
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div class="text-[11px] font-medium text-slate-500">Confirmed / Active</div>
+      <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${confirmed}</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">Ready or live</div>
+    </div>
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div class="text-[11px] font-medium text-slate-500">Assigned Contacts</div>
+      <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${totalContacts}</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">Across all events</div>
+    </div>
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div class="text-[11px] font-medium text-slate-500">Table Columns</div>
+      <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${cols.length}</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">${cols.filter(c => !c.system).length} custom</div>
+    </div>
+  `;
+}
+
+function renderEventsView() {
+  updateEventsKpisOnly();
+  const wrap = document.getElementById('events-table-wrap');
+  if (!wrap) return;
+
+  const cols = eventsState.columns || EVENT_DEFAULT_COLUMNS;
+  const rows = eventsState.rows || [];
+  const knownContacts = getAllKnownContactLabels();
+
+  const datalistHtml = `
+    <datalist id="events-contacts-datalist">
+      ${knownContacts.map(c => `<option value="${escHomeHtml(c)}"></option>`).join('')}
+    </datalist>
+  `;
+
+  const statusColors = {
+    'Planned': 'bg-slate-100 text-slate-700 border-slate-200',
+    'Confirmed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'In Progress': 'bg-sky-50 text-sky-700 border-sky-200',
+    'Completed': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'Cancelled': 'bg-rose-50 text-rose-700 border-rose-200'
+  };
+
+  wrap.innerHTML = `
+    ${datalistHtml}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-[#fbfcfd] border-b border-slate-200/80">
+            ${cols.map(col => `
+              <th class="px-3.5 py-2.5 font-semibold text-slate-700 whitespace-nowrap min-w-[160px] ${col.type === 'contacts' ? 'min-w-[230px]' : ''}">
+                <div class="flex items-center justify-between gap-2">
+                  <span>${escHomeHtml(col.label)}</span>
+                  ${!col.system ? `<button type="button" onclick="deleteEventColumn('${escHomeHtml(col.id)}')" title="Remove column" class="text-[10px] text-slate-400 hover:text-rose-600">✕</button>` : ''}
+                </div>
+              </th>
+            `).join('')}
+            <th class="px-3 py-2.5 w-10 text-right"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${rows.length ? rows.map(row => `
+            <tr class="hover:bg-slate-50/50 transition-colors align-top">
+              ${cols.map(col => {
+                const val = row[col.id];
+                if (col.type === 'contacts') {
+                  const arr = Array.isArray(val) ? val : (val ? [String(val)] : []);
+                  return `
+                    <td class="px-3 py-2">
+                      <div class="space-y-1.5">
+                        ${arr.length ? `
+                          <div class="flex flex-wrap gap-1">
+                            ${arr.map((ct, idx) => `
+                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-medium">
+                                <span class="truncate max-w-[160px]">${escHomeHtml(ct)}</span>
+                                <button type="button" onclick="removeEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', ${idx})" class="hover:text-rose-600 font-bold leading-none">×</button>
+                              </span>
+                            `).join('')}
+                          </div>
+                        ` : ''}
+                        <input
+                          type="text"
+                          list="events-contacts-datalist"
+                          placeholder="+ Add contact & Enter"
+                          onkeydown="if(event.key==='Enter'){event.preventDefault();addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
+                          onblur="if(this.value.trim()){addEventContact('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.value='';}"
+                          class="w-full h-7 px-2 rounded-md border border-slate-200/80 bg-white text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
+                        />
+                      </div>
+                    </td>
+                  `;
+                }
+                if (col.type === 'status') {
+                  const st = String(val || 'Planned');
+                  const cls = statusColors[st] || statusColors['Planned'];
+                  return `
+                    <td class="px-3 py-2">
+                      <select
+                        onchange="updateEventCell('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value);this.className='h-8 px-2.5 rounded-lg border text-xs font-medium cursor-pointer focus:outline-none '+({'Planned':'bg-slate-100 text-slate-700 border-slate-200','Confirmed':'bg-emerald-50 text-emerald-700 border-emerald-200','In Progress':'bg-sky-50 text-sky-700 border-sky-200','Completed':'bg-indigo-50 text-indigo-700 border-indigo-200','Cancelled':'bg-rose-50 text-rose-700 border-rose-200'}[this.value]||'bg-slate-100 text-slate-700 border-slate-200')"
+                        class="h-8 px-2.5 rounded-lg border text-xs font-medium cursor-pointer focus:outline-none ${cls}"
+                      >
+                        ${['Planned', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                      </select>
+                    </td>
+                  `;
+                }
+                const inputType = col.type === 'number' ? 'number' : 'text';
+                return `
+                  <td class="px-3 py-2">
+                    <input
+                      type="${inputType}"
+                      data-evt-row="${escHomeHtml(row.id)}"
+                      data-evt-col="${escHomeHtml(col.id)}"
+                      value="${escHomeHtml(val ?? '')}"
+                      placeholder="${escHomeHtml(col.label)}"
+                      oninput="updateEventCell('${escHomeHtml(row.id)}', '${escHomeHtml(col.id)}', this.value)"
+                      class="w-full h-8 px-2.5 rounded-lg border border-transparent hover:border-slate-200 focus:border-slate-300 bg-transparent focus:bg-white text-xs text-slate-900 focus:outline-none transition-colors"
+                    />
+                  </td>
+                `;
+              }).join('')}
+              <td class="px-3 py-2.5 text-right">
+                <button type="button" onclick="deleteEventRow('${escHomeHtml(row.id)}')" title="Delete row" class="text-xs text-slate-400 hover:text-rose-600 px-1">✕</button>
+              </td>
+            </tr>
+          `).join('') : `
+            <tr>
+              <td colspan="${cols.length + 1}" class="px-6 py-10 text-center text-xs text-slate-400">
+                No events yet. Click <span class="font-semibold text-slate-700">+ Add Row</span> to add your first event.
+              </td>
+            </tr>
+          `}
+        </tbody>
+      </table>
+    </div>
+    <div class="px-4 py-2.5 border-t border-slate-100 bg-[#fbfcfd] flex flex-wrap items-center justify-between gap-2">
+      <button type="button" onclick="addEventRow()" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">+ Add Row</button>
+      <button type="button" onclick="toggleEventAddColumnBar(true)" class="text-xs font-medium text-slate-600 hover:text-slate-900">+ Add Column</button>
+    </div>
+  `;
+}
+
 
