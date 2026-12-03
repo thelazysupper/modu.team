@@ -540,7 +540,7 @@ function renderAppGroupView() {
     openHub();
     return;
   }
-  const grpApps = apps.filter(a => a.groupId === grp.id);
+  const grpApps = apps.filter(a => a.groupId === grp.id && (typeof canAccessApp !== 'function' || canAccessApp(a.id)));
   document.getElementById('group-view-breadcrumb').textContent = grp.name;
   document.getElementById('group-view-title').textContent = grp.name;
   document.getElementById('group-view-subtitle').textContent = grp.id === 4
@@ -600,14 +600,32 @@ function renderSidebarApps() {
   const container = document.getElementById('sidebar-apps-list');
   if (!container) return;
 
+  const visibleApps = apps.filter(a => typeof canAccessApp !== 'function' || canAccessApp(a.id));
+  const countEl = document.getElementById('sidebar-app-count');
+  if (countEl) countEl.textContent = String(visibleApps.length);
+
+  const navComp = document.getElementById('nav-company');
+  if (navComp) {
+    const showComp = visibleApps.some(a => a.groupId === 4);
+    navComp.classList.toggle('hidden', !showComp);
+    navComp.style.display = showComp ? '' : 'none';
+  }
+  const navMkt = document.getElementById('nav-marketing');
+  if (navMkt) {
+    const showMkt = visibleApps.some(a => a.groupId === 1);
+    navMkt.classList.toggle('hidden', !showMkt);
+    navMkt.style.display = showMkt ? '' : 'none';
+  }
+
   if (appGroups.length === 0) {
-    container.innerHTML = apps.map(renderSidebarAppItem).join('');
+    container.innerHTML = visibleApps.map(renderSidebarAppItem).join('');
     setActiveNavHighlight(currentNavId);
     return;
   }
 
   const groupBlocks = appGroups.map(grp => {
-    const grpApps = apps.filter(a => a.groupId === grp.id);
+    const grpApps = visibleApps.filter(a => a.groupId === grp.id);
+    if (grpApps.length === 0 && typeof isCurrentUserAdmin === 'function' && !isCurrentUserAdmin()) return '';
     if (sidebarCollapsed) {
       if (grpApps.length === 0) return '';
       return `
@@ -632,7 +650,7 @@ function renderSidebarApps() {
     `;
   }).join('');
 
-  const ungroupedApps = apps.filter(a => !a.groupId || !appGroups.some(g => g.id === a.groupId));
+  const ungroupedApps = visibleApps.filter(a => !a.groupId || !appGroups.some(g => g.id === a.groupId));
   const ungroupedBlock = ungroupedApps.length > 0
     ? (sidebarCollapsed
         ? `<div class="pt-1.5 mt-1.5 border-t border-slate-200/60 space-y-0.5">${ungroupedApps.map(renderSidebarAppItem).join('')}</div>`
@@ -766,14 +784,16 @@ function renderCards() {
   const query = (document.getElementById('search-input')?.value || '').toLowerCase();
 
   const filtered = apps.filter(app => {
+    if (typeof canAccessApp === 'function' && !canAccessApp(app.id)) return false;
     if (statusFilter !== 'All' && app.status !== statusFilter) return false;
     if (query && !app.title.toLowerCase().includes(query) && !app.description.toLowerCase().includes(query)) return false;
     return true;
   });
 
   const groupCardsHtml = appGroups.map(grp => {
-    const grpAppsAll = apps.filter(a => a.groupId === grp.id);
+    const grpAppsAll = apps.filter(a => a.groupId === grp.id && (typeof canAccessApp !== 'function' || canAccessApp(a.id)));
     const grpAppsFiltered = filtered.filter(a => a.groupId === grp.id);
+    if (grpAppsAll.length === 0 && typeof isCurrentUserAdmin === 'function' && !isCurrentUserAdmin()) return '';
     const nameMatch = query && grp.name.toLowerCase().includes(query);
     if ((query || statusFilter !== 'All') && !nameMatch && grpAppsFiltered.length === 0) return '';
     return renderGroupCardHtml(grp, grpAppsAll);
@@ -797,10 +817,12 @@ function setActiveNavHighlight(activeId) {
   ['nav-home', 'nav-hub', 'nav-company', 'nav-marketing', 'nav-wishlist', 'nav-settings'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
+    const isHidden = el.style.display === 'none';
     const isMatch = id === activeId;
-    el.className = isMatch
+    el.className = (isMatch
       ? `w-full flex items-center ${navAlign} py-2 rounded-lg text-xs font-medium bg-slate-100 text-slate-900 transition-colors`
-      : `w-full flex items-center ${navAlign} py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors`;
+      : `w-full flex items-center ${navAlign} py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors`)
+      + (isHidden ? ' hidden' : '');
   });
   const appAlign = sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5 text-left';
   document.querySelectorAll('.side-app-btn').forEach(btn => {
@@ -3599,6 +3621,12 @@ function switchSearchHubTab(tab = 'aeo-seo') {
 }
 
 function openApp(appId) {
+  const permId = (appId === 'aeo-seo' || appId === 'seo-audit') ? 'traffic' : appId;
+  if (typeof canAccessApp === 'function' && !canAccessApp(permId)) {
+    if (typeof showToast === 'function') showToast('You do not have access to this app', 'error');
+    if (typeof openHub === 'function') openHub();
+    return;
+  }
   if (appId === 'channels') {
     hideAllViews();
     syncAllYearSelects(budgetYear);
@@ -4645,7 +4673,15 @@ function getSettingsCategories() {
   const activeApiCnt = workspaceApis.filter(a => a.enabled !== false).length;
   const aiPaused = isAiUsagePaused();
   const aiLogs = getAiUsageLogs();
+  const membersCount = (typeof workspaceTeamState !== 'undefined' && Array.isArray(workspaceTeamState?.members)) ? workspaceTeamState.members.length : 1;
   return [
+    {
+      id: 'team',
+      title: 'Team & Access',
+      desc: 'Invite team members and choose which apps each person can access and see',
+      summary: `${membersCount} member${membersCount === 1 ? '' : 's'}`,
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>'
+    },
     {
       id: 'workspace',
       title: 'Workspace & Branding',
@@ -5269,7 +5305,9 @@ function renderSettingsView() {
   const dark = typeof isDarkTheme === 'function' && isDarkTheme();
   const dom = (typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : (workspaceSettings.website || 'modu.team');
 
-  if (cat.id === 'workspace') {
+  if (cat.id === 'team') {
+    subBody.innerHTML = typeof renderTeamSettingsHtml === 'function' ? renderTeamSettingsHtml() : '';
+  } else if (cat.id === 'workspace') {
     subBody.innerHTML = `
       <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-5">
         <div class="flex items-center gap-4 pb-4 border-b border-slate-100">
@@ -17321,6 +17359,7 @@ function getWorkspaceSnapshot() {
     campaignsList: typeof campaignsList !== 'undefined' ? campaignsList : [],
     eventsState: typeof eventsState !== 'undefined' ? eventsState : null,
     companyData: typeof companyData !== 'undefined' ? companyData : null,
+    workspaceTeamState: typeof workspaceTeamState !== 'undefined' ? workspaceTeamState : null,
     appGroupsMigratedV2,
     buyerIntentAccounts,
     buyerIntentConfig,
@@ -17435,6 +17474,15 @@ function applyWorkspaceSnapshot(snap) {
     }
     if (snap.companyData && typeof snap.companyData === 'object' && typeof companyData !== 'undefined') {
       companyData = { ...companyData, ...snap.companyData };
+    }
+    if (snap.workspaceTeamState && typeof snap.workspaceTeamState === 'object' && typeof workspaceTeamState !== 'undefined') {
+      workspaceTeamState = {
+        currentUserId: snap.workspaceTeamState.currentUserId || 'admin_owner',
+        members: Array.isArray(snap.workspaceTeamState.members) && snap.workspaceTeamState.members.length
+          ? snap.workspaceTeamState.members
+          : workspaceTeamState.members
+      };
+      if (typeof syncMemberPreviewBanner === 'function') syncMemberPreviewBanner();
     }
     renderSidebarApps();
     renderCards();
@@ -22212,5 +22260,361 @@ function renderEventsView() {
     </div>
   `;
 }
+
+// === TEAM & PER-APP ACCESS CONTROL ===
+const TEAM_STORAGE_KEY = 'modu_team_access_v1';
+let workspaceTeamState = (() => {
+  const defaultOwner = {
+    id: 'admin_owner',
+    name: (typeof userAccountSettings !== 'undefined' && userAccountSettings?.displayName) ? userAccountSettings.displayName : 'Workspace Admin',
+    email: (typeof userAccountSettings !== 'undefined' && userAccountSettings?.email) ? userAccountSettings.email : 'admin@modu.team',
+    role: 'Admin',
+    status: 'Active',
+    allowedApps: ['*'],
+    invitedAt: new Date().toISOString()
+  };
+  try {
+    const raw = window.localStorage.getItem(TEAM_STORAGE_KEY);
+    if (!raw) return { currentUserId: 'admin_owner', members: [defaultOwner] };
+    const parsed = JSON.parse(raw);
+    const members = Array.isArray(parsed.members) && parsed.members.length ? parsed.members : [defaultOwner];
+    return {
+      currentUserId: parsed.currentUserId || 'admin_owner',
+      members
+    };
+  } catch {
+    return { currentUserId: 'admin_owner', members: [defaultOwner] };
+  }
+})();
+
+let inviteSelectedAppsTemp = [];
+let editingMemberAccessId = null;
+
+function persistTeamLocal() {
+  try {
+    window.localStorage.setItem(TEAM_STORAGE_KEY, JSON.stringify(workspaceTeamState));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function getCurrentTeamMember() {
+  const list = workspaceTeamState?.members || [];
+  return list.find(m => m.id === workspaceTeamState.currentUserId) || list[0] || { id: 'admin_owner', role: 'Admin', allowedApps: ['*'] };
+}
+
+function isCurrentUserAdmin() {
+  const m = getCurrentTeamMember();
+  return !m || m.role === 'Admin' || m.id === 'admin_owner';
+}
+
+function canAccessApp(appId) {
+  if (!appId) return true;
+  if (isCurrentUserAdmin()) return true;
+  const m = getCurrentTeamMember();
+  const allowed = Array.isArray(m?.allowedApps) ? m.allowedApps : [];
+  if (allowed.includes('*')) return true;
+  return allowed.includes(appId);
+}
+
+function syncMemberPreviewBanner() {
+  const banner = document.getElementById('member-preview-banner');
+  if (!banner) return;
+  const m = getCurrentTeamMember();
+  if (!m || isCurrentUserAdmin()) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const nameEl = document.getElementById('member-preview-name');
+  const cntEl = document.getElementById('member-preview-count');
+  if (nameEl) nameEl.textContent = m.name || m.email || 'Member';
+  if (cntEl) {
+    const cnt = (m.allowedApps || []).includes('*') ? apps.length : (m.allowedApps || []).length;
+    cntEl.textContent = String(cnt);
+  }
+  banner.classList.remove('hidden');
+}
+
+function previewWorkspaceAsMember(memberId) {
+  const target = (workspaceTeamState.members || []).find(m => m.id === memberId);
+  if (!target) return;
+  workspaceTeamState.currentUserId = target.id;
+  persistTeamLocal();
+  syncMemberPreviewBanner();
+  renderSidebarApps();
+  renderCards();
+  if (typeof renderSettingsView === 'function' && !document.getElementById('view-settings')?.classList.contains('hidden')) {
+    renderSettingsView();
+  }
+  if (typeof showToast === 'function') {
+    showToast(target.role === 'Admin' ? 'Switched back to Admin view' : `Previewing as ${target.name}`, 'success');
+  }
+}
+
+function refreshInviteAppsPickerOnly() {
+  const picker = document.getElementById('invite-member-apps-picker');
+  const cntEl = document.getElementById('invite-apps-selected-count');
+  if (cntEl) cntEl.textContent = String(inviteSelectedAppsTemp.length);
+  if (picker && typeof buildGroupedAppsPickerHtml === 'function') {
+    picker.innerHTML = buildGroupedAppsPickerHtml(inviteSelectedAppsTemp, id => `toggleInviteAppSelection('${id}')`);
+  } else {
+    renderSettingsView();
+  }
+}
+
+function toggleInviteAppSelection(appId) {
+  if (inviteSelectedAppsTemp.includes(appId)) {
+    inviteSelectedAppsTemp = inviteSelectedAppsTemp.filter(x => x !== appId);
+  } else {
+    inviteSelectedAppsTemp.push(appId);
+  }
+  refreshInviteAppsPickerOnly();
+}
+
+function selectAllInviteApps(all = true) {
+  inviteSelectedAppsTemp = all ? apps.map(a => a.id) : [];
+  refreshInviteAppsPickerOnly();
+}
+
+function inviteWorkspaceMember() {
+  const name = (document.getElementById('invite-member-name')?.value || '').trim();
+  const email = (document.getElementById('invite-member-email')?.value || '').trim().toLowerCase();
+  const role = document.getElementById('invite-member-role')?.value || 'Member';
+  if (!email) {
+    if (typeof showToast === 'function') showToast('Enter an email address to invite', 'info');
+    document.getElementById('invite-member-email')?.focus();
+    return;
+  }
+  if ((workspaceTeamState.members || []).some(m => String(m.email || '').toLowerCase() === email)) {
+    if (typeof showToast === 'function') showToast('This email is already in the workspace', 'info');
+    return;
+  }
+  const allowedApps = role === 'Admin' ? ['*'] : [...inviteSelectedAppsTemp];
+  if (role !== 'Admin' && !allowedApps.length) {
+    if (typeof showToast === 'function') showToast('Select at least one app for this member', 'info');
+    return;
+  }
+  const member = {
+    id: `mem_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    name: name || email.split('@')[0],
+    email,
+    role,
+    status: 'Invited',
+    allowedApps,
+    token: Math.random().toString(36).slice(2, 10),
+    invitedAt: new Date().toISOString()
+  };
+  workspaceTeamState.members.push(member);
+  inviteSelectedAppsTemp = [];
+  persistTeamLocal();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast(`Invited ${member.name} (${role})`, 'success');
+}
+
+function toggleMemberAccessEditor(memberId) {
+  editingMemberAccessId = editingMemberAccessId === memberId ? null : memberId;
+  renderSettingsView();
+}
+
+function toggleMemberAppPermission(memberId, appId) {
+  const m = (workspaceTeamState.members || []).find(x => x.id === memberId);
+  if (!m || m.role === 'Admin') return;
+  let arr = Array.isArray(m.allowedApps) ? [...m.allowedApps] : [];
+  if (arr.includes('*')) arr = apps.map(a => a.id);
+  if (arr.includes(appId)) arr = arr.filter(x => x !== appId);
+  else arr.push(appId);
+  m.allowedApps = arr;
+  persistTeamLocal();
+  if (workspaceTeamState.currentUserId === m.id) {
+    syncMemberPreviewBanner();
+    renderSidebarApps();
+    renderCards();
+  }
+  renderSettingsView();
+}
+
+function updateMemberRole(memberId, newRole) {
+  const m = (workspaceTeamState.members || []).find(x => x.id === memberId);
+  if (!m || m.id === 'admin_owner') return;
+  m.role = newRole;
+  if (newRole === 'Admin') m.allowedApps = ['*'];
+  else if ((m.allowedApps || []).includes('*')) m.allowedApps = apps.slice(0, 3).map(a => a.id);
+  persistTeamLocal();
+  renderSettingsView();
+}
+
+function copyMemberInviteLink(memberId) {
+  const m = (workspaceTeamState.members || []).find(x => x.id === memberId);
+  if (!m) return;
+  const base = window.location?.origin || 'https://modu.team';
+  const url = `${base}/?invite=${encodeURIComponent(m.token || m.id)}&email=${encodeURIComponent(m.email)}`;
+  navigator.clipboard?.writeText(url);
+  if (typeof showToast === 'function') showToast(`Invite link copied for ${m.email}`, 'success');
+}
+
+function removeWorkspaceMember(memberId) {
+  if (memberId === 'admin_owner') return;
+  workspaceTeamState.members = (workspaceTeamState.members || []).filter(m => m.id !== memberId);
+  if (workspaceTeamState.currentUserId === memberId) {
+    workspaceTeamState.currentUserId = 'admin_owner';
+    syncMemberPreviewBanner();
+    renderSidebarApps();
+    renderCards();
+  }
+  persistTeamLocal();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast('Member removed', 'success');
+}
+
+function buildGroupedAppsPickerHtml(selectedArr, onClickBuilder) {
+  const groups = appGroups.map(g => ({
+    name: g.name,
+    items: apps.filter(a => a.groupId === g.id)
+  })).filter(g => g.items.length);
+  const ungrouped = apps.filter(a => !a.groupId || !appGroups.some(g => g.id === a.groupId));
+  if (ungrouped.length) groups.push({ name: 'Other', items: ungrouped });
+
+  return groups.map(g => `
+    <div class="space-y-1.5">
+      <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${escHomeHtml(g.name)}</div>
+      <div class="flex flex-wrap gap-1.5">
+        ${g.items.map(a => {
+          const active = selectedArr.includes('*') || selectedArr.includes(a.id);
+          return `
+            <button type="button" onclick="${onClickBuilder(a.id)}" class="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors inline-flex items-center gap-1.5 ${active ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">
+              <span>${active ? '✓' : '+'}</span>
+              <span>${escHomeHtml(a.title)}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderTeamSettingsHtml() {
+  const isAdmin = isCurrentUserAdmin();
+  const members = workspaceTeamState.members || [];
+  const groupedAppsHtml = buildGroupedAppsPickerHtml;
+
+  if (!isAdmin) {
+    const me = getCurrentTeamMember();
+    return `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Your Workspace Access</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Signed in as <strong>${escHomeHtml(me.name)}</strong> (${escHomeHtml(me.role)}).</p>
+          </div>
+          <button type="button" onclick="previewWorkspaceAsMember('admin_owner')" class="h-8 px-3 rounded-lg bg-[#0f172a] text-white text-xs font-medium">Switch back to Admin</button>
+        </div>
+        <p class="text-[11px] text-slate-500">Only workspace Admins can invite members and edit app permissions.</p>
+      </div>
+    `;
+  }
+
+  return `
+    <!-- Invite New Member -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 text-xs">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Invite to Workspace</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Invite a teammate and choose exactly which apps they can see and open.</p>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-[10px] font-semibold">Admin</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Name</label>
+          <input id="invite-member-name" type="text" placeholder="e.g. Sara Hansen" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Email</label>
+          <input id="invite-member-email" type="email" placeholder="sara@company.com" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Role</label>
+          <select id="invite-member-role" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+            <option value="Member" selected>Member (Custom App Access)</option>
+            <option value="Admin">Admin (Full Access)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-3 pt-2 border-t border-slate-100">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-700">Accessible Apps (<span id="invite-apps-selected-count">${inviteSelectedAppsTemp.length}</span> selected)</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="selectAllInviteApps(true)" class="text-[11px] font-medium text-indigo-600 hover:underline">Select all</button>
+            <span class="text-slate-300">·</span>
+            <button type="button" onclick="selectAllInviteApps(false)" class="text-[11px] font-medium text-slate-500 hover:underline">Clear</button>
+          </div>
+        </div>
+        <div id="invite-member-apps-picker" class="space-y-3">
+          ${groupedAppsHtml(inviteSelectedAppsTemp, id => `toggleInviteAppSelection('${id}')`)}
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-100">
+        <button type="button" onclick="inviteWorkspaceMember()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Send Invite</button>
+      </div>
+    </div>
+
+    <!-- Workspace Members -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4 text-xs">
+      <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+        <h3 class="text-sm font-semibold text-slate-900">Workspace Members (${members.length})</h3>
+      </div>
+
+      <div class="divide-y divide-slate-100">
+        ${members.map(m => {
+          const isOwner = m.id === 'admin_owner';
+          const isMemberAdmin = m.role === 'Admin';
+          const allowed = Array.isArray(m.allowedApps) ? m.allowedApps : [];
+          const allowedLabel = isMemberAdmin || allowed.includes('*')
+            ? 'All apps'
+            : `${allowed.length} app${allowed.length === 1 ? '' : 's'}`;
+          const isEditing = editingMemberAccessId === m.id;
+
+          return `
+            <div class="py-3.5 first:pt-0 last:pb-0 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-semibold text-slate-900">${escHomeHtml(m.name || 'User')}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isMemberAdmin ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">${escHomeHtml(m.role)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${m.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${escHomeHtml(m.status || 'Invited')}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${escHomeHtml(m.email)} · <span class="font-medium text-slate-700">${allowedLabel}</span></div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${!isOwner && !isMemberAdmin ? `<button type="button" onclick="toggleMemberAccessEditor('${escHomeHtml(m.id)}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">${isEditing ? 'Done' : 'Edit Apps'}</button>` : ''}
+                  ${!isOwner ? `<button type="button" onclick="copyMemberInviteLink('${escHomeHtml(m.id)}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Copy Link</button>` : ''}
+                  ${!isOwner ? `<button type="button" onclick="previewWorkspaceAsMember('${escHomeHtml(m.id)}')" class="h-7 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-medium text-indigo-700">Preview View</button>` : ''}
+                  ${!isOwner ? `<button type="button" onclick="removeWorkspaceMember('${escHomeHtml(m.id)}')" class="h-7 px-2 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-[11px] text-rose-600">✕</button>` : ''}
+                </div>
+              </div>
+
+              ${isEditing && !isMemberAdmin ? `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-[#fbfcfd] space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold text-slate-700">Select apps ${escHomeHtml(m.name)} can access:</span>
+                    <select onchange="updateMemberRole('${escHomeHtml(m.id)}', this.value)" class="h-7 px-2 rounded-md border border-slate-200 bg-white text-[11px]">
+                      <option value="Member" ${m.role === 'Member' ? 'selected' : ''}>Member</option>
+                      <option value="Admin" ${m.role === 'Admin' ? 'selected' : ''}>Admin</option>
+                    </select>
+                  </div>
+                  ${groupedAppsHtml(allowed, id => `toggleMemberAppPermission('${escHomeHtml(m.id)}', '${id}')`)}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
 
 

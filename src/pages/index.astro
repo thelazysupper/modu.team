@@ -231,6 +231,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
     <!-- MAIN CONTENT -->
     <main id="app-main" class="flex-1 min-w-0 bg-[#f7f8fa] p-6 lg:p-8 md:ml-60 transition-all duration-200">
 
+      <div id="member-preview-banner" class="hidden max-w-6xl mx-auto mb-4 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/90 text-indigo-900 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+          <span>Previewing workspace as <strong id="member-preview-name">Member</strong> (<span id="member-preview-count">0</span> apps accessible)</span>
+        </div>
+        <button type="button" onclick="previewWorkspaceAsMember('admin_owner')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">Switch back to Admin</button>
+      </div>
+
       <!-- VIEW 0: CUSTOMIZABLE HOME DASHBOARD -->
       <section id="view-home" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
