@@ -17267,6 +17267,73 @@ function updateSidebarUserLabel(email) {
   }
 }
 
+let pendingInviteContext = null;
+
+function readInviteContextFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const token = (params.get('invite') || '').trim();
+    const email = (params.get('email') || '').trim().toLowerCase();
+    if (!token && !email) return null;
+    if (!token) return null;
+    let name = (params.get('name') || '').trim();
+    const ws = (params.get('ws') || '').trim() || (typeof workspaceSettings !== 'undefined' && workspaceSettings?.name) || 'Modu';
+    if (!name && typeof workspaceTeamState !== 'undefined' && Array.isArray(workspaceTeamState?.members)) {
+      const m = workspaceTeamState.members.find(x => String(x.token || x.id) === token || (email && String(x.email || '').toLowerCase() === email));
+      if (m?.name) name = m.name;
+    }
+    if (!name && email && typeof formatNameFromEmail === 'function') {
+      name = formatNameFromEmail(email);
+    }
+    return { token, email, name: name || 'there', ws };
+  } catch {
+    return null;
+  }
+}
+
+function applyInviteOnboardingUI(inv) {
+  const banner = document.getElementById('auth-invite-banner');
+  const bannerText = document.getElementById('auth-invite-banner-text');
+  const titleEl = document.getElementById('auth-title');
+  const subtitleEl = document.getElementById('auth-subtitle');
+  const emailEl = document.getElementById('login-username');
+  const pwLabel = document.getElementById('login-password-label');
+  const pwInput = document.getElementById('login-password');
+  const confirmWrap = document.getElementById('login-password-confirm-wrap');
+  const submitBtn = document.getElementById('login-submit-btn');
+  const toggleBtn = document.getElementById('auth-mode-toggle');
+
+  if (!inv) {
+    if (banner) banner.classList.add('hidden');
+    if (confirmWrap) confirmWrap.classList.add('hidden');
+    if (pwLabel) pwLabel.textContent = 'Password';
+    if (pwInput) {
+      pwInput.placeholder = 'Enter password';
+      pwInput.autocomplete = 'current-password';
+    }
+    if (emailEl) emailEl.readOnly = false;
+    return;
+  }
+
+  authMode = 'signup';
+  if (banner) banner.classList.remove('hidden');
+  if (bannerText) bannerText.textContent = `You're invited to join ${inv.ws}`;
+  if (titleEl) titleEl.textContent = `Welcome, ${inv.name}!`;
+  if (subtitleEl) subtitleEl.textContent = `Create your password to join ${inv.ws} and access your workspace.`;
+  if (emailEl && inv.email) {
+    emailEl.value = inv.email;
+    emailEl.readOnly = true;
+  }
+  if (pwLabel) pwLabel.textContent = 'Create Password';
+  if (pwInput) {
+    pwInput.placeholder = 'Create a password (min 6 characters)';
+    pwInput.autocomplete = 'new-password';
+  }
+  if (confirmWrap) confirmWrap.classList.remove('hidden');
+  if (submitBtn) submitBtn.textContent = 'Accept Invite & Join';
+  if (toggleBtn) toggleBtn.textContent = 'Already have an account? Sign in';
+}
+
 function setAuthModeUI(mode, { clearMessages = true } = {}) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const titleEl = document.getElementById('auth-title');
@@ -17275,17 +17342,20 @@ function setAuthModeUI(mode, { clearMessages = true } = {}) {
   const toggleBtn = document.getElementById('auth-mode-toggle');
   const errEl = document.getElementById('login-error');
   const infoEl = document.getElementById('login-info');
+  const confirmWrap = document.getElementById('login-password-confirm-wrap');
 
   if (authMode === 'signup') {
-    if (titleEl) titleEl.textContent = 'Create account';
-    if (subtitleEl) subtitleEl.textContent = 'Sign up with your email to save your workspace';
-    if (submitBtn) submitBtn.textContent = 'Create account';
+    if (titleEl && !pendingInviteContext) titleEl.textContent = 'Create account';
+    if (subtitleEl && !pendingInviteContext) subtitleEl.textContent = 'Sign up with your email to save your workspace';
+    if (submitBtn && !pendingInviteContext) submitBtn.textContent = 'Create account';
     if (toggleBtn) toggleBtn.textContent = 'Already have an account? Sign in';
+    if (confirmWrap && pendingInviteContext) confirmWrap.classList.remove('hidden');
   } else {
     if (titleEl) titleEl.textContent = 'Sign in';
     if (subtitleEl) subtitleEl.textContent = 'Enter your credentials to access Modu';
     if (submitBtn) submitBtn.textContent = 'Sign in';
     if (toggleBtn) toggleBtn.textContent = 'Need an account? Create one';
+    if (confirmWrap) confirmWrap.classList.add('hidden');
   }
 
   if (clearMessages) {
@@ -17299,8 +17369,9 @@ function toggleAuthMode() {
 }
 
 function syncAuthState() {
+  pendingInviteContext = readInviteContextFromUrl();
   const hasSupabase = Boolean(initSupabaseClient());
-  const authed = hasSupabase ? Boolean(currentAuthUser) : (isAuthenticated || readAuthSession());
+  const authed = pendingInviteContext ? false : (hasSupabase ? Boolean(currentAuthUser) : (isAuthenticated || readAuthSession()));
   isAuthenticated = authed;
   updateSidebarUserLabel(currentAuthUser?.email || (authed && !hasSupabase ? AUTH_USERNAME : ''));
   const authScreen = document.getElementById('auth-screen');
@@ -17310,6 +17381,7 @@ function syncAuthState() {
   const quickJump = document.getElementById('modu-quick-jump');
   if (!authScreen || !appShell) return;
   if (authed) {
+    applyInviteOnboardingUI(null);
     authScreen.classList.add('hidden');
     authScreen.style.display = 'none';
     appShell.classList.remove('hidden');
@@ -17328,6 +17400,8 @@ function syncAuthState() {
     }
     if (geminiPanel) geminiPanel.classList.add('hidden');
     if (quickJump) quickJump.classList.add('hidden');
+    if (pendingInviteContext) applyInviteOnboardingUI(pendingInviteContext);
+    else applyInviteOnboardingUI(null);
     authScreen.classList.remove('hidden');
     authScreen.style.display = 'flex';
   }
@@ -17342,16 +17416,60 @@ function toggleLoginPasswordVisibility() {
   btn.textContent = isPw ? 'Hide' : 'Show';
 }
 
+function finalizeAcceptedInvite(email) {
+  if (!pendingInviteContext) return;
+  const inv = pendingInviteContext;
+  if (typeof workspaceTeamState !== 'undefined' && Array.isArray(workspaceTeamState?.members)) {
+    const member = workspaceTeamState.members.find(m =>
+      String(m.token || m.id) === inv.token || (email && String(m.email || '').toLowerCase() === email)
+    );
+    if (member) {
+      member.status = 'Active';
+      workspaceTeamState.currentUserId = member.id;
+      if (typeof persistTeamLocal === 'function') persistTeamLocal();
+    }
+  }
+  if (typeof userAccountSettings === 'object' && userAccountSettings) {
+    userAccountSettings.email = email || inv.email || userAccountSettings.email;
+    if (inv.name && inv.name !== 'there') userAccountSettings.displayName = inv.name;
+    if (typeof persistUserAccount === 'function') persistUserAccount();
+  }
+  pendingInviteContext = null;
+  try {
+    if (window.location.search && window.history?.replaceState) {
+      window.history.replaceState({}, '', window.location.pathname || '/');
+    }
+  } catch {}
+}
+
 async function handleLogin(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
   const email = (document.getElementById('login-username')?.value || '').trim().toLowerCase();
   const password = document.getElementById('login-password')?.value || '';
+  const confirmPw = document.getElementById('login-password-confirm')?.value || '';
   const errEl = document.getElementById('login-error');
   const infoEl = document.getElementById('login-info');
   const submitBtn = document.getElementById('login-submit-btn');
 
   if (errEl) errEl.classList.add('hidden');
   if (infoEl) infoEl.classList.add('hidden');
+
+  if (pendingInviteContext && authMode === 'signup') {
+    if (!email) {
+      if (errEl) { errEl.textContent = 'Please enter your invited email.'; errEl.classList.remove('hidden'); }
+      return;
+    }
+    if (password.length < 6) {
+      if (errEl) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.classList.remove('hidden'); }
+      document.getElementById('login-password')?.focus();
+      return;
+    }
+    if (password !== confirmPw) {
+      if (errEl) { errEl.textContent = 'Passwords do not match.'; errEl.classList.remove('hidden'); }
+      document.getElementById('login-password-confirm')?.focus();
+      return;
+    }
+  }
 
   const client = initSupabaseClient();
   if (client) {
@@ -17373,9 +17491,11 @@ async function handleLogin(e) {
           }
           return;
         }
+        finalizeAcceptedInvite(email);
         if (data?.session?.user) {
           currentAuthUser = data.session.user;
           if (document.getElementById('login-password')) document.getElementById('login-password').value = '';
+          if (document.getElementById('login-password-confirm')) document.getElementById('login-password-confirm').value = '';
           syncAuthState();
           await loadWorkspaceForUser(currentAuthUser.id);
         } else {
@@ -17395,6 +17515,7 @@ async function handleLogin(e) {
           document.getElementById('login-password')?.focus();
           return;
         }
+        finalizeAcceptedInvite(email);
         if (data?.user) {
           currentAuthUser = data.user;
           if (document.getElementById('login-password')) document.getElementById('login-password').value = '';
@@ -17408,7 +17529,18 @@ async function handleLogin(e) {
     return;
   }
 
+  if (pendingInviteContext && authMode === 'signup') {
+    finalizeAcceptedInvite(email);
+    writeAuthSession(true);
+    if (document.getElementById('login-password')) document.getElementById('login-password').value = '';
+    if (document.getElementById('login-password-confirm')) document.getElementById('login-password-confirm').value = '';
+    syncAuthState();
+    await loadWorkspaceForUser('local');
+    return;
+  }
+
   if (email === AUTH_USERNAME.toLowerCase() && password === AUTH_PASSWORD) {
+    finalizeAcceptedInvite(email);
     writeAuthSession(true);
     if (document.getElementById('login-password')) document.getElementById('login-password').value = '';
     syncAuthState();
@@ -22570,7 +22702,8 @@ function copyMemberInviteLink(memberId) {
   const m = (workspaceTeamState.members || []).find(x => x.id === memberId);
   if (!m) return;
   const base = window.location?.origin || 'https://modu.team';
-  const url = `${base}/?invite=${encodeURIComponent(m.token || m.id)}&email=${encodeURIComponent(m.email)}`;
+  const wsName = (typeof workspaceSettings !== 'undefined' && workspaceSettings?.name) ? workspaceSettings.name : 'Modu';
+  const url = `${base}/?invite=${encodeURIComponent(m.token || m.id)}&email=${encodeURIComponent(m.email)}&name=${encodeURIComponent(m.name || '')}&ws=${encodeURIComponent(wsName)}`;
   navigator.clipboard?.writeText(url);
   if (typeof showToast === 'function') showToast(`Invite link copied for ${m.email}`, 'success');
 }

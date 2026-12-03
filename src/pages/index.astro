@@ -50,6 +50,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <span class="text-base font-bold tracking-tight text-slate-900">Modu</span>
           <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/60">Workspace</span>
         </div>
+        <div id="auth-invite-banner" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-2 text-xs text-indigo-900 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+          <span id="auth-invite-banner-text" class="font-medium">You've been invited to join this workspace</span>
+        </div>
         <h1 id="auth-title" class="text-xl font-bold tracking-tight text-slate-900 pt-1">Sign in</h1>
         <p id="auth-subtitle" class="text-xs text-slate-500">Enter your credentials to access your marketing workspace.</p>
       </div>
@@ -67,7 +71,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
 
         <div>
-          <label for="login-password" class="block text-[11px] font-medium text-slate-600 mb-1">Password</label>
+          <label id="login-password-label" for="login-password" class="block text-[11px] font-medium text-slate-600 mb-1">Password</label>
           <div class="relative">
             <input
               id="login-password"
@@ -85,6 +89,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               Show
             </button>
           </div>
+        </div>
+
+        <div id="login-password-confirm-wrap" class="hidden">
+          <label for="login-password-confirm" class="block text-[11px] font-medium text-slate-600 mb-1">Confirm Password</label>
+          <input
+            id="login-password-confirm"
+            type="password"
+            autocomplete="new-password"
+            placeholder="Repeat password"
+            class="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"
+          />
         </div>
 
         <div id="login-error" class="hidden rounded-lg bg-rose-50 border border-rose-200/80 px-3 py-2 text-xs text-rose-600">
