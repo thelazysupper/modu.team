@@ -4467,12 +4467,29 @@ let userAccountSettings = (() => {
     return {
       displayName: raw.displayName || '',
       role: raw.role || '',
-      email: raw.email || ''
+      email: raw.email || '',
+      photoUrl: raw.photoUrl || ''
     };
   } catch {
-    return { displayName: '', role: '', email: '' };
+    return { displayName: '', role: '', email: '', photoUrl: '' };
   }
 })();
+
+function formatNameFromEmail(email) {
+  const local = String(email || '').split('@')[0] || '';
+  if (!local) return '';
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function getResolvedUserDisplayName(fallbackEmail = '') {
+  return (userAccountSettings.displayName || '').trim()
+    || formatNameFromEmail(userAccountSettings.email || fallbackEmail)
+    || 'Account';
+}
 
 let workspaceApis = (() => {
   try {
@@ -4505,8 +4522,18 @@ function applyWorkspaceBranding() {
   const logoWrap = document.getElementById('sidebar-brand-logo-wrap');
   const nameEl = document.getElementById('sidebar-brand-name');
   const userEl = document.getElementById('sidebar-user-name');
+  const avatarEl = document.getElementById('sidebar-user-avatar');
   if (nameEl) nameEl.textContent = workspaceSettings.name || 'Modu';
-  if (userEl) userEl.textContent = userAccountSettings.displayName || userAccountSettings.email || 'Account';
+  const resolvedName = getResolvedUserDisplayName();
+  if (userEl) userEl.textContent = resolvedName;
+  if (avatarEl) {
+    if (userAccountSettings.photoUrl) {
+      avatarEl.innerHTML = `<img src="${userAccountSettings.photoUrl}" alt="${escHomeHtml(resolvedName)}" class="w-full h-full object-cover" />`;
+    } else {
+      const initials = resolvedName.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'A';
+      avatarEl.textContent = initials;
+    }
+  }
   if (logoWrap) {
     if (workspaceSettings.logoUrl) {
       logoWrap.innerHTML = `<img src="${workspaceSettings.logoUrl}" alt="${workspaceSettings.name || 'Logo'}" class="w-full h-full object-cover" onerror="this.style.display='none'" />`;
@@ -4773,6 +4800,55 @@ function saveSettingsAccount() {
   applyWorkspaceBranding();
   renderSettingsView();
   if (typeof showToast === 'function') showToast('Account profile saved', 'success');
+}
+
+function handleAccountPhotoUpload(inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rawUrl = String(reader.result || '');
+    const img = new Image();
+    img.onload = () => {
+      let finalSrc = rawUrl;
+      try {
+        const maxDim = 256;
+        let w = img.naturalWidth || 256;
+        let h = img.naturalHeight || 256;
+        if (w > maxDim || h > maxDim) {
+          const scale = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+          const cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          finalSrc = cv.toDataURL('image/jpeg', 0.85);
+        }
+      } catch {}
+      userAccountSettings = { ...userAccountSettings, photoUrl: finalSrc };
+      persistUserAccount();
+      applyWorkspaceBranding();
+      renderSettingsView();
+      if (typeof showToast === 'function') showToast('Profile photo updated', 'success');
+    };
+    img.onerror = () => {
+      userAccountSettings = { ...userAccountSettings, photoUrl: rawUrl };
+      persistUserAccount();
+      applyWorkspaceBranding();
+      renderSettingsView();
+    };
+    img.src = rawUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeAccountPhoto() {
+  userAccountSettings = { ...userAccountSettings, photoUrl: '' };
+  persistUserAccount();
+  applyWorkspaceBranding();
+  renderSettingsView();
+  if (typeof showToast === 'function') showToast('Profile photo removed', 'success');
 }
 
 function saveSettingsWorkspace() {
@@ -5729,8 +5805,30 @@ function renderSettingsView() {
       </div>
     `;
   } else {
+    const resolvedName = getResolvedUserDisplayName();
+    const initials = resolvedName.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'A';
     subBody.innerHTML = `
       <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-5">
+        <div class="flex items-center gap-4 pb-4 border-b border-slate-100">
+          <div id="set-acc-photo-preview" class="w-14 h-14 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-bold overflow-hidden shrink-0 border border-slate-200">
+            ${userAccountSettings.photoUrl
+              ? `<img src="${userAccountSettings.photoUrl}" alt="${escHomeHtml(resolvedName)}" class="w-full h-full object-cover" />`
+              : `<span>${escHomeHtml(initials)}</span>`}
+          </div>
+          <div class="flex-1 min-w-0 space-y-2">
+            <div>
+              <div class="text-xs font-semibold text-slate-900">Profile Photo</div>
+              <div class="text-[11px] text-slate-500">Displayed next to your name in the sidebar</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center cursor-pointer">
+                Upload Photo
+                <input id="set-acc-photo-input" type="file" accept="image/*" class="hidden" onchange="handleAccountPhotoUpload(this)" />
+              </label>
+              ${userAccountSettings.photoUrl ? `<button type="button" onclick="removeAccountPhoto()" class="h-7 px-2.5 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50">Remove</button>` : ''}
+            </div>
+          </div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Your Name</label>
@@ -17150,9 +17248,22 @@ function writeAuthSession(val) {
 }
 
 function updateSidebarUserLabel(email) {
-  const label = document.querySelector('#sidebar-footer-row .sidebar-label');
-  if (label) {
-    label.textContent = email || 'Modu Workspace';
+  if (email && !userAccountSettings.email) {
+    userAccountSettings.email = email;
+  }
+  const resolved = typeof getResolvedUserDisplayName === 'function'
+    ? getResolvedUserDisplayName(email)
+    : (email || 'Account');
+  const label = document.getElementById('sidebar-user-name');
+  if (label) label.textContent = resolved;
+  const avatarEl = document.getElementById('sidebar-user-avatar');
+  if (avatarEl) {
+    if (userAccountSettings.photoUrl) {
+      avatarEl.innerHTML = `<img src="${userAccountSettings.photoUrl}" alt="${escHomeHtml(resolved)}" class="w-full h-full object-cover" />`;
+    } else {
+      const initials = resolved.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'A';
+      avatarEl.textContent = initials;
+    }
   }
 }
 
@@ -17194,16 +17305,29 @@ function syncAuthState() {
   updateSidebarUserLabel(currentAuthUser?.email || (authed && !hasSupabase ? AUTH_USERNAME : ''));
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
+  const geminiFab = document.getElementById('gemini-fab-btn');
+  const geminiPanel = document.getElementById('gemini-chat-panel');
+  const quickJump = document.getElementById('modu-quick-jump');
   if (!authScreen || !appShell) return;
   if (authed) {
     authScreen.classList.add('hidden');
     authScreen.style.display = 'none';
     appShell.classList.remove('hidden');
     appShell.style.display = 'flex';
+    if (geminiFab) {
+      geminiFab.classList.remove('hidden');
+      geminiFab.style.display = 'flex';
+    }
     window.dispatchEvent(new Event('resize'));
   } else {
     appShell.classList.add('hidden');
     appShell.style.display = 'none';
+    if (geminiFab) {
+      geminiFab.classList.add('hidden');
+      geminiFab.style.display = 'none';
+    }
+    if (geminiPanel) geminiPanel.classList.add('hidden');
+    if (quickJump) quickJump.classList.add('hidden');
     authScreen.classList.remove('hidden');
     authScreen.style.display = 'flex';
   }
