@@ -23814,9 +23814,7 @@ function handleNoteEditorKeydown(e) {
   }
 }
 
-function exportNoteToPdf() {
-  const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
-  if (!note) return;
+function buildNotePdfContentHtml(note) {
   const title = escHomeHtml(note.title || 'Untitled Note');
   const props = Array.isArray(note.properties) ? note.properties : [];
   const propsHtml = props.length
@@ -23824,29 +23822,95 @@ function exportNoteToPdf() {
     : '';
   const bodyHtml = note.contentHtml || '';
   const dateStr = new Date(note.updatedAt || Date.now()).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-  const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>
-    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;max-width:760px;margin:40px auto;padding:0 24px;line-height:1.6;font-size:14px;}
-    h1{font-size:26px;font-weight:700;margin:0 0 6px;}
-    .meta{font-size:12px;color:#64748b;margin-bottom:14px;}
-    h2{font-size:18px;font-weight:600;margin:20px 0 8px;}
-    h3{font-size:15px;font-weight:600;margin:16px 0 6px;}
-    blockquote{border-left:3px solid #6366f1;background:#f8fafc;padding:8px 14px;margin:12px 0;color:#334155;}
-    table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}
-    th,td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left;}
-    th{background:#f8fafc;font-weight:600;}
-    hr{border:none;border-top:1px solid #e2e8f0;margin:18px 0;}
-    @media print{body{margin:0;}}
-  </style></head><body><h1>${title}</h1><div class="meta">Exported from Modu Notes · ${dateStr}</div>${propsHtml}<hr/>${bodyHtml}</body></html>`;
+  return `
+    <div class="note-pdf-doc" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;line-height:1.6;font-size:14px;">
+      <style>
+        .note-pdf-doc h1{font-size:26px;font-weight:700;margin:0 0 6px;color:#0f172a;}
+        .note-pdf-doc .note-pdf-meta{font-size:12px;color:#64748b;margin-bottom:14px;}
+        .note-pdf-doc h2{font-size:18px;font-weight:600;margin:20px 0 8px;color:#0f172a;}
+        .note-pdf-doc h3{font-size:15px;font-weight:600;margin:16px 0 6px;color:#0f172a;}
+        .note-pdf-doc p{margin:8px 0;}
+        .note-pdf-doc ul{list-style:disc;padding-left:20px;margin:8px 0;}
+        .note-pdf-doc ol{list-style:decimal;padding-left:20px;margin:8px 0;}
+        .note-pdf-doc blockquote{border-left:3px solid #6366f1;background:#f8fafc;padding:8px 14px;margin:12px 0;color:#334155;}
+        .note-pdf-doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}
+        .note-pdf-doc th,.note-pdf-doc td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left;}
+        .note-pdf-doc th{background:#f8fafc;font-weight:600;}
+        .note-pdf-doc hr{border:none;border-top:1px solid #e2e8f0;margin:18px 0;}
+      </style>
+      <h1>${title}</h1>
+      <div class="note-pdf-meta">${dateStr}</div>
+      ${propsHtml}
+      <hr />
+      <div>${bodyHtml}</div>
+    </div>
+  `;
+}
 
-  const w = window.open('', '_blank', 'width=900,height=700');
-  if (w) {
-    w.document.open();
-    w.document.write(docHtml);
-    w.document.close();
-    w.focus();
-    setTimeout(() => { try { w.print(); } catch {} }, 250);
-  } else if (typeof window.print === 'function') {
-    window.print();
+function previewNotePdf() {
+  const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
+  if (!note) return;
+  const modal = document.getElementById('note-pdf-preview-modal');
+  const body = document.getElementById('note-pdf-preview-body');
+  if (!modal || !body) return;
+  body.innerHTML = buildNotePdfContentHtml(note);
+  modal.classList.remove('hidden');
+}
+
+function closeNotePdfPreview() {
+  document.getElementById('note-pdf-preview-modal')?.classList.add('hidden');
+}
+
+function ensureHtml2PdfLoaded() {
+  if (typeof window.html2pdf === 'function') return Promise.resolve(window.html2pdf);
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[src*="html2pdf"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(window.html2pdf), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Failed to load PDF library')), { once: true });
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js';
+    s.onload = () => resolve(window.html2pdf);
+    s.onerror = () => reject(new Error('Failed to load PDF library'));
+    document.head.appendChild(s);
+  });
+}
+
+async function exportNoteToPdf() {
+  const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
+  if (!note) return;
+  const filename = `${slugifyRouteSegment(note.title || 'untitled-note') || 'note'}.pdf`;
+  const wrapper = document.createElement('div');
+  wrapper.style.position = 'fixed';
+  wrapper.style.left = '-99999px';
+  wrapper.style.top = '0';
+  wrapper.style.width = '760px';
+  wrapper.style.padding = '24px';
+  wrapper.style.background = '#ffffff';
+  wrapper.innerHTML = buildNotePdfContentHtml(note);
+  document.body.appendChild(wrapper);
+
+  try {
+    const html2pdfFn = await ensureHtml2PdfLoaded();
+    if (typeof html2pdfFn !== 'function') throw new Error('PDF generator unavailable');
+    await html2pdfFn()
+      .set({
+        margin: [14, 14, 14, 14],
+        filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      })
+      .from(wrapper)
+      .save();
+    if (typeof showToast === 'function') showToast(`Downloaded ${filename}`, 'success');
+  } catch (err) {
+    console.warn('PDF export failed:', err);
+    if (typeof showToast === 'function') showToast('Unable to download PDF right now', 'error');
+  } finally {
+    wrapper.remove();
   }
 }
 
