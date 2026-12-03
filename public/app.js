@@ -338,6 +338,15 @@ const apps = [
     description: 'Create documents with / smart commands, connect properties across Modu, and export to PDF.',
     illustration: illustrations.channels,
     actionType: 'open'
+  },
+  {
+    id: 'ux-improvements',
+    groupId: 3,
+    title: 'UX & Interface Improvements',
+    status: 'Active',
+    description: 'Log UX & UI improvements with existing user flow, proposed improvement, origin, status, and image/video uploads.',
+    illustration: illustrations.channels,
+    actionType: 'open'
   }
 ];
 
@@ -843,7 +852,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-notes', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1056,6 +1065,14 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       if (sub) {
         const note = (notesState?.items || []).find(n => String(n.id) === sub || slugifyRouteSegment(n.title) === sub || String(n.title || '').toLowerCase() === sub.toLowerCase());
         if (note && typeof openNoteDetail === 'function') openNoteDetail(note.id);
+      }
+      return;
+    }
+    if (head === 'ux-improvements') {
+      openApp('ux-improvements');
+      if (sub) {
+        const item = (uxImprovementsState?.items || []).find(x => String(x.id) === sub || slugifyRouteSegment(x.title) === sub || String(x.title || '').toLowerCase() === sub.toLowerCase());
+        if (item && typeof openUxItemDetail === 'function') openUxItemDetail(item.id);
       }
       return;
     }
@@ -3815,6 +3832,11 @@ function openApp(appId) {
     if (typeof closeNoteDetail === 'function') closeNoteDetail(true);
     else if (typeof renderNotesView === 'function') renderNotesView();
     syncRouteUrl('/notes');
+  } else if (appId === 'ux-improvements') {
+    document.getElementById('view-ux-improvements')?.classList.remove('hidden');
+    if (typeof closeUxItemDetail === 'function') closeUxItemDetail(true);
+    else if (typeof renderUxImprovementsView === 'function') renderUxImprovementsView();
+    syncRouteUrl('/ux-improvements');
   } else {
     document.getElementById('view-app-detail').classList.remove('hidden');
     document.getElementById('active-app-breadcrumb').textContent = app.title;
@@ -17723,6 +17745,7 @@ function getWorkspaceSnapshot() {
     campaignsList: typeof campaignsList !== 'undefined' ? campaignsList : [],
     eventsState: typeof eventsState !== 'undefined' ? eventsState : null,
     notesState: typeof notesState !== 'undefined' ? notesState : null,
+    uxImprovementsState: typeof uxImprovementsState !== 'undefined' ? uxImprovementsState : null,
     companyData: typeof companyData !== 'undefined' ? companyData : null,
     workspaceTeamState: typeof workspaceTeamState !== 'undefined' ? workspaceTeamState : null,
     appGroupsMigratedV2,
@@ -17840,6 +17863,11 @@ function applyWorkspaceSnapshot(snap) {
     if (snap.notesState && typeof snap.notesState === 'object' && typeof notesState !== 'undefined') {
       notesState = {
         items: Array.isArray(snap.notesState.items) ? snap.notesState.items : notesState.items
+      };
+    }
+    if (snap.uxImprovementsState && typeof snap.uxImprovementsState === 'object' && typeof uxImprovementsState !== 'undefined') {
+      uxImprovementsState = {
+        items: Array.isArray(snap.uxImprovementsState.items) ? snap.uxImprovementsState.items : uxImprovementsState.items
       };
     }
     if (snap.companyData && typeof snap.companyData === 'object' && typeof companyData !== 'undefined') {
@@ -24299,6 +24327,485 @@ document.addEventListener('mousedown', (e) => {
     document.getElementById('note-sel-gemini-menu')?.classList.add('hidden');
   }
 });
+
+// === UX & INTERFACE IMPROVEMENTS APP ===
+const UX_IMPROVEMENTS_STORAGE_KEY = 'modu_ux_improvements_v1';
+const UX_DEFAULT_ORIGINS = ['BxMobile', 'WebManager', 'Customer Portal', 'Admin', 'Website', 'API'];
+const UX_STATUS_OPTIONS = ['Backlog', 'In Review', 'Planned', 'In Progress', 'Done'];
+
+let uxImprovementsState = (() => {
+  const defaults = {
+    items: [
+      {
+        id: 'ux_1',
+        title: 'Faster barcode scan confirmation in picking flow',
+        existingFlow: 'Operator scans item barcode in BxMobile, waits for full screen reload, and must tap Confirm manually before moving to the next bin.',
+        improvementDesc: 'Show an instant inline green checkmark toast and auto-advance focus to the next pick line unless quantity adjustment is needed.',
+        status: 'Planned',
+        origin: 'BxMobile',
+        media: [],
+        updatedAt: new Date().toISOString()
+      }
+    ]
+  };
+  try {
+    const raw = window.localStorage.getItem(UX_IMPROVEMENTS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      items: Array.isArray(parsed.items) ? parsed.items : defaults.items
+    };
+  } catch {
+    return defaults;
+  }
+})();
+
+let activeUxItemId = null;
+
+function persistUxImprovementsLocal() {
+  try {
+    window.localStorage.setItem(UX_IMPROVEMENTS_STORAGE_KEY, JSON.stringify(uxImprovementsState));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function createNewUxImprovement() {
+  const id = `ux_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  const item = {
+    id,
+    title: '',
+    existingFlow: '',
+    improvementDesc: '',
+    status: 'Backlog',
+    origin: 'BxMobile',
+    media: [],
+    updatedAt: new Date().toISOString()
+  };
+  uxImprovementsState.items.unshift(item);
+  persistUxImprovementsLocal();
+  openUxItemDetail(id);
+  setTimeout(() => {
+    document.getElementById('ux-item-title-input')?.focus();
+  }, 40);
+}
+
+function openUxItemDetail(id) {
+  const item = (uxImprovementsState.items || []).find(x => String(x.id) === String(id));
+  if (!item) return;
+  activeUxItemId = item.id;
+  document.getElementById('ux-overview-wrap')?.classList.add('hidden');
+  document.getElementById('ux-detail-view')?.classList.remove('hidden');
+  const crumb = document.getElementById('ux-detail-crumb-name');
+  if (crumb) crumb.textContent = item.title || 'New Improvement';
+  renderUxItemDetailView();
+  if (typeof syncRouteUrl === 'function') {
+    syncRouteUrl(`/ux-improvements/${slugifyRouteSegment(item.title || item.id)}`);
+  }
+}
+
+function closeUxItemDetail(skipRoute = false) {
+  activeUxItemId = null;
+  document.getElementById('ux-detail-view')?.classList.add('hidden');
+  document.getElementById('ux-overview-wrap')?.classList.remove('hidden');
+  renderUxImprovementsView();
+  if (!skipRoute && typeof syncRouteUrl === 'function') {
+    syncRouteUrl('/ux-improvements');
+  }
+}
+
+function deleteUxItemById(id) {
+  const wasActive = String(activeUxItemId) === String(id);
+  uxImprovementsState.items = (uxImprovementsState.items || []).filter(x => String(x.id) !== String(id));
+  persistUxImprovementsLocal();
+  if (wasActive) closeUxItemDetail();
+  else renderUxImprovementsView();
+}
+
+function deleteActiveUxItem() {
+  if (!activeUxItemId) return;
+  deleteUxItemById(activeUxItemId);
+}
+
+function updateUxItemField(id, field, value) {
+  const item = (uxImprovementsState.items || []).find(x => String(x.id) === String(id));
+  if (!item) return;
+  item[field] = value;
+  item.updatedAt = new Date().toISOString();
+  persistUxImprovementsLocal();
+  if (field === 'title') {
+    const crumb = document.getElementById('ux-detail-crumb-name');
+    if (crumb) crumb.textContent = value || 'New Improvement';
+  }
+}
+
+function handleUxMediaUpload(itemId, fileList) {
+  const item = (uxImprovementsState.items || []).find(x => String(x.id) === String(itemId));
+  if (!item || !fileList || !fileList.length) return;
+  item.media = Array.isArray(item.media) ? item.media : [];
+
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
+  if (!files.length) {
+    if (typeof showToast === 'function') showToast('Select an image or video file', 'info');
+    return;
+  }
+
+  let pending = files.length;
+  const finishOne = () => {
+    pending -= 1;
+    if (pending <= 0) {
+      item.updatedAt = new Date().toISOString();
+      persistUxImprovementsLocal();
+      if (String(activeUxItemId) === String(itemId)) renderUxItemDetailView();
+    }
+  };
+
+  files.forEach(file => {
+    const isVideo = file.type.startsWith('video/');
+    if (isVideo && file.size > 4 * 1024 * 1024) {
+      const objUrl = URL.createObjectURL(file);
+      item.media.push({
+        id: `med_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        kind: 'video',
+        name: file.name,
+        mime: file.type,
+        src: objUrl
+      });
+      if (typeof showToast === 'function') showToast(`Added video "${file.name}" (large file, session playback)`, 'info');
+      finishOne();
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      item.media.push({
+        id: `med_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        kind: isVideo ? 'video' : 'image',
+        name: file.name,
+        mime: file.type,
+        src: String(reader.result || '')
+      });
+      finishOne();
+    };
+    reader.onerror = () => finishOne();
+    reader.readAsDataURL(file);
+  });
+}
+
+function removeUxMedia(itemId, idx) {
+  const item = (uxImprovementsState.items || []).find(x => String(x.id) === String(itemId));
+  if (!item || !Array.isArray(item.media)) return;
+  item.media.splice(idx, 1);
+  item.updatedAt = new Date().toISOString();
+  persistUxImprovementsLocal();
+  renderUxItemDetailView();
+}
+
+function openUxMediaLightbox(itemId, idx) {
+  const item = (uxImprovementsState.items || []).find(x => String(x.id) === String(itemId));
+  const media = item?.media?.[idx];
+  const modal = document.getElementById('ux-media-lightbox-modal');
+  const titleEl = document.getElementById('ux-lightbox-title');
+  const bodyEl = document.getElementById('ux-lightbox-body');
+  if (!media || !modal || !bodyEl) return;
+  if (titleEl) titleEl.textContent = media.name || 'Media Preview';
+  bodyEl.innerHTML = media.kind === 'video'
+    ? `<video src="${media.src}" controls autoplay class="max-h-[76vh] max-w-full rounded-lg"></video>`
+    : `<img src="${media.src}" alt="${escHomeHtml(media.name || 'Preview')}" class="max-h-[76vh] max-w-full object-contain rounded-lg" />`;
+  modal.classList.remove('hidden');
+}
+
+function closeUxMediaLightbox() {
+  const modal = document.getElementById('ux-media-lightbox-modal');
+  const bodyEl = document.getElementById('ux-lightbox-body');
+  if (modal) modal.classList.add('hidden');
+  if (bodyEl) bodyEl.innerHTML = '';
+}
+
+function renderUxItemDetailView() {
+  const root = document.getElementById('ux-detail-root');
+  if (!root) return;
+  const item = (uxImprovementsState.items || []).find(x => String(x.id) === String(activeUxItemId));
+  if (!item) {
+    closeUxItemDetail();
+    return;
+  }
+
+  const statusStyles = {
+    'Backlog': 'bg-slate-100 text-slate-700 border-slate-200',
+    'In Review': 'bg-amber-50 text-amber-800 border-amber-200',
+    'Planned': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'In Progress': 'bg-sky-50 text-sky-700 border-sky-200',
+    'Done': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  };
+  const st = item.status || 'Backlog';
+  const stCls = statusStyles[st] || statusStyles['Backlog'];
+  const allOrigins = Array.from(new Set([...UX_DEFAULT_ORIGINS, ...(uxImprovementsState.items || []).map(x => x.origin).filter(Boolean)]));
+  const mediaList = Array.isArray(item.media) ? item.media : [];
+  const safeId = escHomeHtml(item.id);
+
+  root.innerHTML = `
+    <datalist id="ux-origins-datalist">
+      ${allOrigins.map(o => `<option value="${escHomeHtml(o)}"></option>`).join('')}
+    </datalist>
+
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-6 card-shadow space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex-1 min-w-[260px] space-y-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Title</div>
+          <input
+            id="ux-item-title-input"
+            type="text"
+            value="${escHomeHtml(item.title || '')}"
+            placeholder="e.g. Simplify barcode scan confirmation in picking flow"
+            oninput="updateUxItemField('${safeId}', 'title', this.value)"
+            class="w-full text-xl font-bold tracking-tight text-slate-900 bg-transparent border border-slate-200/70 hover:border-slate-300 focus:border-slate-400 rounded-xl px-3 py-2 focus:outline-none transition-colors"
+          />
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Status</label>
+            <select
+              id="ux-item-status-select"
+              onchange="updateUxItemField('${safeId}', 'status', this.value);renderUxItemDetailView()"
+              class="h-9 px-3 rounded-xl border text-xs font-medium cursor-pointer focus:outline-none ${stCls}"
+            >
+              ${UX_STATUS_OPTIONS.map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+            </select>
+          </div>
+          <div class="min-w-[180px]">
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Origin</label>
+            <input
+              id="ux-item-origin-input"
+              type="text"
+              list="ux-origins-datalist"
+              value="${escHomeHtml(item.origin || '')}"
+              placeholder="e.g. BxMobile, WebManager"
+              oninput="updateUxItemField('${safeId}', 'origin', this.value)"
+              class="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-400"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] text-slate-400 mr-1">Quick Origin:</span>
+        ${UX_DEFAULT_ORIGINS.map(orig => `
+          <button
+            type="button"
+            onclick="updateUxItemField('${safeId}', 'origin', '${escHomeHtml(orig)}');renderUxItemDetailView()"
+            class="px-2.5 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${item.origin === orig ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+          >${escHomeHtml(orig)}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-2.5">
+        <label for="ux-existing-flow-input" class="block text-sm font-semibold text-slate-900">Description of Existing User Flow</label>
+        <p class="text-[11px] text-slate-400">Describe how the user currently experiences this flow and where the friction is.</p>
+        <textarea
+          id="ux-existing-flow-input"
+          rows="7"
+          placeholder="Describe the current steps, friction points, or UI issue..."
+          oninput="updateUxItemField('${safeId}', 'existingFlow', this.value)"
+          class="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 leading-relaxed focus:outline-none focus:border-slate-400"
+        >${escHomeHtml(item.existingFlow || '')}</textarea>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-2.5">
+        <label for="ux-improvement-desc-input" class="block text-sm font-semibold text-slate-900">Description of Improvement</label>
+        <p class="text-[11px] text-slate-400">Describe the proposed UX/interface change and expected outcome.</p>
+        <textarea
+          id="ux-improvement-desc-input"
+          rows="7"
+          placeholder="Describe the improved flow, layout, interaction, or component behavior..."
+          oninput="updateUxItemField('${safeId}', 'improvementDesc', this.value)"
+          class="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 leading-relaxed focus:outline-none focus:border-slate-400"
+        >${escHomeHtml(item.improvementDesc || '')}</textarea>
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Images &amp; Videos</h3>
+          <p class="text-[11px] text-slate-400">Upload screenshots, mockups, or screen recordings (MP4, WebM, PNG, JPG).</p>
+        </div>
+        <label class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+          <span>+ Upload Image / Video</span>
+          <input
+            id="ux-media-file-input"
+            type="file"
+            accept="image/*,video/*"
+            multiple
+            onchange="handleUxMediaUpload('${safeId}', this.files);this.value='';"
+            class="hidden"
+          />
+        </label>
+      </div>
+
+      ${mediaList.length ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${mediaList.map((m, idx) => `
+            <div class="rounded-xl border border-slate-200 bg-[#fbfcfd] overflow-hidden flex flex-col">
+              <div class="h-44 bg-slate-900/5 flex items-center justify-center overflow-hidden relative group">
+                ${m.kind === 'video' ? `
+                  <video src="${m.src}" controls class="w-full h-full object-contain bg-black"></video>
+                ` : `
+                  <img src="${m.src}" alt="${escHomeHtml(m.name || 'Image')}" onclick="openUxMediaLightbox('${safeId}', ${idx})" class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition-opacity" />
+                `}
+              </div>
+              <div class="px-3 py-2 flex items-center justify-between gap-2 text-[11px] bg-white border-t border-slate-100">
+                <span class="truncate font-medium text-slate-700">${m.kind === 'video' ? '🎬' : '🖼'} ${escHomeHtml(m.name || 'Attachment')}</span>
+                <div class="inline-flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="openUxMediaLightbox('${safeId}', ${idx})" class="text-indigo-600 hover:underline font-medium">View</button>
+                  <button type="button" onclick="removeUxMedia('${safeId}', ${idx})" class="text-slate-400 hover:text-rose-600 font-bold">✕</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <label
+          ondragover="event.preventDefault()"
+          ondrop="event.preventDefault();handleUxMediaUpload('${safeId}', event.dataTransfer.files)"
+          class="block rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-[#fbfcfd] p-8 text-center cursor-pointer transition-colors"
+        >
+          <div class="text-xs font-medium text-slate-700">Drop images or videos here, or click to browse</div>
+          <div class="text-[11px] text-slate-400 mt-1">Supports PNG, JPG, GIF, WebP, MP4, MOV, WebM</div>
+          <input type="file" accept="image/*,video/*" multiple onchange="handleUxMediaUpload('${safeId}', this.files);this.value='';" class="hidden" />
+        </label>
+      `}
+    </div>
+  `;
+}
+
+function renderUxImprovementsView() {
+  const items = Array.isArray(uxImprovementsState?.items) ? uxImprovementsState.items : [];
+  const overviewWrap = document.getElementById('ux-overview-wrap');
+  const detailView = document.getElementById('ux-detail-view');
+  if (activeUxItemId && items.some(x => String(x.id) === String(activeUxItemId))) {
+    overviewWrap?.classList.add('hidden');
+    detailView?.classList.remove('hidden');
+    renderUxItemDetailView();
+    return;
+  }
+  activeUxItemId = null;
+  detailView?.classList.add('hidden');
+  overviewWrap?.classList.remove('hidden');
+
+  const originFilterEl = document.getElementById('ux-origin-filter');
+  if (originFilterEl) {
+    const prevVal = originFilterEl.value || 'All';
+    const origins = Array.from(new Set(items.map(x => String(x.origin || '').trim()).filter(Boolean))).sort();
+    originFilterEl.innerHTML = `<option value="All">All Origins</option>` + origins.map(o => `<option value="${escHomeHtml(o)}" ${prevVal === o ? 'selected' : ''}>${escHomeHtml(o)}</option>`).join('');
+  }
+
+  const kpiEl = document.getElementById('ux-kpis');
+  const activeCount = items.filter(x => x.status === 'Planned' || x.status === 'In Progress').length;
+  const doneCount = items.filter(x => x.status === 'Done').length;
+  const originsCount = new Set(items.map(x => String(x.origin || '').trim()).filter(Boolean)).size;
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Total Improvements</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${items.length}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Planned / In Progress</div>
+        <div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${activeCount}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Done</div>
+        <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${doneCount}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Origins</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${originsCount}</div>
+      </div>
+    `;
+  }
+
+  const listWrap = document.getElementById('ux-list-wrap');
+  if (!listWrap) return;
+
+  const q = (document.getElementById('ux-search-input')?.value || '').trim().toLowerCase();
+  const originFilter = document.getElementById('ux-origin-filter')?.value || 'All';
+  const statusFilter = document.getElementById('ux-status-filter')?.value || 'All';
+
+  const filtered = items.filter(x => {
+    if (originFilter !== 'All' && String(x.origin || '') !== originFilter) return false;
+    if (statusFilter !== 'All' && String(x.status || '') !== statusFilter) return false;
+    if (!q) return true;
+    return [x.title, x.existingFlow, x.improvementDesc, x.origin, x.status].some(v => String(v || '').toLowerCase().includes(q));
+  });
+
+  const statusStyles = {
+    'Backlog': 'bg-slate-100 text-slate-700 border-slate-200',
+    'In Review': 'bg-amber-50 text-amber-800 border-amber-200',
+    'Planned': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'In Progress': 'bg-sky-50 text-sky-700 border-sky-200',
+    'Done': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  };
+
+  listWrap.innerHTML = `
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-[#fbfcfd] border-b border-slate-200/80">
+            <th class="px-4 py-2.5 font-semibold text-slate-700">Title</th>
+            <th class="px-4 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Origin</th>
+            <th class="px-4 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Status</th>
+            <th class="px-4 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Media</th>
+            <th class="px-4 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Updated</th>
+            <th class="px-4 py-2.5 w-24 text-right"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${filtered.length ? filtered.map(x => {
+            const st = x.status || 'Backlog';
+            const stCls = statusStyles[st] || statusStyles['Backlog'];
+            const mediaArr = Array.isArray(x.media) ? x.media : [];
+            const imgCnt = mediaArr.filter(m => m.kind !== 'video').length;
+            const vidCnt = mediaArr.filter(m => m.kind === 'video').length;
+            const dateStr = x.updatedAt ? new Date(x.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
+            return `
+              <tr onclick="openUxItemDetail('${escHomeHtml(x.id)}')" class="hover:bg-slate-50/80 transition-colors cursor-pointer">
+                <td class="px-4 py-3">
+                  <div class="font-semibold text-slate-900">${escHomeHtml(x.title || 'Untitled Improvement')}</div>
+                  ${x.improvementDesc ? `<div class="text-[11px] text-slate-500 truncate max-w-md mt-0.5">${escHomeHtml(x.improvementDesc)}</div>` : ''}
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">${escHomeHtml(x.origin || '—')}</span>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${stCls}">${escHomeHtml(st)}</span>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap text-slate-600">
+                  ${mediaArr.length ? `${imgCnt ? `🖼 ${imgCnt} ` : ''}${vidCnt ? `🎬 ${vidCnt}` : ''}` : '<span class="text-slate-400">—</span>'}
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap text-slate-500">${escHomeHtml(dateStr)}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1.5">
+                    <button type="button" onclick="event.stopPropagation();openUxItemDetail('${escHomeHtml(x.id)}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">Open →</button>
+                    <button type="button" onclick="event.stopPropagation();deleteUxItemById('${escHomeHtml(x.id)}')" title="Delete" class="text-xs text-slate-400 hover:text-rose-600 px-1">✕</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('') : `
+            <tr>
+              <td colspan="6" class="px-6 py-10 text-center text-xs text-slate-400">
+                No improvements logged yet. Click <span class="font-semibold text-slate-700">+ New Improvement</span> to log your first item.
+              </td>
+            </tr>
+          `}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
 
 
 

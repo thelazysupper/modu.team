@@ -3570,6 +3570,82 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
       </section>
 
+      <!-- VIEW: UX & INTERFACE IMPROVEMENTS -->
+      <section id="view-ux-improvements" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div id="ux-overview-wrap" class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span>Apps</span>
+              </button>
+              <span class="text-slate-300">/</span>
+              <button onclick="openAppGroup(3)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Web &amp; Behavior</button>
+              <span class="text-slate-300">/</span>
+              <span class="font-semibold text-slate-900">UX &amp; Interface Improvements</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
+                </svg>
+                <input id="ux-search-input" type="text" placeholder="Search improvements..." oninput="renderUxImprovementsView()" class="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-44 sm:w-56" />
+              </div>
+              <select id="ux-origin-filter" onchange="renderUxImprovementsView()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none">
+                <option value="All">All Origins</option>
+              </select>
+              <select id="ux-status-filter" onchange="renderUxImprovementsView()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none">
+                <option value="All">All Statuses</option>
+                <option value="Backlog">Backlog</option>
+                <option value="In Review">In Review</option>
+                <option value="Planned">Planned</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Done">Done</option>
+              </select>
+              <button type="button" onclick="createNewUxImprovement()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">
+                + New Improvement
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900">UX &amp; Interface Improvements</h2>
+            <p class="text-xs text-slate-500">Log and track UX &amp; UI improvements across BxMobile, WebManager, and other products with screenshots and video recordings.</p>
+          </div>
+
+          <div id="ux-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+          <div id="ux-list-wrap" class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden"></div>
+        </div>
+
+        <div id="ux-detail-view" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span>Apps</span>
+              </button>
+              <span class="text-slate-300">/</span>
+              <button onclick="openAppGroup(3)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Web &amp; Behavior</button>
+              <span class="text-slate-300">/</span>
+              <button onclick="closeUxItemDetail()" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">UX &amp; Interface Improvements</button>
+              <span class="text-slate-300">/</span>
+              <span id="ux-detail-crumb-name" class="font-semibold text-slate-900">New Improvement</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="closeUxItemDetail()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">← All Improvements</button>
+              <button type="button" onclick="deleteActiveUxItem()" class="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition-colors">Delete</button>
+            </div>
+          </div>
+
+          <div id="ux-detail-root" class="space-y-5"></div>
+        </div>
+      </section>
+
       <!-- VIEW: COMPANY PROFILE -->
       <section id="view-company-profile" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
@@ -5072,6 +5148,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
       </div>
       <div id="note-pdf-preview-body" class="p-8 overflow-y-auto bg-white"></div>
+    </div>
+  </div>
+
+  <!-- UX MEDIA LIGHTBOX MODAL -->
+  <div id="ux-media-lightbox-modal" onclick="if(event.target===this) closeUxMediaLightbox()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-[70] w-screen h-screen bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
+    <div class="relative max-w-4xl w-full max-h-[90vh] rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col animate-fade">
+      <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-[#fbfcfd]">
+        <span id="ux-lightbox-title" class="text-xs font-semibold text-slate-700 truncate">Media Preview</span>
+        <button type="button" onclick="closeUxMediaLightbox()" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 text-xs flex items-center justify-center">✕</button>
+      </div>
+      <div id="ux-lightbox-body" class="p-4 bg-slate-950 flex items-center justify-center overflow-auto max-h-[82vh]"></div>
     </div>
   </div>
 
