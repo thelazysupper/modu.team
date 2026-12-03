@@ -1532,58 +1532,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
           <div id="partners-list" class="space-y-4"></div>
         </div>
-
-        <div id="contact-detail-modal" onclick="if(event.target===this) closeContactModal()" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-[1px] flex items-center justify-center p-4">
-          <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white card-shadow p-6 space-y-5 animate-fade">
-            <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80">
-              <div class="flex items-center gap-3">
-                <div id="modal-c-avatar" class="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0 overflow-hidden"></div>
-                <div>
-                  <h3 id="modal-c-name" class="text-base font-bold text-slate-900"></h3>
-                  <p id="modal-c-sub" class="text-xs text-slate-500"></p>
-                </div>
-              </div>
-              <button onclick="closeContactModal()" class="text-xs text-slate-400 hover:text-slate-700 p-1">✕</button>
-            </div>
-
-            <div class="space-y-3 text-xs">
-              <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-                <span class="text-slate-500">Function</span>
-                <span id="modal-c-function" class="font-medium text-slate-900"></span>
-              </div>
-              <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-                <span class="text-slate-500">Phone</span>
-                <a id="modal-c-phone" href="#" class="font-medium tabular-nums text-slate-900 hover:underline"></a>
-              </div>
-              <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-                <span class="text-slate-500">Email</span>
-                <a id="modal-c-email" href="#" class="font-medium text-slate-900 hover:underline"></a>
-              </div>
-              <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-                <span class="text-slate-500">Location</span>
-                <span id="modal-c-location" class="font-medium text-slate-900"></span>
-              </div>
-              <div class="flex items-center justify-between py-1.5">
-                <span class="text-slate-500">LinkedIn</span>
-                <a id="modal-c-linkedin" href="#" target="_blank" rel="noopener noreferrer" class="font-medium text-slate-900 hover:underline"></a>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between pt-3 border-t border-slate-200/70">
-              <button id="modal-c-delete-btn" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-600">
-                Delete
-              </button>
-              <div class="flex items-center gap-2">
-                <button onclick="closeContactModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600">
-                  Close
-                </button>
-                <button id="modal-c-edit-btn" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">
-                  Edit Contact
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- VIEW 2D: LEADS APP -->
@@ -2842,54 +2790,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <input id="traffic-new-domain-input" type="text" placeholder="e.g. modu.team or app.yourdomain.com" class="flex-1 min-w-[220px] h-8 px-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10" />
             <button type="button" onclick="addTrafficDomain()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium hover:bg-slate-800 transition-colors">Add Domain</button>
             <button type="button" id="traffic-remove-domain-btn" onclick="removeSelectedTrafficDomain()" class="h-8 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium transition-colors">Remove Selected</button>
-          </div>
-        </div>
-
-        <!-- Built-in First-Party Tracker Setup Modal -->
-        <div id="traffic-install-panel" onclick="if(event.target===this) toggleTrafficInstallPanel(false)" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/35 backdrop-blur-[2px] p-4">
-          <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 animate-fade">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <h3 class="text-sm font-semibold text-slate-900">Built-in First-Party Tracker</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Add this 1-line cookie-free script to <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-800">&lt;head&gt;</code> on <strong id="traffic-install-domain-label" class="text-slate-800"></strong> to track live visits, AI referrals, top pages, devices, and countries.</p>
-              </div>
-              <button type="button" onclick="toggleTrafficInstallPanel(false)" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">✕</button>
-            </div>
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <code id="traffic-snippet-code" class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-800 overflow-x-auto whitespace-nowrap"></code>
-              <button type="button" onclick="copyTrafficSnippet(this)" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium hover:bg-slate-800 transition-colors shrink-0">Copy Script</button>
-              <button type="button" onclick="sendTestTrafficPing(this)" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors shrink-0">Send Test Visit</button>
-            </div>
-            <div id="traffic-sql-setup-box" class="hidden pt-3 border-t border-slate-200/80 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-medium text-amber-700">Optional: If <code class="font-mono">traffic_events</code> isn't in Supabase yet, run this once in SQL Editor:</span>
-                <button type="button" onclick="copyTrafficSql(this)" class="text-[11px] font-medium text-slate-700 hover:text-slate-900 underline shrink-0">Copy SQL</button>
-              </div>
-              <pre id="traffic-sql-code" class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-mono text-slate-700 overflow-x-auto max-h-40">create table if not exists public.traffic_events (
-  id bigserial primary key,
-  domain text not null,
-  event_type text not null default 'pageview',
-  path text not null default '/',
-  title text,
-  channel text not null default 'direct',
-  referrer_host text,
-  device text default 'Desktop',
-  country text default 'Unknown',
-  visitor_id text,
-  session_id text,
-  duration_sec integer default 0,
-  meta jsonb,
-  created_at timestamptz not null default now()
-);
-alter table public.traffic_events add column if not exists meta jsonb;
-create index if not exists idx_traffic_events_domain_created on public.traffic_events (domain, created_at desc);
-alter table public.traffic_events enable row level security;
-drop policy if exists "Allow anon insert traffic" on public.traffic_events;
-create policy "Allow anon insert traffic" on public.traffic_events for insert to anon, authenticated with check (true);
-drop policy if exists "Allow anon select traffic" on public.traffic_events;
-create policy "Allow anon select traffic" on public.traffic_events for select to anon, authenticated using (true);
-notify pgrst, 'reload schema';</pre>
-            </div>
           </div>
         </div>
 
@@ -4373,7 +4273,7 @@ notify pgrst, 'reload schema';</pre>
 
   <input type="file" id="csv-file-input" accept=".csv,text/csv" class="hidden" onchange="handleCsvFileSelected(event)" />
 
-  <div id="csv-import-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+  <div id="csv-import-modal" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4">
     <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden animate-fade">
       <div class="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-200/80 bg-[#fbfcfd]">
         <div>
@@ -4510,7 +4410,7 @@ notify pgrst, 'reload schema';</pre>
   </div>
 
   <!-- Custom Report Builder & Export Modal -->
-  <div id="custom-report-modal" onclick="if(event.target===this) closeCustomReportModal()" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+  <div id="custom-report-modal" onclick="if(event.target===this) closeCustomReportModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
     <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto my-auto rounded-2xl border border-slate-200 bg-white shadow-2xl animate-fade">
       <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200/80">
         <div>
@@ -5033,10 +4933,111 @@ notify pgrst, 'reload schema';</pre>
     </div>
   </div>
 
+  <!-- CONTACT DETAIL MODAL -->
+  <div id="contact-detail-modal" onclick="if(event.target===this) closeContactModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl p-6 space-y-5 animate-fade">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80">
+        <div class="flex items-center gap-3">
+          <div id="modal-c-avatar" class="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0 overflow-hidden"></div>
+          <div>
+            <h3 id="modal-c-name" class="text-base font-bold text-slate-900"></h3>
+            <p id="modal-c-sub" class="text-xs text-slate-500"></p>
+          </div>
+        </div>
+        <button onclick="closeContactModal()" class="text-xs text-slate-400 hover:text-slate-700 p-1">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+          <span class="text-slate-500">Function</span>
+          <span id="modal-c-function" class="font-medium text-slate-900"></span>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+          <span class="text-slate-500">Phone</span>
+          <a id="modal-c-phone" href="#" class="font-medium tabular-nums text-slate-900 hover:underline"></a>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+          <span class="text-slate-500">Email</span>
+          <a id="modal-c-email" href="#" class="font-medium text-slate-900 hover:underline"></a>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+          <span class="text-slate-500">Location</span>
+          <span id="modal-c-location" class="font-medium text-slate-900"></span>
+        </div>
+        <div class="flex items-center justify-between py-1.5">
+          <span class="text-slate-500">LinkedIn</span>
+          <a id="modal-c-linkedin" href="#" target="_blank" rel="noopener noreferrer" class="font-medium text-slate-900 hover:underline"></a>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-slate-200/70">
+        <button id="modal-c-delete-btn" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-600">
+          Delete
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeContactModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600">
+            Close
+          </button>
+          <button id="modal-c-edit-btn" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">
+            Edit Contact
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Built-in First-Party Tracker Setup Modal -->
+  <div id="traffic-install-panel" onclick="if(event.target===this) toggleTrafficInstallPanel(false)" style="width:100vw;height:100vh;" class="fixed inset-0 z-50 hidden w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 animate-fade">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Built-in First-Party Tracker</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Add this 1-line cookie-free script to <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-800">&lt;head&gt;</code> on <strong id="traffic-install-domain-label" class="text-slate-800"></strong> to track live visits, AI referrals, top pages, devices, and countries.</p>
+        </div>
+        <button type="button" onclick="toggleTrafficInstallPanel(false)" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">✕</button>
+      </div>
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <code id="traffic-snippet-code" class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-800 overflow-x-auto whitespace-nowrap"></code>
+        <button type="button" onclick="copyTrafficSnippet(this)" class="h-8 px-3.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium hover:bg-slate-800 transition-colors shrink-0">Copy Script</button>
+        <button type="button" onclick="sendTestTrafficPing(this)" class="h-8 px-3.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors shrink-0">Send Test Visit</button>
+      </div>
+      <div id="traffic-sql-setup-box" class="hidden pt-3 border-t border-slate-200/80 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-medium text-amber-700">Optional: If <code class="font-mono">traffic_events</code> isn't in Supabase yet, run this once in SQL Editor:</span>
+          <button type="button" onclick="copyTrafficSql(this)" class="text-[11px] font-medium text-slate-700 hover:text-slate-900 underline shrink-0">Copy SQL</button>
+        </div>
+        <pre id="traffic-sql-code" class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-mono text-slate-700 overflow-x-auto max-h-40">create table if not exists public.traffic_events (
+  id bigserial primary key,
+  domain text not null,
+  event_type text not null default 'pageview',
+  path text not null default '/',
+  title text,
+  channel text not null default 'direct',
+  referrer_host text,
+  device text default 'Desktop',
+  country text default 'Unknown',
+  visitor_id text,
+  session_id text,
+  duration_sec integer default 0,
+  meta jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.traffic_events add column if not exists meta jsonb;
+create index if not exists idx_traffic_events_domain_created on public.traffic_events (domain, created_at desc);
+alter table public.traffic_events enable row level security;
+drop policy if exists "Allow anon insert traffic" on public.traffic_events;
+create policy "Allow anon insert traffic" on public.traffic_events for insert to anon, authenticated with check (true);
+drop policy if exists "Allow anon select traffic" on public.traffic_events;
+create policy "Allow anon select traffic" on public.traffic_events for select to anon, authenticated using (true);
+notify pgrst, 'reload schema';</pre>
+      </div>
+    </div>
+  </div>
+
   <div id="modu-toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Global Quick Jump (Cmd/Ctrl+K) -->
-  <div id="modu-quick-jump" onclick="if(event.target===this) toggleQuickJump(false)" class="fixed inset-0 z-[65] hidden flex items-start justify-center pt-24 bg-slate-900/30 backdrop-blur-[2px] p-4">
+  <div id="modu-quick-jump" onclick="if(event.target===this) toggleQuickJump(false)" style="width:100vw;height:100vh;" class="fixed inset-0 z-[65] hidden w-screen h-screen flex items-start justify-center pt-24 bg-slate-900/30 backdrop-blur-[2px] p-4">
     <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
       <div class="flex items-center gap-2.5 px-4 py-3 border-b border-slate-100">
         <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
