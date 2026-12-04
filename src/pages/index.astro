@@ -5056,7 +5056,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Features (one per line)</label>
-            <textarea id="pkg-input-features" rows="4" placeholder="Unlimited SKUs&#10;ERP integration&#10;Priority support" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+            <textarea id="pkg-input-features" rows="3" placeholder="Unlimited SKUs&#10;ERP integration&#10;Priority support" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
+          </div>
+          <div class="sm:col-span-2 space-y-2 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-semibold text-slate-700">Lines of Costs</label>
+              <button type="button" onclick="addPkgCostLineRow()" class="h-6 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">+ Add Cost Line</button>
+            </div>
+            <div id="pkg-cost-lines-list" class="space-y-1.5"></div>
+            <div id="pkg-cost-lines-total" class="hidden flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] font-semibold text-slate-700"></div>
           </div>
         </div>
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

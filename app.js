@@ -21722,23 +21722,40 @@ function renderSocialIconButtons({ ig = '', fb = '', li = '', fallback = '' } = 
 }
 
 // === PACKAGES & PRICING (SHARED BY COMPETITORS & COMPANY) ===
+function parsePkgNumericAmount(val) {
+  const cleaned = String(val || '').replace(/\s+/g, '').replace(',', '.').replace(/[^0-9.-]/g, '');
+  if (!cleaned) return NaN;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 function renderPackagesGrid(packages, targetType = 'competitor') {
   const list = Array.isArray(packages) ? packages : [];
   if (!list.length) {
     return `
       <div class="rounded-xl border border-dashed border-slate-200 bg-[#fbfcfd] p-8 text-center space-y-2">
         <div class="text-xs font-semibold text-slate-800">No packages added yet</div>
-        <p class="text-[11px] text-slate-500">Add individual pricing packages to track tiers, prices, and included features.</p>
+        <p class="text-[11px] text-slate-500">Add individual pricing packages to track tiers, prices, cost lines, and included features.</p>
         <button type="button" onclick="openPackageModal('${targetType}')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Add Package</button>
       </div>
     `;
   }
+  const curLabel = typeof currency !== 'undefined' && currency ? currency : 'kr';
   return `
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       ${list.map(pkg => {
         const features = Array.isArray(pkg.features)
           ? pkg.features
           : String(pkg.features || '').split('\n').map(s => s.trim()).filter(Boolean);
+        const costLines = Array.isArray(pkg.costLines) ? pkg.costLines.filter(cl => cl && (cl.label || cl.amount !== '')) : [];
+        const totalCost = costLines.reduce((s, cl) => {
+          const n = parsePkgNumericAmount(cl.amount);
+          return s + (Number.isFinite(n) ? n : 0);
+        }, 0);
+        const priceNum = parsePkgNumericAmount(pkg.price);
+        const hasMargin = Number.isFinite(priceNum) && priceNum > 0 && costLines.length > 0;
+        const marginVal = hasMargin ? priceNum - totalCost : 0;
+
         return `
           <div class="rounded-2xl border border-slate-200/80 bg-[#fbfcfd] p-4 flex flex-col justify-between gap-3">
             <div class="space-y-2.5">
@@ -21766,12 +21783,119 @@ function renderPackagesGrid(packages, targetType = 'competitor') {
                   ${features.map(f => `<li class="flex items-start gap-1.5 text-[11px] text-slate-700"><span class="text-emerald-500 font-bold">✓</span><span>${escHomeHtml(f)}</span></li>`).join('')}
                 </ul>
               ` : ''}
+
+              ${costLines.length ? `
+                <div class="pt-2.5 border-t border-slate-200/60 space-y-1.5">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Cost Lines</div>
+                  <div class="space-y-1">
+                    ${costLines.map(cl => `
+                      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                        <span class="truncate">${escHomeHtml(cl.label || 'Cost')}</span>
+                        <span class="font-medium text-slate-800 tabular-nums shrink-0">${escHomeHtml(String(cl.amount || '0'))} ${escHomeHtml(curLabel)}${cl.billing ? ` ${escHomeHtml(cl.billing)}` : ''}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px] font-semibold text-slate-900">
+                    <span>Total Cost</span>
+                    <span class="tabular-nums">${totalCost.toLocaleString('en-US')} ${escHomeHtml(curLabel)}</span>
+                  </div>
+                  ${hasMargin ? `
+                    <div class="flex items-center justify-between gap-2 text-[11px] font-semibold ${marginVal >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                      <span>Est. Margin</span>
+                      <span class="tabular-nums">${marginVal.toLocaleString('en-US')} ${escHomeHtml(curLabel)}</span>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
             </div>
           </div>
         `;
       }).join('')}
     </div>
   `;
+}
+
+let pkgCostLinesTemp = [];
+
+function renderPkgCostLinesEditor() {
+  const listEl = document.getElementById('pkg-cost-lines-list');
+  const totalEl = document.getElementById('pkg-cost-lines-total');
+  if (!listEl) return;
+
+  if (!pkgCostLinesTemp.length) {
+    listEl.innerHTML = `<div class="text-[11px] text-slate-400 py-1">No cost lines added yet.</div>`;
+    if (totalEl) totalEl.classList.add('hidden');
+    return;
+  }
+
+  listEl.innerHTML = pkgCostLinesTemp.map((cl, idx) => `
+    <div class="flex items-center gap-1.5">
+      <input
+        type="text"
+        value="${escHomeHtml(cl.label || '')}"
+        placeholder="e.g. Hosting, Support"
+        oninput="updatePkgCostLineField(${idx}, 'label', this.value)"
+        class="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900"
+      />
+      <input
+        type="text"
+        value="${escHomeHtml(cl.amount ?? '')}"
+        placeholder="Amount"
+        oninput="updatePkgCostLineField(${idx}, 'amount', this.value)"
+        class="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 tabular-nums"
+      />
+      <select
+        onchange="updatePkgCostLineField(${idx}, 'billing', this.value)"
+        class="w-20 h-8 px-1.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-700"
+      >
+        <option value="/mo" ${(cl.billing || '/mo') === '/mo' ? 'selected' : ''}>/mo</option>
+        <option value="/yr" ${cl.billing === '/yr' ? 'selected' : ''}>/yr</option>
+        <option value="One-time" ${cl.billing === 'One-time' ? 'selected' : ''}>Once</option>
+      </select>
+      <button type="button" onclick="removePkgCostLineRow(${idx})" class="w-7 h-8 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs flex items-center justify-center shrink-0">✕</button>
+    </div>
+  `).join('');
+
+  if (totalEl) {
+    const total = pkgCostLinesTemp.reduce((s, cl) => {
+      const n = parsePkgNumericAmount(cl.amount);
+      return s + (Number.isFinite(n) ? n : 0);
+    }, 0);
+    const curLabel = typeof currency !== 'undefined' && currency ? currency : 'kr';
+    totalEl.innerHTML = `<span>Total Cost (${pkgCostLinesTemp.length} line${pkgCostLinesTemp.length === 1 ? '' : 's'})</span><span class="tabular-nums">${total.toLocaleString('en-US')} ${escHomeHtml(curLabel)}</span>`;
+    totalEl.classList.remove('hidden');
+  }
+}
+
+function addPkgCostLineRow() {
+  pkgCostLinesTemp.push({ label: '', amount: '', billing: '/mo' });
+  renderPkgCostLinesEditor();
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('#pkg-cost-lines-list input[type="text"]');
+    if (inputs.length >= 2) inputs[inputs.length - 2].focus();
+  }, 20);
+}
+
+function updatePkgCostLineField(idx, field, value) {
+  if (!pkgCostLinesTemp[idx]) return;
+  pkgCostLinesTemp[idx][field] = value;
+  if (field === 'amount') {
+    const totalEl = document.getElementById('pkg-cost-lines-total');
+    if (totalEl && pkgCostLinesTemp.length) {
+      const total = pkgCostLinesTemp.reduce((s, cl) => {
+        const n = parsePkgNumericAmount(cl.amount);
+        return s + (Number.isFinite(n) ? n : 0);
+      }, 0);
+      const curLabel = typeof currency !== 'undefined' && currency ? currency : 'kr';
+      totalEl.innerHTML = `<span>Total Cost (${pkgCostLinesTemp.length} line${pkgCostLinesTemp.length === 1 ? '' : 's'})</span><span class="tabular-nums">${total.toLocaleString('en-US')} ${escHomeHtml(curLabel)}</span>`;
+      totalEl.classList.remove('hidden');
+    }
+  }
+}
+
+function removePkgCostLineRow(idx) {
+  pkgCostLinesTemp.splice(idx, 1);
+  renderPkgCostLinesEditor();
 }
 
 function openPackageModal(targetType = 'competitor', editId = '') {
@@ -21798,6 +21922,10 @@ function openPackageModal(targetType = 'competitor', editId = '') {
   document.getElementById('pkg-input-desc').value = existing ? (existing.description || '') : '';
   const featArr = Array.isArray(existing?.features) ? existing.features : [];
   document.getElementById('pkg-input-features').value = featArr.join('\n');
+  pkgCostLinesTemp = Array.isArray(existing?.costLines)
+    ? existing.costLines.map(cl => ({ label: cl.label || '', amount: cl.amount ?? '', billing: cl.billing || '/mo' }))
+    : [];
+  renderPkgCostLinesEditor();
 
   modal.classList.remove('hidden');
   modal.style.display = 'flex';
@@ -21829,14 +21957,21 @@ function savePackageFromModal() {
     .split('\n')
     .map(s => s.trim())
     .filter(Boolean);
+  const costLines = (pkgCostLinesTemp || [])
+    .map(cl => ({
+      label: String(cl.label || '').trim(),
+      amount: String(cl.amount ?? '').trim(),
+      billing: cl.billing || '/mo'
+    }))
+    .filter(cl => cl.label || cl.amount);
 
   if (targetType === 'company') {
     companyData.packages = Array.isArray(companyData.packages) ? companyData.packages : [];
     if (editId) {
       const ex = companyData.packages.find(p => String(p.id) === String(editId));
-      if (ex) Object.assign(ex, { name, price, billing, badge, description, features });
+      if (ex) Object.assign(ex, { name, price, billing, badge, description, features, costLines });
     } else {
-      companyData.packages.push({ id: `pkg_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name, price, billing, badge, description, features });
+      companyData.packages.push({ id: `pkg_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name, price, billing, badge, description, features, costLines });
     }
     persistCompanyLocal();
     closePackageModal();
@@ -21847,9 +21982,9 @@ function savePackageFromModal() {
     comp.packages = Array.isArray(comp.packages) ? comp.packages : [];
     if (editId) {
       const ex = comp.packages.find(p => String(p.id) === String(editId));
-      if (ex) Object.assign(ex, { name, price, billing, badge, description, features });
+      if (ex) Object.assign(ex, { name, price, billing, badge, description, features, costLines });
     } else {
-      comp.packages.push({ id: `pkg_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name, price, billing, badge, description, features });
+      comp.packages.push({ id: `pkg_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name, price, billing, badge, description, features, costLines });
     }
     if (!comp.pricing && price) comp.pricing = `From ${price}${billing && billing !== 'Custom' ? billing : ''}`;
     closePackageModal();
