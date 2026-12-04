@@ -2949,9 +2949,40 @@ function switchAeoTab(tab = 'dashboard') {
 
 function switchSeoTab(tab = 'overview') {
   activeSeoTab = tab || 'overview';
-  document.getElementById('seo-tab-panel-overview')?.classList.remove('hidden');
-  document.getElementById('seo-tab-panel-catcher')?.classList.remove('hidden');
-  document.getElementById('seo-audit-input-bar')?.classList.remove('hidden');
+  const isDict = activeSeoTab === 'dictionary';
+  const ovBtn = document.getElementById('seo-tab-btn-overview');
+  const dictBtn = document.getElementById('seo-tab-btn-dictionary');
+  if (ovBtn) {
+    ovBtn.className = !isDict
+      ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
+      : 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
+  }
+  if (dictBtn) {
+    dictBtn.className = isDict
+      ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
+      : 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
+  }
+
+  const dictPanel = document.getElementById('seo-tab-panel-dictionary');
+  const ovPanel = document.getElementById('seo-tab-panel-overview');
+  const catcherPanel = document.getElementById('seo-tab-panel-catcher');
+  const inputBar = document.getElementById('seo-audit-input-bar');
+  const resultsCont = document.getElementById('audit-results-container');
+
+  if (isDict) {
+    inputBar?.classList.add('hidden');
+    resultsCont?.classList.add('hidden');
+    ovPanel?.classList.add('hidden');
+    catcherPanel?.classList.add('hidden');
+    dictPanel?.classList.remove('hidden');
+    if (typeof renderSeoDictionaryTab === 'function') renderSeoDictionaryTab();
+    return;
+  }
+
+  dictPanel?.classList.add('hidden');
+  inputBar?.classList.remove('hidden');
+  ovPanel?.classList.remove('hidden');
+  catcherPanel?.classList.remove('hidden');
   if (typeof renderKeywordCatcher === 'function') renderKeywordCatcher();
   const snap = typeof getLatestSearchSnapshot === 'function' ? getLatestSearchSnapshot() : null;
   if (snap && typeof renderSeoAuditResults === 'function') renderSeoAuditResults(snap);
@@ -17746,6 +17777,7 @@ function getWorkspaceSnapshot() {
     eventsState: typeof eventsState !== 'undefined' ? eventsState : null,
     notesState: typeof notesState !== 'undefined' ? notesState : null,
     uxImprovementsState: typeof uxImprovementsState !== 'undefined' ? uxImprovementsState : null,
+    seoDictionaryState: typeof seoDictionaryState !== 'undefined' ? seoDictionaryState : null,
     companyData: typeof companyData !== 'undefined' ? companyData : null,
     workspaceTeamState: typeof workspaceTeamState !== 'undefined' ? workspaceTeamState : null,
     appGroupsMigratedV2,
@@ -17869,6 +17901,9 @@ function applyWorkspaceSnapshot(snap) {
       uxImprovementsState = {
         items: Array.isArray(snap.uxImprovementsState.items) ? snap.uxImprovementsState.items : uxImprovementsState.items
       };
+    }
+    if (snap.seoDictionaryState && typeof snap.seoDictionaryState === 'object' && typeof seoDictionaryState !== 'undefined') {
+      seoDictionaryState = { ...seoDictionaryState, ...snap.seoDictionaryState };
     }
     if (snap.companyData && typeof snap.companyData === 'object' && typeof companyData !== 'undefined') {
       companyData = { ...companyData, ...snap.companyData };
@@ -24940,6 +24975,441 @@ function renderUxImprovementsView() {
     </div>
   `;
 }
+
+// === SEO DICTIONARY TAB (ORDBOK KEYWORDS & FAQ PROMPTS COMPARISON + AI SUGGESTIONS) ===
+const SEO_DICTIONARY_STORAGE_KEY = 'modu_seo_dictionary_v1';
+let seoDictionaryState = (() => {
+  const defaults = {
+    ordbokUrl: 'https://www.bxlogistics.no/ordbok',
+    faqUrl: 'https://www.bxlogistics.no/faq',
+    connectedKeywords: [],
+    prompts: [
+      { id: 'faq_p_1', text: 'Hva er forskjellen på WMS og ERP?', topic: 'WMS & ERP', connectedToFaq: true },
+      { id: 'faq_p_2', text: 'Hvilke ERP-systemer integrerer BxLogistics med?', topic: 'Integrasjoner', connectedToFaq: true }
+    ],
+    lastScan: null,
+    aiSuggestions: null
+  };
+  try {
+    const raw = window.localStorage.getItem(SEO_DICTIONARY_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      ordbokUrl: parsed.ordbokUrl || defaults.ordbokUrl,
+      faqUrl: parsed.faqUrl || defaults.faqUrl,
+      connectedKeywords: Array.isArray(parsed.connectedKeywords) ? parsed.connectedKeywords : defaults.connectedKeywords,
+      prompts: Array.isArray(parsed.prompts) ? parsed.prompts : defaults.prompts,
+      lastScan: parsed.lastScan || null,
+      aiSuggestions: parsed.aiSuggestions || null
+    };
+  } catch {
+    return defaults;
+  }
+})();
+
+let seoDictBusyScan = false;
+let seoDictBusyAi = false;
+
+function persistSeoDictionaryLocal() {
+  try {
+    window.localStorage.setItem(SEO_DICTIONARY_STORAGE_KEY, JSON.stringify(seoDictionaryState));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function isKeywordConnectedToOrdbok(kw) {
+  const norm = String(kw || '').trim().toLowerCase();
+  return (seoDictionaryState.connectedKeywords || []).some(k => String(k).trim().toLowerCase() === norm);
+}
+
+function toggleDictionaryKeywordConnection(keyword) {
+  const clean = String(keyword || '').trim();
+  if (!clean) return;
+  const norm = clean.toLowerCase();
+  const list = Array.isArray(seoDictionaryState.connectedKeywords) ? seoDictionaryState.connectedKeywords : [];
+  if (list.some(k => String(k).trim().toLowerCase() === norm)) {
+    seoDictionaryState.connectedKeywords = list.filter(k => String(k).trim().toLowerCase() !== norm);
+  } else {
+    seoDictionaryState.connectedKeywords = [...list, clean];
+  }
+  persistSeoDictionaryLocal();
+  renderSeoDictionaryTab();
+}
+
+function addDictionaryKeyword(rawKeyword, category = 'Ordbok') {
+  const kw = String(rawKeyword || '').trim();
+  if (!kw) return;
+  const norm = kw.toLowerCase();
+  if (typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher)) {
+    if (!seoKeywordCatcher.some(k => String(k.keyword || '').trim().toLowerCase() === norm)) {
+      seoKeywordCatcher.unshift({
+        id: `kw_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        keyword: kw,
+        category,
+        contentExists: 'yes',
+        contentType: 'Ordbok',
+        createdAt: new Date().toISOString()
+      });
+      if (typeof persistKwc === 'function') persistKwc();
+    }
+  }
+  if (!isKeywordConnectedToOrdbok(kw)) {
+    seoDictionaryState.connectedKeywords.push(kw);
+  }
+  persistSeoDictionaryLocal();
+  renderSeoDictionaryTab();
+  if (typeof showToast === 'function') showToast(`Connected "${kw}" to Ordbok`, 'success');
+}
+
+function addDictionaryPrompt(rawPrompt, topic = 'FAQ') {
+  const txt = String(rawPrompt || '').trim();
+  if (!txt) return;
+  const norm = txt.toLowerCase();
+  seoDictionaryState.prompts = Array.isArray(seoDictionaryState.prompts) ? seoDictionaryState.prompts : [];
+  if (!seoDictionaryState.prompts.some(p => String(p.text || '').trim().toLowerCase() === norm)) {
+    seoDictionaryState.prompts.unshift({
+      id: `faq_p_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      text: txt,
+      topic: String(topic || 'FAQ').trim(),
+      connectedToFaq: true
+    });
+    persistSeoDictionaryLocal();
+  }
+  renderSeoDictionaryTab();
+  if (typeof showToast === 'function') showToast('Added prompt to FAQ', 'success');
+}
+
+function removeDictionaryPrompt(promptId) {
+  seoDictionaryState.prompts = (seoDictionaryState.prompts || []).filter(p => String(p.id) !== String(promptId));
+  persistSeoDictionaryLocal();
+  renderSeoDictionaryTab();
+}
+
+function toggleDictionaryPromptConnection(promptId) {
+  const p = (seoDictionaryState.prompts || []).find(x => String(x.id) === String(promptId));
+  if (!p) return;
+  p.connectedToFaq = !p.connectedToFaq;
+  persistSeoDictionaryLocal();
+  renderSeoDictionaryTab();
+}
+
+async function syncSeoDictionaryPages() {
+  if (seoDictBusyScan) return;
+  const ordbokUrl = (document.getElementById('seo-dict-ordbok-url')?.value || seoDictionaryState.ordbokUrl || 'https://www.bxlogistics.no/ordbok').trim();
+  const faqUrl = (document.getElementById('seo-dict-faq-url')?.value || seoDictionaryState.faqUrl || 'https://www.bxlogistics.no/faq').trim();
+  seoDictionaryState.ordbokUrl = ordbokUrl;
+  seoDictionaryState.faqUrl = faqUrl;
+  persistSeoDictionaryLocal();
+
+  seoDictBusyScan = true;
+  renderSeoDictionaryTab();
+  try {
+    const res = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'dictionary_scan', ordbokUrl, faqUrl })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      if (typeof showToast === 'function') showToast(data?.error || 'Could not scan Ordbok & FAQ pages', 'error');
+      return;
+    }
+    seoDictionaryState.lastScan = {
+      ordbokTitle: data.ordbokTitle || 'Ordbok',
+      faqTitle: data.faqTitle || 'FAQ',
+      ordbokOk: Boolean(data.ordbokOk),
+      faqOk: Boolean(data.faqOk),
+      ordbokTerms: Array.isArray(data.ordbokTerms) ? data.ordbokTerms : [],
+      faqQuestions: Array.isArray(data.faqQuestions) ? data.faqQuestions : [],
+      ordbokText: String(data.ordbokText || ''),
+      faqText: String(data.faqText || ''),
+      scannedAt: data.scannedAt || new Date().toISOString()
+    };
+    persistSeoDictionaryLocal();
+    if (typeof showToast === 'function') {
+      showToast(`Synced ${seoDictionaryState.lastScan.ordbokTerms.length} Ordbok terms & ${seoDictionaryState.lastScan.faqQuestions.length} FAQ items`, 'success');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast('Scan request failed', 'error');
+  } finally {
+    seoDictBusyScan = false;
+    renderSeoDictionaryTab();
+  }
+}
+
+async function generateSeoDictionarySuggestions() {
+  if (seoDictBusyAi) return;
+  seoDictBusyAi = true;
+  renderSeoDictionaryTab();
+  try {
+    const apiKey = (typeof getSavedGeminiKeyForAssist === 'function' ? getSavedGeminiKeyForAssist() : '')
+      || (typeof getGeminiChatApiKey === 'function' ? getGeminiChatApiKey() : '');
+    const existingKeywords = (typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher))
+      ? seoKeywordCatcher.map(k => k.keyword).filter(Boolean)
+      : [];
+    const existingPrompts = (seoDictionaryState.prompts || []).map(p => p.text).filter(Boolean);
+    const scan = seoDictionaryState.lastScan || {};
+
+    const res = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'dictionary_suggest',
+        ordbokUrl: seoDictionaryState.ordbokUrl,
+        faqUrl: seoDictionaryState.faqUrl,
+        existingKeywords,
+        existingPrompts,
+        ordbokTerms: scan.ordbokTerms || [],
+        faqQuestions: scan.faqQuestions || [],
+        geminiApiKey: apiKey
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      if (typeof showToast === 'function') showToast(data?.error || 'Add a Gemini API key in Settings → APIs & Keys', 'error');
+      return;
+    }
+    seoDictionaryState.aiSuggestions = {
+      suggestedKeywords: Array.isArray(data.suggestedKeywords) ? data.suggestedKeywords : [],
+      suggestedPrompts: Array.isArray(data.suggestedPrompts) ? data.suggestedPrompts : [],
+      generatedAt: new Date().toISOString()
+    };
+    persistSeoDictionaryLocal();
+    if (typeof showToast === 'function') showToast('Generated AI keyword & prompt suggestions', 'success');
+  } catch (err) {
+    if (typeof showToast === 'function') showToast('AI suggestion request failed', 'error');
+  } finally {
+    seoDictBusyAi = false;
+    renderSeoDictionaryTab();
+  }
+}
+
+function acceptAiSuggestedKeyword(idx) {
+  const list = seoDictionaryState.aiSuggestions?.suggestedKeywords || [];
+  const item = list[idx];
+  if (!item) return;
+  addDictionaryKeyword(item.keyword, item.category || 'Ordbok');
+}
+
+function acceptAiSuggestedPrompt(idx) {
+  const list = seoDictionaryState.aiSuggestions?.suggestedPrompts || [];
+  const item = list[idx];
+  if (!item) return;
+  addDictionaryPrompt(item.prompt, item.topic || 'FAQ');
+}
+
+function renderSeoDictionaryTab() {
+  const root = document.getElementById('seo-tab-panel-dictionary');
+  if (!root) return;
+
+  const scan = seoDictionaryState.lastScan || {};
+  const ordbokTextLower = String(scan.ordbokText || '').toLowerCase();
+  const faqTextLower = String(scan.faqText || '').toLowerCase();
+  const ordbokTerms = Array.isArray(scan.ordbokTerms) ? scan.ordbokTerms : [];
+  const faqQuestions = Array.isArray(scan.faqQuestions) ? scan.faqQuestions : [];
+
+  const kwList = (typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher)) ? seoKeywordCatcher : [];
+  const prompts = Array.isArray(seoDictionaryState.prompts) ? seoDictionaryState.prompts : [];
+  const connectedKwCount = kwList.filter(k => isKeywordConnectedToOrdbok(k.keyword)).length;
+  const connectedPromptCount = prompts.filter(p => p.connectedToFaq).length;
+
+  const isFoundOnOrdbok = (kw) => {
+    const q = String(kw || '').trim().toLowerCase();
+    if (!q || !ordbokTextLower) return null;
+    return ordbokTextLower.includes(q);
+  };
+  const isFoundOnFaq = (promptTxt) => {
+    const q = String(promptTxt || '').trim().toLowerCase();
+    if (!q || !faqTextLower) return null;
+    if (faqTextLower.includes(q)) return true;
+    const words = q.replace(/[?.,!]/g, '').split(/\s+/).filter(w => w.length > 3);
+    if (!words.length) return false;
+    const hits = words.filter(w => faqTextLower.includes(w)).length;
+    return hits >= Math.ceil(words.length * 0.6);
+  };
+
+  const aiSug = seoDictionaryState.aiSuggestions || {};
+  const sugKeywords = Array.isArray(aiSug.suggestedKeywords) ? aiSug.suggestedKeywords : [];
+  const sugPrompts = Array.isArray(aiSug.suggestedPrompts) ? aiSug.suggestedPrompts : [];
+
+  root.innerHTML = `
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold tracking-tight text-slate-900">Dictionary &amp; FAQ Sync</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Connect SEO keywords to Ordbok, compare &amp; connect prompts to FAQ, and get AI suggestions.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="syncSeoDictionaryPages()" ${seoDictBusyScan ? 'disabled' : ''} class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors">
+            <span>${seoDictBusyScan ? 'Scanning…' : '↻ Scan Ordbok & FAQ'}</span>
+          </button>
+          <button type="button" onclick="generateSeoDictionarySuggestions()" ${seoDictBusyAi ? 'disabled' : ''} class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+            <span>✦</span>
+            <span>${seoDictBusyAi ? 'Generating AI Suggestions…' : 'AI Suggest Keywords & Prompts'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="p-3 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
+          <div class="flex items-center justify-between">
+            <label for="seo-dict-ordbok-url" class="text-[11px] font-semibold text-slate-700">Ordbok URL (Keywords)</label>
+            <a href="${escHomeHtml(seoDictionaryState.ordbokUrl)}" target="_blank" rel="noopener" class="text-[11px] text-indigo-600 hover:underline">Open ↗</a>
+          </div>
+          <input id="seo-dict-ordbok-url" type="url" value="${escHomeHtml(seoDictionaryState.ordbokUrl)}" onchange="seoDictionaryState.ordbokUrl=this.value;persistSeoDictionaryLocal()" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800" />
+        </div>
+        <div class="p-3 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
+          <div class="flex items-center justify-between">
+            <label for="seo-dict-faq-url" class="text-[11px] font-semibold text-slate-700">FAQ URL (Prompts)</label>
+            <a href="${escHomeHtml(seoDictionaryState.faqUrl)}" target="_blank" rel="noopener" class="text-[11px] text-indigo-600 hover:underline">Open ↗</a>
+          </div>
+          <input id="seo-dict-faq-url" type="url" value="${escHomeHtml(seoDictionaryState.faqUrl)}" onchange="seoDictionaryState.faqUrl=this.value;persistSeoDictionaryLocal()" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800" />
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Connected Keywords</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${connectedKwCount}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">of ${kwList.length} tracked keywords</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Ordbok Terms Found</div>
+        <div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${ordbokTerms.length || '—'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${scan.scannedAt ? 'Live scan' : 'Click Scan Ordbok & FAQ'}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">FAQ Prompts</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${connectedPromptCount}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${prompts.length} total prompts</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">FAQ Questions Found</div>
+        <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${faqQuestions.length || '—'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${scan.scannedAt ? 'Live scan' : 'Click Scan Ordbok & FAQ'}</div>
+      </div>
+    </div>
+
+    ${(sugKeywords.length || sugPrompts.length) ? `
+      <div class="rounded-2xl border border-indigo-200/80 bg-indigo-50/30 p-5 card-shadow space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">✦ AI Suggestions (Keywords &amp; Prompts to Add)</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Recommended additions based on your Ordbok and FAQ comparison.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200/80 bg-white p-4 space-y-2.5">
+            <div class="text-xs font-semibold text-slate-900">Suggested Keywords for Ordbok</div>
+            <div class="space-y-2">
+              ${sugKeywords.map((sk, idx) => `
+                <div class="p-2.5 rounded-lg border border-slate-100 bg-[#fbfcfd] flex items-start justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-slate-900">${escHomeHtml(sk.keyword)}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${escHomeHtml(sk.reason || '')}</div>
+                  </div>
+                  <button type="button" onclick="acceptAiSuggestedKeyword(${idx})" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium shrink-0">+ Add</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200/80 bg-white p-4 space-y-2.5">
+            <div class="text-xs font-semibold text-slate-900">Suggested Prompts for FAQ</div>
+            <div class="space-y-2">
+              ${sugPrompts.map((sp, idx) => `
+                <div class="p-2.5 rounded-lg border border-slate-100 bg-[#fbfcfd] flex items-start justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-slate-900">${escHomeHtml(sp.prompt)}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${escHomeHtml(sp.reason || '')}</div>
+                  </div>
+                  <button type="button" onclick="acceptAiSuggestedPrompt(${idx})" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium shrink-0">+ Add</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    ` : ''}
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- LEFT: KEYWORDS -> ORDBOK -->
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Keywords → Ordbok</h3>
+            <p class="text-[11px] text-slate-400">Connect keywords to <span class="font-medium text-slate-600">/ordbok</span> and verify coverage.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="seo-dict-new-kw" type="text" placeholder="Add keyword to Ordbok..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDictionaryKeyword(this.value);this.value='';}" class="flex-1 h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          <button type="button" onclick="const el=document.getElementById('seo-dict-new-kw');addDictionaryKeyword(el?.value);if(el)el.value='';" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add</button>
+        </div>
+
+        <div class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+          ${kwList.length ? kwList.map(k => {
+            const connected = isKeywordConnectedToOrdbok(k.keyword);
+            const found = isFoundOnOrdbok(k.keyword);
+            return `
+              <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-medium text-slate-900 truncate">${escHomeHtml(k.keyword)}</div>
+                  <div class="flex items-center gap-2 mt-0.5 text-[10px]">
+                    <span class="text-slate-400">${escHomeHtml(k.category || 'General')}</span>
+                    ${found === true ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">Found on Ordbok ✓</span>' : found === false ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">Missing on Ordbok</span>' : ''}
+                  </div>
+                </div>
+                <button type="button" onclick="toggleDictionaryKeywordConnection('${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}')" class="h-7 px-2.5 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${connected ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">
+                  ${connected ? '✓ Connected' : 'Connect'}
+                </button>
+              </div>
+            `;
+          }).join('') : `<div class="py-8 text-center text-xs text-slate-400">No keywords yet. Add one above or in Keyword Catcher.</div>`}
+        </div>
+      </div>
+
+      <!-- RIGHT: PROMPTS -> FAQ -->
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Prompts → FAQ Comparison</h3>
+            <p class="text-[11px] text-slate-400">Connect buyer &amp; AI prompts to <span class="font-medium text-slate-600">/faq</span> and spot gaps.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="seo-dict-new-prompt" type="text" placeholder="Add prompt / question for FAQ..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDictionaryPrompt(this.value);this.value='';}" class="flex-1 h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+          <button type="button" onclick="const el=document.getElementById('seo-dict-new-prompt');addDictionaryPrompt(el?.value);if(el)el.value='';" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add</button>
+        </div>
+
+        <div class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+          ${prompts.length ? prompts.map(p => {
+            const found = isFoundOnFaq(p.text);
+            return `
+              <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-medium text-slate-900">${escHomeHtml(p.text)}</div>
+                  <div class="flex items-center gap-2 mt-0.5 text-[10px]">
+                    <span class="text-slate-400">${escHomeHtml(p.topic || 'FAQ')}</span>
+                    ${found === true ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">Covered on FAQ ✓</span>' : found === false ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">Missing on FAQ</span>' : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="toggleDictionaryPromptConnection('${escHomeHtml(p.id)}')" class="h-7 px-2.5 rounded-lg border text-[11px] font-medium transition-colors ${p.connectedToFaq ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">
+                    ${p.connectedToFaq ? '✓ Connected' : 'Connect'}
+                  </button>
+                  <button type="button" onclick="removeDictionaryPrompt('${escHomeHtml(p.id)}')" class="text-xs text-slate-400 hover:text-rose-600 px-1">✕</button>
+                </div>
+              </div>
+            `;
+          }).join('') : `<div class="py-8 text-center text-xs text-slate-400">No FAQ prompts yet. Add one above or generate AI suggestions.</div>`}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 
 
 

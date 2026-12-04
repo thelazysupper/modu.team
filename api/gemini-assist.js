@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import * as cheerio from 'cheerio';
 
 function extractJsonBlock(rawText) {
   const txt = String(rawText || '').trim();
@@ -45,6 +46,71 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Use POST' });
 
   const body = req.body || {};
+  const action = String(body.action || '').trim();
+
+  if (action === 'dictionary_scan') {
+    const ordbokUrl = String(body.ordbokUrl || 'https://www.bxlogistics.no/ordbok').trim();
+    const faqUrl = String(body.faqUrl || 'https://www.bxlogistics.no/faq').trim();
+    const fetchPage = async (url) => {
+      try {
+        const r = await fetch(url, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ModuBot/1.0)' }
+        });
+        if (!r.ok) return { ok: false, error: `HTTP ${r.status}`, html: '' };
+        return { ok: true, html: await r.text() };
+      } catch (e) {
+        return { ok: false, error: e?.message || 'Fetch failed', html: '' };
+      }
+    };
+
+    const [ordbokRes, faqRes] = await Promise.all([fetchPage(ordbokUrl), fetchPage(faqUrl)]);
+    const extractTerms = (html) => {
+      if (!html) return { title: '', items: [], fullText: '' };
+      const $ = cheerio.load(html);
+      $('script, style, noscript, nav, footer').remove();
+      const title = ($('title').text() || $('h1').first().text() || '').trim();
+      const set = new Set();
+      $('h1, h2, h3, h4, dt, strong, a, li').each((_, el) => {
+        const t = $(el).text().replace(/\s+/g, ' ').trim();
+        if (t && t.length >= 2 && t.length <= 120) set.add(t);
+      });
+      const fullText = $('body').text().replace(/\s+/g, ' ').trim().slice(0, 25000);
+      return { title, items: Array.from(set).slice(0, 250), fullText };
+    };
+    const extractFaq = (html) => {
+      if (!html) return { title: '', items: [], fullText: '' };
+      const $ = cheerio.load(html);
+      $('script, style, noscript, nav, footer').remove();
+      const title = ($('title').text() || $('h1').first().text() || '').trim();
+      const set = new Set();
+      $('h1, h2, h3, h4, summary, dt, button, [role="button"], strong, p').each((_, el) => {
+        const t = $(el).text().replace(/\s+/g, ' ').trim();
+        if (t && t.length >= 6 && t.length <= 200 && (t.endsWith('?') || $(el).is('h2,h3,h4,summary,dt'))) {
+          set.add(t);
+        }
+      });
+      const fullText = $('body').text().replace(/\s+/g, ' ').trim().slice(0, 25000);
+      return { title, items: Array.from(set).slice(0, 250), fullText };
+    };
+
+    const ordbok = extractTerms(ordbokRes.html);
+    const faq = extractFaq(faqRes.html);
+    return res.status(200).json({
+      ok: true,
+      ordbokUrl,
+      faqUrl,
+      ordbokOk: ordbokRes.ok,
+      faqOk: faqRes.ok,
+      ordbokTitle: ordbok.title,
+      faqTitle: faq.title,
+      ordbokTerms: ordbok.items,
+      faqQuestions: faq.items,
+      ordbokText: ordbok.fullText,
+      faqText: faq.fullText,
+      scannedAt: new Date().toISOString()
+    });
+  }
+
   const apiKey = String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(400).json({
@@ -52,8 +118,6 @@ export default async function handler(req, res) {
       error: 'Missing GEMINI_API_KEY. Set it in Vercel env vars or in AEO → Live Gemini Scan.'
     });
   }
-
-  const action = String(body.action || '').trim();
 
   if (action === 'enrich_competitor') {
     const query = String(body.website || body.name || '').trim();
@@ -266,6 +330,49 @@ Provide 4 contentSuggestions and 3 insights.`;
       ok: true,
       model: result.model,
       reply: result.text || ''
+    });
+  }
+
+  if (action === 'dictionary_suggest') {
+    const ordbokUrl = String(body.ordbokUrl || 'https://www.bxlogistics.no/ordbok').trim();
+    const faqUrl = String(body.faqUrl || 'https://www.bxlogistics.no/faq').trim();
+    const existingKeywords = Array.isArray(body.existingKeywords) ? body.existingKeywords.slice(0, 60) : [];
+    const existingPrompts = Array.isArray(body.existingPrompts) ? body.existingPrompts.slice(0, 60) : [];
+    const ordbokTerms = Array.isArray(body.ordbokTerms) ? body.ordbokTerms.slice(0, 80) : [];
+    const faqQuestions = Array.isArray(body.faqQuestions) ? body.faqQuestions.slice(0, 80) : [];
+
+    const prompt = `You are a Norwegian B2B logistics & WMS SEO/AEO strategist for BxLogistics (${ordbokUrl} and ${faqUrl}).
+Compare the Ordbok (Dictionary) terms against the FAQ questions and existing tracked keywords/prompts:
+- Existing tracked keywords: ${JSON.stringify(existingKeywords)}
+- Existing tracked prompts: ${JSON.stringify(existingPrompts)}
+- Live Ordbok terms found: ${JSON.stringify(ordbokTerms)}
+- Live FAQ questions found: ${JSON.stringify(faqQuestions)}
+
+Suggest:
+1. 6 high-value logistics/WMS keywords missing from Ordbok or that should be connected to ${ordbokUrl}.
+2. 6 high-intent customer/AI search prompts missing from FAQ or that should be added to ${faqUrl}.
+
+Return ONLY valid JSON with this exact shape:
+{
+  "suggestedKeywords": [
+    { "keyword": "Norwegian or English term", "category": "WMS & Lager", "reason": "1 concise sentence why to add to Ordbok" }
+  ],
+  "suggestedPrompts": [
+    { "prompt": "Natural question a buyer or AI user asks", "topic": "FAQ Topic", "reason": "1 concise sentence why to add to FAQ" }
+  ]
+}`;
+
+    const result = await runInteraction(prompt, apiKey, true);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+    const parsed = extractJsonBlock(result.text);
+    if (!parsed) {
+      return res.status(502).json({ ok: false, error: 'Could not parse AI suggestions from Gemini.' });
+    }
+    return res.status(200).json({
+      ok: true,
+      model: result.model,
+      suggestedKeywords: Array.isArray(parsed.suggestedKeywords) ? parsed.suggestedKeywords.slice(0, 8) : [],
+      suggestedPrompts: Array.isArray(parsed.suggestedPrompts) ? parsed.suggestedPrompts.slice(0, 8) : []
     });
   }
 
