@@ -25123,6 +25123,8 @@ async function syncSeoDictionaryPages() {
       faqQuestions: Array.isArray(data.faqQuestions) ? data.faqQuestions : [],
       ordbokText: String(data.ordbokText || ''),
       faqText: String(data.faqText || ''),
+      ordbokSeo: data.ordbokSeo || null,
+      faqSeo: data.faqSeo || null,
       scannedAt: data.scannedAt || new Date().toISOString()
     };
     persistSeoDictionaryLocal();
@@ -25198,6 +25200,39 @@ function acceptAiSuggestedPrompt(idx) {
   addDictionaryPrompt(item.prompt, item.topic || 'FAQ');
 }
 
+function getDictionaryTrafficInsights() {
+  const out = { ordbokViews: 0, faqViews: 0, ordbokAvgSec: 0, faqAvgSec: 0, langs: [], hasData: false };
+  try {
+    let dictHost = '';
+    try { dictHost = new URL(seoDictionaryState.ordbokUrl || '').hostname.toLowerCase().replace(/^www\./, ''); } catch {}
+    const dom = dictHost
+      || ((typeof activeTrafficDomain !== 'undefined' && activeTrafficDomain) ? activeTrafficDomain : '')
+      || (workspaceSettings?.website || 'bxlogistics.no').replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0];
+    const cache = (typeof trafficLiveCache === 'object' && trafficLiveCache)
+      ? (trafficLiveCache[`${dom}|30d`] || trafficLiveCache[`${dom}|14d`] || trafficLiveCache[`${dom}|7d`])
+      : null;
+    const pages = Array.isArray(cache?.topPages) ? cache.topPages : (Array.isArray(cache?.pages) ? cache.pages : []);
+    pages.forEach(pg => {
+      const p = String(pg.path || '').toLowerCase();
+      if (p.includes('/ordbok')) {
+        out.ordbokViews += Number(pg.views || pg.pageviews || 0);
+        out.ordbokAvgSec = Number(pg.avgDuration || pg.avgSec || out.ordbokAvgSec || 0);
+        out.hasData = true;
+      }
+      if (p.includes('/faq')) {
+        out.faqViews += Number(pg.views || pg.pageviews || 0);
+        out.faqAvgSec = Number(pg.avgDuration || pg.avgSec || out.faqAvgSec || 0);
+        out.hasData = true;
+      }
+    });
+    if (Array.isArray(cache?.languages)) {
+      out.langs = cache.languages.slice(0, 4);
+      if (out.langs.length) out.hasData = true;
+    }
+  } catch {}
+  return out;
+}
+
 function renderSeoDictionaryTab() {
   const root = document.getElementById('seo-tab-panel-dictionary');
   if (!root) return;
@@ -25207,6 +25242,8 @@ function renderSeoDictionaryTab() {
   const faqTextLower = String(scan.faqText || '').toLowerCase();
   const ordbokTerms = Array.isArray(scan.ordbokTerms) ? scan.ordbokTerms : [];
   const faqQuestions = Array.isArray(scan.faqQuestions) ? scan.faqQuestions : [];
+  const ordbokSeo = scan.ordbokSeo || null;
+  const faqSeo = scan.faqSeo || null;
 
   const kwList = (typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher)) ? seoKeywordCatcher : [];
   const prompts = Array.isArray(seoDictionaryState.prompts) ? seoDictionaryState.prompts : [];
@@ -25228,6 +25265,41 @@ function renderSeoDictionaryTab() {
     return hits >= Math.ceil(words.length * 0.6);
   };
 
+  // 1. Gap Matrix calculations
+  const allPromptTextsLower = [
+    ...prompts.map(p => String(p.text || '').toLowerCase()),
+    ...faqQuestions.map(q => String(q || '').toLowerCase())
+  ];
+  const ordbokWithoutFaq = kwList
+    .filter(k => isKeywordConnectedToOrdbok(k.keyword) || isFoundOnOrdbok(k.keyword) === true)
+    .filter(k => {
+      const kwLow = String(k.keyword || '').trim().toLowerCase();
+      return kwLow && !allPromptTextsLower.some(pt => pt.includes(kwLow));
+    })
+    .slice(0, 6);
+
+  const connectedOrScannedKwLower = [
+    ...kwList.filter(k => isKeywordConnectedToOrdbok(k.keyword)).map(k => String(k.keyword || '').trim().toLowerCase()),
+    ...ordbokTerms.map(t => String(t || '').trim().toLowerCase())
+  ].filter(Boolean);
+
+  const faqWithoutOrdbok = prompts
+    .filter(p => {
+      const pLow = String(p.text || '').toLowerCase();
+      return !connectedOrScannedKwLower.some(kw => kw.length >= 3 && pLow.includes(kw));
+    })
+    .slice(0, 6);
+
+  const missingBothCatcher = kwList
+    .filter(k => {
+      const kwLow = String(k.keyword || '').trim().toLowerCase();
+      const inOrdbok = isKeywordConnectedToOrdbok(k.keyword) || isFoundOnOrdbok(k.keyword) === true;
+      const inFaq = allPromptTextsLower.some(pt => pt.includes(kwLow));
+      return !inOrdbok && !inFaq;
+    })
+    .slice(0, 6);
+
+  const trafficInfo = getDictionaryTrafficInsights();
   const aiSug = seoDictionaryState.aiSuggestions || {};
   const sugKeywords = Array.isArray(aiSug.suggestedKeywords) ? aiSug.suggestedKeywords : [];
   const sugPrompts = Array.isArray(aiSug.suggestedPrompts) ? aiSug.suggestedPrompts : [];
@@ -25237,7 +25309,7 @@ function renderSeoDictionaryTab() {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-bold tracking-tight text-slate-900">Dictionary &amp; FAQ Sync</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Connect SEO keywords to Ordbok, compare &amp; connect prompts to FAQ, and get AI suggestions.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Connect SEO keywords to Ordbok, compare &amp; connect prompts to FAQ, spot gaps, and get AI suggestions.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="syncSeoDictionaryPages()" ${seoDictBusyScan ? 'disabled' : ''} class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors">
@@ -25288,6 +25360,139 @@ function renderSeoDictionaryTab() {
         <div class="text-[11px] font-medium text-slate-500">FAQ Questions Found</div>
         <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${faqQuestions.length || '—'}</div>
         <div class="text-[11px] text-slate-400 mt-0.5">${scan.scannedAt ? 'Live scan' : 'Click Scan Ordbok & FAQ'}</div>
+      </div>
+    </div>
+
+    <!-- 1. GAP MATRIX (MANGLER & KRYSS-SJEKK) -->
+    <div id="seo-dict-gap-matrix" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Mangler &amp; Kryss-sjekk (Gap Matrix)</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Content gaps between Ordbok, FAQ, and your Keyword Catcher list.</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+        <div class="rounded-xl border border-slate-200/70 bg-[#fbfcfd] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-800">Ord i Ordbok uten FAQ</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${ordbokWithoutFaq.length}</span>
+          </div>
+          <div class="space-y-1.5">
+            ${ordbokWithoutFaq.length ? ordbokWithoutFaq.map(k => `
+              <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-100">
+                <span class="truncate font-medium text-slate-800">${escHomeHtml(k.keyword)}</span>
+                <button type="button" onclick="addDictionaryPrompt('Hva er ${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}?', '${escHomeHtml(k.category || 'Ordbok').replace(/'/g, '&#39;')}')" class="text-[10px] font-semibold text-indigo-600 hover:underline shrink-0">+ FAQ</button>
+              </div>
+            `).join('') : `<div class="text-[11px] text-slate-400 py-2">All Ordbok terms have matching FAQ prompts.</div>`}
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200/70 bg-[#fbfcfd] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-800">FAQ uten Ordbok-begrep</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${faqWithoutOrdbok.length}</span>
+          </div>
+          <div class="space-y-1.5">
+            ${faqWithoutOrdbok.length ? faqWithoutOrdbok.map(p => `
+              <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-100">
+                <span class="truncate text-slate-700">${escHomeHtml(p.text)}</span>
+                <button type="button" onclick="addDictionaryKeyword('${escHomeHtml(p.topic || 'WMS').replace(/'/g, '&#39;')}', 'Ordbok')" class="text-[10px] font-semibold text-indigo-600 hover:underline shrink-0">+ Ordbok</button>
+              </div>
+            `).join('') : `<div class="text-[11px] text-slate-400 py-2">All FAQ prompts map to Ordbok terms.</div>`}
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200/70 bg-[#fbfcfd] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-800">Søkeord som mangler begge</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold">${missingBothCatcher.length}</span>
+          </div>
+          <div class="space-y-1.5">
+            ${missingBothCatcher.length ? missingBothCatcher.map(k => `
+              <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-100">
+                <span class="truncate font-medium text-slate-800">${escHomeHtml(k.keyword)}</span>
+                <div class="inline-flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="addDictionaryKeyword('${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}', '${escHomeHtml(k.category || 'Ordbok').replace(/'/g, '&#39;')}')" class="text-[10px] font-semibold text-slate-700 hover:underline">+ Ordbok</button>
+                  <button type="button" onclick="addDictionaryPrompt('Hva er ${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}?', '${escHomeHtml(k.category || 'FAQ').replace(/'/g, '&#39;')}')" class="text-[10px] font-semibold text-indigo-600 hover:underline">+ FAQ</button>
+                </div>
+              </div>
+            `).join('') : `<div class="text-[11px] text-slate-400 py-2">No unaddressed keywords in Keyword Catcher.</div>`}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. ON-PAGE SEO & SCHEMA CHECK + 3. ANONYMOUS TRAFFIC & LANGUAGE INSIGHTS -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div id="seo-dict-quality-card" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">On-Page SEO &amp; Schema Check</h3>
+            <p class="text-[11px] text-slate-400">JSON-LD structured data, word count &amp; internal links on /ordbok and /faq.</p>
+          </div>
+        </div>
+        ${(ordbokSeo || faqSeo) ? `
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-xl border border-slate-200/70 bg-[#fbfcfd] space-y-1.5">
+              <div class="font-semibold text-slate-900">/ordbok</div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">DefinedTerm Schema</span>
+                <span class="font-semibold ${ordbokSeo?.hasDictSchema ? 'text-emerald-600' : 'text-amber-600'}">${ordbokSeo?.hasDictSchema ? 'Found ✓' : 'Missing'}</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Word Count</span>
+                <span class="font-semibold text-slate-800 tabular-nums">${(ordbokSeo?.wordCount || 0).toLocaleString('en-US')}</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Internal Links</span>
+                <span class="font-semibold text-slate-800 tabular-nums">${ordbokSeo?.internalLinksCount || 0}</span>
+              </div>
+            </div>
+            <div class="p-3 rounded-xl border border-slate-200/70 bg-[#fbfcfd] space-y-1.5">
+              <div class="font-semibold text-slate-900">/faq</div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">FAQPage Schema</span>
+                <span class="font-semibold ${faqSeo?.hasFaqSchema ? 'text-emerald-600' : 'text-amber-600'}">${faqSeo?.hasFaqSchema ? 'Found ✓' : 'Missing'}</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Word Count</span>
+                <span class="font-semibold text-slate-800 tabular-nums">${(faqSeo?.wordCount || 0).toLocaleString('en-US')}</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Internal Links</span>
+                <span class="font-semibold text-slate-800 tabular-nums">${faqSeo?.internalLinksCount || 0}</span>
+              </div>
+            </div>
+          </div>
+        ` : `<div class="py-6 text-center text-xs text-slate-400">Click <span class="font-semibold text-slate-700">↻ Scan Ordbok &amp; FAQ</span> to inspect schemas, word count, and internal links.</div>`}
+      </div>
+
+      <div id="seo-dict-traffic-card" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Anonymous Traffic &amp; Language</h3>
+            <p class="text-[11px] text-slate-400">Cookieless traffic &amp; visitor language signals for /ordbok and /faq.</p>
+          </div>
+          <button type="button" onclick="openApp('traffic')" class="text-[11px] font-medium text-indigo-600 hover:underline">Open Traffic →</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl border border-slate-200/70 bg-[#fbfcfd]">
+            <div class="text-[11px] text-slate-500">/ordbok Views</div>
+            <div class="text-lg font-bold text-slate-900 tabular-nums mt-0.5">${trafficInfo.hasData ? trafficInfo.ordbokViews : '—'}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${trafficInfo.ordbokAvgSec ? `${trafficInfo.ordbokAvgSec}s avg read` : 'Cookieless metric'}</div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200/70 bg-[#fbfcfd]">
+            <div class="text-[11px] text-slate-500">/faq Views</div>
+            <div class="text-lg font-bold text-slate-900 tabular-nums mt-0.5">${trafficInfo.hasData ? trafficInfo.faqViews : '—'}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${trafficInfo.faqAvgSec ? `${trafficInfo.faqAvgSec}s avg read` : 'Cookieless metric'}</div>
+          </div>
+        </div>
+        ${trafficInfo.langs.length ? `
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-[11px] text-slate-400">Visitor Languages:</span>
+            ${trafficInfo.langs.map(l => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-medium">${escHomeHtml(l.lang || l.name)}: ${escHomeHtml(String(l.count || l.pct || ''))}</span>`).join('')}
+          </div>
+        ` : ''}
       </div>
     </div>
 

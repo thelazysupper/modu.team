@@ -93,8 +93,42 @@ export default async function handler(req, res) {
       return { title, items: Array.from(set).slice(0, 250), fullText };
     };
 
+    const inspectSeoMeta = (html, baseUrl) => {
+      if (!html) return { schemas: [], hasFaqSchema: false, hasDictSchema: false, wordCount: 0, internalLinksCount: 0 };
+      const $ = cheerio.load(html);
+      const schemas = [];
+      $('script[type="application/ld+json"]').each((_, el) => {
+        const raw = $(el).html() || '';
+        const matches = raw.match(/"@type"\s*:\s*"([^"]+)"/g) || [];
+        matches.forEach(m => {
+          const t = m.replace(/.*"@type"\s*:\s*"([^"]+)".*/, '$1');
+          if (t && !schemas.includes(t)) schemas.push(t);
+        });
+      });
+      let host = '';
+      try { host = new URL(baseUrl).hostname.replace(/^www\./, ''); } catch {}
+      let internalLinksCount = 0;
+      $('a[href]').each((_, el) => {
+        const href = String($(el).attr('href') || '').trim();
+        if (!href || href.startsWith('#')) return;
+        if (href.startsWith('/') || (host && href.includes(host))) internalLinksCount += 1;
+      });
+      $('script, style, noscript, nav, footer').remove();
+      const bodyTxt = $('body').text().replace(/\s+/g, ' ').trim();
+      const wordCount = bodyTxt ? bodyTxt.split(/\s+/).length : 0;
+      return {
+        schemas,
+        hasFaqSchema: schemas.some(s => /FAQPage/i.test(s)),
+        hasDictSchema: schemas.some(s => /DefinedTerm/i.test(s)),
+        wordCount,
+        internalLinksCount
+      };
+    };
+
     const ordbok = extractTerms(ordbokRes.html);
     const faq = extractFaq(faqRes.html);
+    const ordbokSeo = inspectSeoMeta(ordbokRes.html, ordbokUrl);
+    const faqSeo = inspectSeoMeta(faqRes.html, faqUrl);
     return res.status(200).json({
       ok: true,
       ordbokUrl,
@@ -107,6 +141,8 @@ export default async function handler(req, res) {
       faqQuestions: faq.items,
       ordbokText: ordbok.fullText,
       faqText: faq.fullText,
+      ordbokSeo,
+      faqSeo,
       scannedAt: new Date().toISOString()
     });
   }
