@@ -23514,6 +23514,7 @@ const NOTE_SLASH_COMMANDS = [
   { id: 'numbered', label: 'Numbered List', desc: 'Create a numbered list', icon: '1.' },
   { id: 'quote', label: 'Quote / Callout', desc: 'Highlight an important note', icon: '❝' },
   { id: 'table', label: 'Table', desc: 'Insert a 3×3 editable table', icon: '⊞' },
+  { id: 'image', label: 'Image', desc: 'Upload or insert an image', icon: '🖼' },
   { id: 'divider', label: 'Divider', desc: 'Visually divide sections', icon: '—' },
   { id: 'date', label: 'Today’s Date', desc: 'Insert current date', icon: '📅' },
   { id: 'connect', label: 'Connect Property', desc: 'Link an Event, Campaign, Contact, or Competitor', icon: '🔗' }
@@ -23675,6 +23676,7 @@ function syncActiveNoteBody() {
   note.contentHtml = editor.innerHTML;
   note.updatedAt = new Date().toISOString();
   persistNotesLocal();
+  if (typeof updateNoteWordCount === 'function') updateNoteWordCount();
 }
 
 function connectPropertyToNote(noteId, propJsonEncoded) {
@@ -23879,6 +23881,10 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
     openNotePropertyPicker();
     return;
   }
+  if (cmdId === 'image') {
+    triggerNoteImageUpload();
+    return;
+  }
   if (cmdId === 'p' || cmdId === 'h1' || cmdId === 'h2' || cmdId === 'h3') {
     document.execCommand('formatBlock', false, cmdId.toUpperCase());
   } else if (cmdId === 'bullet') {
@@ -23898,6 +23904,88 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
     document.execCommand('insertHTML', false, '<table class="w-full border-collapse border border-slate-200 my-3 text-xs"><thead><tr class="bg-slate-50"><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 1</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 2</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 3</th></tr></thead><tbody><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr></tbody></table><p><br></p>');
   }
   syncActiveNoteBody();
+}
+
+function triggerNoteImageUpload() {
+  const sel = window.getSelection();
+  const editor = document.getElementById('note-editor-body');
+  if (sel && sel.rangeCount && editor && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+    savedNoteSelectionRange = sel.getRangeAt(0).cloneRange();
+  }
+  document.getElementById('note-image-file-input')?.click();
+}
+
+function insertNoteImageFiles(fileList) {
+  const editor = document.getElementById('note-editor-body');
+  if (!editor || !fileList || !fileList.length) return;
+  const files = Array.from(fileList).filter(f => f.type && f.type.startsWith('image/'));
+  if (!files.length) {
+    if (typeof showToast === 'function') showToast('Please select an image file (PNG, JPG, WebP, GIF)', 'info');
+    return;
+  }
+
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (!dataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        let finalSrc = dataUrl;
+        const maxW = 1200;
+        if (img.width > maxW) {
+          try {
+            const canvas = document.createElement('canvas');
+            const scale = maxW / img.width;
+            canvas.width = maxW;
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            finalSrc = canvas.toDataURL('image/jpeg', 0.88);
+          } catch {}
+        }
+        restoreNoteSelectionRange();
+        const imgHtml = `<p class="my-3"><img src="${finalSrc}" alt="${escHomeHtml(file.name || 'Image')}" class="max-w-full rounded-xl border border-slate-200 shadow-xs" /></p><p><br></p>`;
+        document.execCommand('insertHTML', false, imgHtml);
+        syncActiveNoteBody();
+      };
+      img.onerror = () => {
+        restoreNoteSelectionRange();
+        const imgHtml = `<p class="my-3"><img src="${dataUrl}" alt="${escHomeHtml(file.name || 'Image')}" class="max-w-full rounded-xl border border-slate-200 shadow-xs" /></p><p><br></p>`;
+        document.execCommand('insertHTML', false, imgHtml);
+        syncActiveNoteBody();
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function handleNoteEditorPaste(e) {
+  const items = e?.clipboardData?.items ? Array.from(e.clipboardData.items) : [];
+  const imgFiles = items.filter(it => it.type && it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
+  if (imgFiles.length) {
+    e.preventDefault();
+    insertNoteImageFiles(imgFiles);
+  }
+}
+
+function handleNoteEditorDrop(e) {
+  const files = e?.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+  const imgFiles = files.filter(f => f.type && f.type.startsWith('image/'));
+  if (imgFiles.length) {
+    e.preventDefault();
+    insertNoteImageFiles(imgFiles);
+  }
+}
+
+function updateNoteWordCount() {
+  const el = document.getElementById('note-word-count');
+  const editor = document.getElementById('note-editor-body');
+  if (!el || !editor) return;
+  const txt = (editor.innerText || '').trim();
+  const words = txt ? txt.split(/\s+/).length : 0;
+  el.textContent = `${words} word${words === 1 ? '' : 's'}`;
 }
 
 let savedNoteSelectionRange = null;
@@ -24289,7 +24377,9 @@ function renderNoteDetailView() {
         </div>
       </div>
 
-      <div class="px-6 py-2 bg-[#fbfcfd] border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <input id="note-image-file-input" type="file" accept="image/*" multiple class="hidden" onchange="insertNoteImageFiles(this.files);this.value='';" />
+
+      <div class="sticky top-0 z-20 px-6 py-2 bg-[#fbfcfd]/95 backdrop-blur-xs border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-1">
           <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('bold')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-bold text-slate-700" title="Bold">B</button>
           <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('italic')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 italic text-slate-700" title="Italic">I</button>
@@ -24305,6 +24395,7 @@ function renderNoteDetailView() {
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('table', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">⊞ Table</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('quote', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">❝ Quote</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('divider', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">— Divider</button>
+          <button type="button" id="note-toolbar-image-btn" onmousedown="event.preventDefault();triggerNoteImageUpload()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1" title="Insert Image">🖼 <span>Image</span></button>
           <span class="w-px h-4 bg-slate-200 mx-1"></span>
           <div class="relative">
             <button
@@ -24326,7 +24417,7 @@ function renderNoteDetailView() {
             </div>
           </div>
         </div>
-        <span class="text-[11px] text-slate-400">Select text to style · Type <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono">/</kbd> for smart commands</span>
+        <span class="text-[11px] text-slate-400">Select text to style · Paste/drop images · Type <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono">/</kbd></span>
       </div>
 
       <div class="relative p-6">
@@ -24337,7 +24428,10 @@ function renderNoteDetailView() {
           onkeydown="handleNoteEditorKeydown(event)"
           onmouseup="updateNoteSelectionToolbar()"
           onkeyup="updateNoteSelectionToolbar()"
-          class="min-h-[380px] text-sm text-slate-800 leading-relaxed focus:outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:my-2.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_blockquote]:border-l-4 [&_blockquote]:border-indigo-400 [&_blockquote]:bg-slate-50 [&_blockquote]:px-3.5 [&_blockquote]:py-2 [&_blockquote]:my-3 [&_blockquote]:text-slate-700 [&_hr]:my-4 [&_hr]:border-slate-200"
+          onpaste="handleNoteEditorPaste(event)"
+          ondragover="event.preventDefault()"
+          ondrop="handleNoteEditorDrop(event)"
+          class="min-h-[420px] text-sm text-slate-800 leading-relaxed focus:outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:my-2.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_blockquote]:border-l-4 [&_blockquote]:border-indigo-400 [&_blockquote]:bg-slate-50 [&_blockquote]:px-3.5 [&_blockquote]:py-2 [&_blockquote]:my-3 [&_blockquote]:text-slate-700 [&_hr]:my-4 [&_hr]:border-slate-200 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:border [&_img]:border-slate-200 [&_img]:my-3"
         >${note.contentHtml || '<p><br></p>'}</div>
 
         <div id="note-selection-toolbar" class="hidden absolute z-50 flex items-center gap-0.5 px-1.5 py-1 rounded-xl border border-slate-200 bg-white shadow-xl text-xs">
@@ -24393,10 +24487,16 @@ function renderNoteDetailView() {
 
         <div id="note-slash-menu" class="hidden absolute w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"></div>
       </div>
+
+      <div class="px-6 py-2 border-t border-slate-100 bg-[#fbfcfd] flex items-center justify-between text-[11px] text-slate-400">
+        <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Saved automatically</span></span>
+        <span id="note-word-count" class="tabular-nums">0 words</span>
+      </div>
     </div>
   `;
 
   renderNotePropertiesBar(note);
+  updateNoteWordCount();
 }
 
 function renderNotesView() {
