@@ -16,16 +16,45 @@
   var domain = (customDomain || window.location.hostname || '').toLowerCase().replace(/^www\./, '');
   if (!domain) return;
 
-  var sidKey = '_modu_sid';
-  var sid = '';
-  try {
-    sid = sessionStorage.getItem(sidKey) || '';
-    if (!sid) {
-      sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      sessionStorage.setItem(sidKey, sid);
+  var sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+  function getSafeSearch() {
+    try {
+      var raw = window.location.search || '';
+      if (!raw) return '';
+      var inParams = new URLSearchParams(raw);
+      var outParams = new URLSearchParams();
+      var allowed = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid', 'msclkid', 'ttclid'];
+      for (var i = 0; i < allowed.length; i++) {
+        var k = allowed[i];
+        var v = inParams.get(k);
+        if (v) outParams.set(k, String(v).slice(0, 100));
+      }
+      var qs = outParams.toString();
+      return qs ? ('?' + qs) : '';
+    } catch (e) {
+      return '';
     }
-  } catch (e) {
-    sid = Math.random().toString(36).slice(2);
+  }
+
+  function getPageLoadMs() {
+    try {
+      if (window.performance && performance.getEntriesByType) {
+        var nav = performance.getEntriesByType('navigation')[0];
+        if (nav && nav.domContentLoadedEventEnd > 0) {
+          return Math.min(60000, Math.round(nav.domContentLoadedEventEnd));
+        }
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  function getShortLang() {
+    try {
+      return String(navigator.language || '').split('-')[0].toLowerCase().slice(0, 4);
+    } catch (e) {
+      return '';
+    }
   }
 
   var startTs = Date.now();
@@ -174,8 +203,10 @@
       path: window.location.pathname || '/',
       title: document.title || '',
       referrer: document.referrer || '',
-      search: window.location.search || '',
+      search: getSafeSearch(),
       device: getDeviceType(),
+      lang: getShortLang(),
+      loadMs: getPageLoadMs(),
       sid: sid
     });
   }

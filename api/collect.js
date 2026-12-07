@@ -80,7 +80,8 @@ export default async function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '0.0.0.0').split(',')[0].trim();
   const ua = String(req.headers['user-agent'] || '');
   const dayKey = new Date().toISOString().slice(0, 10);
-  const visitorId = crypto.createHash('sha256').update(`${ip}|${ua}|${domain}|${dayKey}`).digest('hex').slice(0, 24);
+  const dailySalt = String(process.env.VISITOR_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || 'modu-daily-salt');
+  const visitorId = crypto.createHash('sha256').update(`${dailySalt}|${ip}|${ua}|${domain}|${dayKey}`).digest('hex').slice(0, 24);
 
   const { channel, refHost } = classifyTrafficChannel(body.referrer, body.search, domain);
   const durationSec = eventType === 'duration'
@@ -202,10 +203,25 @@ async function resolveIpCompany(ip) {
 
   let meta = null;
   if (eventType === 'pageview') {
-    const companyMeta = await resolveIpCompany(ip);
-    if (companyMeta && companyMeta.org) {
-      meta = companyMeta;
+    const pvMeta = {};
+    if (process.env.ENABLE_IP_COMPANY_LOOKUP === 'true') {
+      const companyMeta = await resolveIpCompany(ip);
+      if (companyMeta && companyMeta.org) {
+        Object.assign(pvMeta, companyMeta);
+      }
     }
+    const lang = String(body.lang || '').replace(/[^a-z]/gi, '').toLowerCase().slice(0, 4);
+    const loadMs = Math.max(0, Math.min(60000, Math.round(Number(body.loadMs) || 0)));
+    if (lang) pvMeta.lang = lang;
+    if (loadMs > 0) pvMeta.loadMs = loadMs;
+    try {
+      const sp = new URLSearchParams(String(body.search || '').replace(/^\?/, ''));
+      const utmSource = (sp.get('utm_source') || '').trim().slice(0, 60);
+      const utmCampaign = (sp.get('utm_campaign') || '').trim().slice(0, 80);
+      if (utmSource) pvMeta.utmSource = utmSource;
+      if (utmCampaign) pvMeta.utmCampaign = utmCampaign;
+    } catch {}
+    if (Object.keys(pvMeta).length) meta = pvMeta;
   } else if (eventType === 'click' || eventType === 'rage_click' || eventType === 'dead_click') {
     const x = Math.max(0, Math.min(100, Math.round((Number(body.x) || 0) * 10) / 10));
     const y = Math.max(0, Math.min(100, Math.round((Number(body.y) || 0) * 10) / 10));
