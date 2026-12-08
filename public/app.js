@@ -348,6 +348,15 @@ const apps = [
     actionType: 'open'
   },
   {
+    id: 'timeline',
+    groupId: 1,
+    title: 'Timeline',
+    status: 'Active',
+    description: 'Interactive marketing timeline across campaigns, events, content, and milestones by year, quarter, or month.',
+    illustration: illustrations.channels,
+    actionType: 'open'
+  },
+  {
     id: 'events',
     groupId: 1,
     title: 'Events',
@@ -887,7 +896,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-timeline', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -3952,6 +3961,10 @@ function openApp(appId) {
     if (typeof closeCampaignDetail === 'function') closeCampaignDetail(true);
     else if (typeof renderCampaignsView === 'function') renderCampaignsView();
     syncRouteUrl('/campaigns');
+  } else if (appId === 'timeline') {
+    document.getElementById('view-timeline')?.classList.remove('hidden');
+    if (typeof renderTimelineView === 'function') renderTimelineView();
+    syncRouteUrl('/timeline');
   } else if (appId === 'events') {
     document.getElementById('view-events')?.classList.remove('hidden');
     if (typeof renderEventsView === 'function') renderEventsView();
@@ -21819,31 +21832,130 @@ function renderCampaignsView() {
   `;
 }
 
-function buildCampaignTimelineHtml(activeCamp, yr) {
+const TIMELINE_MILESTONES_KEY = 'modu_timeline_milestones_v1';
+let timelineState = {
+  year: String((typeof budgetYear !== 'undefined' && budgetYear) ? budgetYear : new Date().getFullYear()),
+  granularity: 'year',
+  quarter: Math.floor(new Date().getMonth() / 3) + 1,
+  month: new Date().getMonth(),
+  filter: 'all',
+  selectedId: null,
+  milestones: (() => {
+    try {
+      const raw = window.localStorage.getItem(TIMELINE_MILESTONES_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  })()
+};
+
+function persistTimelineMilestones() {
+  try {
+    window.localStorage.setItem(TIMELINE_MILESTONES_KEY, JSON.stringify(timelineState.milestones || []));
+  } catch {}
+}
+
+function setTimelineYear(yr, rerenderCampaign = false) {
+  timelineState.year = String(yr || '2026');
+  if (rerenderCampaign) {
+    activeCampaignYear = timelineState.year;
+    renderCampaignDetailView();
+  } else {
+    renderTimelineView();
+  }
+}
+
+function setTimelineGranularity(g, rerenderCampaign = false) {
+  timelineState.granularity = ['year', 'quarter', 'month'].includes(g) ? g : 'year';
+  if (rerenderCampaign) renderCampaignDetailView();
+  else renderTimelineView();
+}
+
+function setTimelineQuarter(q, rerenderCampaign = false) {
+  timelineState.quarter = Math.max(1, Math.min(4, Number(q) || 1));
+  if (rerenderCampaign) renderCampaignDetailView();
+  else renderTimelineView();
+}
+
+function setTimelineMonth(m, rerenderCampaign = false) {
+  timelineState.month = Math.max(0, Math.min(11, Number(m) || 0));
+  if (rerenderCampaign) renderCampaignDetailView();
+  else renderTimelineView();
+}
+
+function addGlobalTimelineMilestone() {
+  const title = (document.getElementById('tl-ms-title')?.value || '').trim();
+  const date = (document.getElementById('tl-ms-date')?.value || '').trim();
+  const kind = document.getElementById('tl-ms-kind')?.value || 'Launch';
+  if (!title) {
+    document.getElementById('tl-ms-title')?.focus();
+    return;
+  }
+  timelineState.milestones = Array.isArray(timelineState.milestones) ? timelineState.milestones : [];
+  timelineState.milestones.push({
+    id: `gms_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    year: timelineState.year,
+    title,
+    date: date || `${timelineState.year}-03-15`,
+    kind,
+    done: false
+  });
+  persistTimelineMilestones();
+  renderTimelineView();
+}
+
+function toggleGlobalTimelineMilestone(msId) {
+  const ms = (timelineState.milestones || []).find(m => String(m.id) === String(msId));
+  if (!ms) return;
+  ms.done = !ms.done;
+  persistTimelineMilestones();
+  renderTimelineView();
+}
+
+function deleteGlobalTimelineMilestone(msId) {
+  timelineState.milestones = (timelineState.milestones || []).filter(m => String(m.id) !== String(msId));
+  persistTimelineMilestones();
+  renderTimelineView();
+}
+
+function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '2026' } = {}) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const gran = timelineState.granularity || 'year';
+  const qNum = Number(timelineState.quarter) || 1;
+  const mNum = Number(timelineState.month) || 0;
+  const rerenderCall = scope === 'campaign' ? 'renderCampaignDetailView()' : 'renderTimelineView()';
+  const isCampBool = scope === 'campaign' ? 'true' : 'false';
+
   const allEntries = [];
   const allCampaigns = Array.isArray(campaignsList) ? campaignsList : [];
 
   allCampaigns.forEach(c => {
     const cYr = String(c.year || '2026');
     if (cYr !== String(yr)) return;
+    if (scope === 'campaign' && activeCamp && String(c.id) !== String(activeCamp.id)) {
+      // still show sibling campaigns in the same year for context, or keep all
+    }
     const sInfo = parseCampaignDateInfo(c.startDate, yr);
     const eInfo = parseCampaignDateInfo(c.endDate, yr);
     const startM = sInfo ? sInfo.monthIdx : 0;
+    const startD = sInfo ? sInfo.day : 1;
     const endM = eInfo ? Math.max(startM, eInfo.monthIdx) : Math.min(11, startM + 2);
+    const endD = eInfo ? eInfo.day : 28;
     allEntries.push({
       id: `tl_camp_${c.id}`,
       kind: 'campaigns',
-      kindLabel: String(c.id) === String(activeCamp.id) ? 'Current Campaign' : 'Campaign',
+      kindLabel: activeCamp && String(c.id) === String(activeCamp.id) ? 'Current Campaign' : 'Campaign',
       title: c.name || 'Untitled Campaign',
       status: c.status || 'Draft',
       startMonth: startM,
+      startDay: startD,
       endMonth: endM,
+      endDay: endD,
       dateLabel: (c.startDate || c.endDate) ? `${c.startDate || '?'} → ${c.endDate || '?'}` : `${months[startM]}–${months[endM]} ${yr}`,
       meta: `${c.objective || 'Leads'} · ${Number(c.budget || 0).toLocaleString('en-US')} ${typeof currency !== 'undefined' ? currency : 'NOK'}`,
-      isCurrent: String(c.id) === String(activeCamp.id),
-      actionLabel: String(c.id) === String(activeCamp.id) ? 'Edit Campaign' : 'Open Campaign →',
-      actionOnclick: String(c.id) === String(activeCamp.id) ? `openCampaignFormModal('${c.id}')` : `openCampaignDetail('${c.id}')`
+      actionLabel: (activeCamp && String(c.id) === String(activeCamp.id)) ? 'Edit Campaign' : 'Open Campaign →',
+      actionOnclick: (activeCamp && String(c.id) === String(activeCamp.id)) ? `openCampaignFormModal('${c.id}')` : `openCampaignDetail('${c.id}')`
     });
   });
 
@@ -21852,6 +21964,7 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
     const info = parseCampaignDateInfo(ev.time || ev.date, yr);
     if (info && String(info.year) !== String(yr)) return;
     const mIdx = info ? info.monthIdx : 0;
+    const dNum = info ? info.day : 15;
     allEntries.push({
       id: `tl_evt_${ev.id}`,
       kind: 'events',
@@ -21859,7 +21972,9 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
       title: ev.name || 'Untitled Event',
       status: ev.status || 'Planned',
       startMonth: mIdx,
+      startDay: dNum,
       endMonth: mIdx,
+      endDay: dNum,
       dateLabel: ev.time || ev.date || `${months[mIdx]} ${yr}`,
       meta: [ev.location, ev.contacts ? `${ev.contacts}` : ''].filter(Boolean).join(' · ') || 'Marketing Event',
       actionLabel: 'Open Events →',
@@ -21867,51 +21982,140 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
     });
   });
 
-  const contentItems = Array.isArray(activeCamp.contentItems) ? activeCamp.contentItems : [];
-  contentItems.filter(ci => String(ci.year || yr) === String(yr)).forEach(ci => {
-    const info = parseCampaignDateInfo(ci.publishDate, yr);
-    const mIdx = info ? info.monthIdx : 0;
-    allEntries.push({
-      id: `tl_cnt_${ci.id}`,
-      kind: 'content',
-      kindLabel: ci.type || 'Content',
-      title: ci.title || 'Content Piece',
-      status: ci.status || 'Idea',
-      startMonth: mIdx,
-      endMonth: mIdx,
-      dateLabel: ci.publishDate || `${months[mIdx]} ${yr}`,
-      meta: `${ci.channel || 'Organic'} · ${ci.status || 'Idea'}`,
-      actionLabel: 'Open Content Tab',
-      actionOnclick: `switchCampaignSubTab('content')`
-    });
+  const contentSourceCamps = scope === 'campaign' && activeCamp ? [activeCamp] : allCampaigns;
+  contentSourceCamps.forEach(c => {
+    (Array.isArray(c.contentItems) ? c.contentItems : [])
+      .filter(ci => String(ci.year || yr) === String(yr))
+      .forEach(ci => {
+        const info = parseCampaignDateInfo(ci.publishDate, yr);
+        const mIdx = info ? info.monthIdx : 0;
+        const dNum = info ? info.day : 10;
+        allEntries.push({
+          id: `tl_cnt_${ci.id}`,
+          kind: 'content',
+          kindLabel: ci.type || 'Content',
+          title: ci.title || 'Content Piece',
+          status: ci.status || 'Idea',
+          startMonth: mIdx,
+          startDay: dNum,
+          endMonth: mIdx,
+          endDay: dNum,
+          dateLabel: ci.publishDate || `${months[mIdx]} ${yr}`,
+          meta: `${c.name ? `${c.name} · ` : ''}${ci.channel || 'Organic'} · ${ci.status || 'Idea'}`,
+          actionLabel: scope === 'campaign' ? 'Open Content Tab' : `Open ${c.name || 'Campaign'} →`,
+          actionOnclick: scope === 'campaign' ? `switchCampaignSubTab('content')` : `activeCampaignSubTab='content';openCampaignDetail('${c.id}')`
+        });
+      });
+
+    (Array.isArray(c.milestones) ? c.milestones : [])
+      .filter(ms => String(ms.year || yr) === String(yr))
+      .forEach(ms => {
+        const info = parseCampaignDateInfo(ms.date, yr);
+        const mIdx = info ? info.monthIdx : 0;
+        const dNum = info ? info.day : 15;
+        allEntries.push({
+          id: `tl_ms_${ms.id}`,
+          kind: 'milestones',
+          kindLabel: ms.kind || 'Milestone',
+          title: ms.title,
+          status: ms.done ? 'Done' : 'Upcoming',
+          startMonth: mIdx,
+          startDay: dNum,
+          endMonth: mIdx,
+          endDay: dNum,
+          dateLabel: ms.date || `${months[mIdx]} ${yr}`,
+          meta: `${c.name ? `${c.name} · ` : ''}${ms.done ? 'Completed' : 'Scheduled'}`,
+          msId: ms.id,
+          campId: c.id,
+          done: Boolean(ms.done),
+          actionLabel: ms.done ? 'Mark Pending' : 'Mark Done',
+          actionOnclick: `toggleCampaignMilestoneDone('${c.id}', '${ms.id}')`,
+          deleteOnclick: `deleteCampaignMilestone('${c.id}', '${ms.id}')`
+        });
+      });
   });
 
-  const milestones = Array.isArray(activeCamp.milestones) ? activeCamp.milestones : [];
-  milestones.filter(ms => String(ms.year || yr) === String(yr)).forEach(ms => {
-    const info = parseCampaignDateInfo(ms.date, yr);
-    const mIdx = info ? info.monthIdx : 0;
-    allEntries.push({
-      id: `tl_ms_${ms.id}`,
-      kind: 'milestones',
-      kindLabel: ms.kind || 'Milestone',
-      title: ms.title,
-      status: ms.done ? 'Done' : 'Upcoming',
-      startMonth: mIdx,
-      endMonth: mIdx,
-      dateLabel: ms.date || `${months[mIdx]} ${yr}`,
-      meta: ms.done ? 'Completed milestone' : 'Scheduled milestone',
-      msId: ms.id,
-      done: Boolean(ms.done),
-      actionLabel: ms.done ? 'Mark Pending' : 'Mark Done',
-      actionOnclick: `toggleCampaignMilestoneDone('${activeCamp.id}', '${ms.id}')`
-    });
-  });
+  if (scope === 'global') {
+    (Array.isArray(timelineState.milestones) ? timelineState.milestones : [])
+      .filter(ms => String(ms.year || yr) === String(yr))
+      .forEach(ms => {
+        const info = parseCampaignDateInfo(ms.date, yr);
+        const mIdx = info ? info.monthIdx : 0;
+        const dNum = info ? info.day : 15;
+        allEntries.push({
+          id: `tl_gms_${ms.id}`,
+          kind: 'milestones',
+          kindLabel: ms.kind || 'Milestone',
+          title: ms.title,
+          status: ms.done ? 'Done' : 'Upcoming',
+          startMonth: mIdx,
+          startDay: dNum,
+          endMonth: mIdx,
+          endDay: dNum,
+          dateLabel: ms.date || `${months[mIdx]} ${yr}`,
+          meta: ms.done ? 'Completed marketing milestone' : 'Marketing milestone',
+          msId: ms.id,
+          done: Boolean(ms.done),
+          actionLabel: ms.done ? 'Mark Pending' : 'Mark Done',
+          actionOnclick: `toggleGlobalTimelineMilestone('${ms.id}')`,
+          deleteOnclick: `deleteGlobalTimelineMilestone('${ms.id}')`
+        });
+      });
+  }
 
-  const visibleEntries = allEntries.filter(e => campaignTimelineFilter === 'all' || e.kind === campaignTimelineFilter);
-  const selectedEntry = visibleEntries.find(e => e.id === selectedTimelineItemId) || visibleEntries[0] || null;
+  // Compute grid columns & map entries to active granularity
   const now = new Date();
-  const currentMonthIdx = String(now.getFullYear()) === String(yr) ? now.getMonth() : -1;
+  let colHeaders = [];
+  let gridColsCount = 12;
+  let currentColIdx = -1;
 
+  if (gran === 'quarter') {
+    const qStartM = (qNum - 1) * 3;
+    gridColsCount = 12;
+    for (let mOff = 0; mOff < 3; mOff++) {
+      const mIdx = qStartM + mOff;
+      for (let w = 1; w <= 4; w++) {
+        colHeaders.push({ label: `${months[mIdx]} W${w}`, active: String(now.getFullYear()) === String(yr) && now.getMonth() === mIdx && Math.min(3, Math.floor((now.getDate() - 1) / 7)) === (w - 1) });
+      }
+    }
+  } else if (gran === 'month') {
+    gridColsCount = 5;
+    const ranges = ['1–7', '8–14', '15–21', '22–28', '29–31'];
+    colHeaders = ranges.map((r, w) => ({
+      label: `${months[mNum]} ${r}`,
+      active: String(now.getFullYear()) === String(yr) && now.getMonth() === mNum && Math.min(4, Math.floor((now.getDate() - 1) / 7)) === w
+    }));
+  } else {
+    gridColsCount = 12;
+    currentColIdx = String(now.getFullYear()) === String(yr) ? now.getMonth() : -1;
+    colHeaders = months.map((m, idx) => ({ label: m, active: idx === currentColIdx }));
+  }
+
+  const mappedEntries = [];
+  allEntries.forEach(item => {
+    if (timelineState.filter !== 'all' && item.kind !== timelineState.filter) return;
+    if (gran === 'year') {
+      mappedEntries.push({ ...item, startCol: item.startMonth + 1, spanCols: Math.max(1, item.endMonth - item.startMonth + 1) });
+    } else if (gran === 'quarter') {
+      const qStartM = (qNum - 1) * 3;
+      const qEndM = qStartM + 2;
+      if (item.endMonth < qStartM || item.startMonth > qEndM) return;
+      const sM = Math.max(qStartM, item.startMonth);
+      const eM = Math.min(qEndM, item.endMonth);
+      const sW = item.startMonth < qStartM ? 0 : Math.min(3, Math.floor(((item.startDay || 1) - 1) / 7));
+      const eW = item.endMonth > qEndM ? 3 : Math.min(3, Math.floor(((item.endDay || 28) - 1) / 7));
+      const startIdx = (sM - qStartM) * 4 + sW;
+      const endIdx = Math.max(startIdx, (eM - qStartM) * 4 + eW);
+      mappedEntries.push({ ...item, startCol: startIdx + 1, spanCols: Math.max(1, endIdx - startIdx + 1) });
+    } else {
+      if (item.endMonth < mNum || item.startMonth > mNum) return;
+      const sW = item.startMonth < mNum ? 0 : Math.min(4, Math.floor(((item.startDay || 1) - 1) / 7));
+      const eW = item.endMonth > mNum ? 4 : Math.min(4, Math.floor(((item.endDay || 28) - 1) / 7));
+      mappedEntries.push({ ...item, startCol: sW + 1, spanCols: Math.max(1, eW - sW + 1) });
+    }
+  });
+
+  const selectedEntry = mappedEntries.find(e => e.id === timelineState.selectedId) || mappedEntries[0] || null;
   const barColors = {
     campaigns: 'bg-[#0f172a] text-white border-[#0f172a]',
     events: 'bg-amber-100 text-amber-900 border-amber-300',
@@ -21922,27 +22126,63 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
   return `
     <div class="space-y-4">
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-1.5">
-          ${[
-            ['all', `All (${allEntries.length})`],
-            ['campaigns', `Campaigns (${allEntries.filter(x => x.kind === 'campaigns').length})`],
-            ['events', `Events (${allEntries.filter(x => x.kind === 'events').length})`],
-            ['content', `Content (${allEntries.filter(x => x.kind === 'content').length})`],
-            ['milestones', `Milestones (${allEntries.filter(x => x.kind === 'milestones').length})`]
-          ].map(([id, lbl]) => `
-            <button type="button" onclick="campaignTimelineFilter='${id}';renderCampaignDetailView()" class="h-7 px-3 rounded-full text-[11px] font-medium transition-colors border ${campaignTimelineFilter === id ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">${lbl}</button>
-          `).join('')}
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+            <button type="button" id="tl-scale-year" onclick="setTimelineGranularity('year', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'year' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Year</button>
+            <button type="button" id="tl-scale-quarter" onclick="setTimelineGranularity('quarter', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'quarter' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Quarter</button>
+            <button type="button" id="tl-scale-month" onclick="setTimelineGranularity('month', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'month' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Month</button>
+          </div>
+
+          ${gran === 'quarter' ? `
+            <select id="tl-quarter-select" onchange="setTimelineQuarter(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
+              <option value="1" ${qNum === 1 ? 'selected' : ''}>Q1 (Jan–Mar)</option>
+              <option value="2" ${qNum === 2 ? 'selected' : ''}>Q2 (Apr–Jun)</option>
+              <option value="3" ${qNum === 3 ? 'selected' : ''}>Q3 (Jul–Sep)</option>
+              <option value="4" ${qNum === 4 ? 'selected' : ''}>Q4 (Oct–Dec)</option>
+            </select>
+          ` : ''}
+
+          ${gran === 'month' ? `
+            <select id="tl-month-select" onchange="setTimelineMonth(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
+              ${months.map((m, idx) => `<option value="${idx}" ${mNum === idx ? 'selected' : ''}>${m} ${yr}</option>`).join('')}
+            </select>
+          ` : ''}
+
+          <span class="w-px h-5 bg-slate-200 mx-0.5"></span>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${[
+              ['all', `All (${allEntries.length})`],
+              ['campaigns', `Campaigns (${allEntries.filter(x => x.kind === 'campaigns').length})`],
+              ['events', `Events (${allEntries.filter(x => x.kind === 'events').length})`],
+              ['content', `Content (${allEntries.filter(x => x.kind === 'content').length})`],
+              ['milestones', `Milestones (${allEntries.filter(x => x.kind === 'milestones').length})`]
+            ].map(([id, lbl]) => `
+              <button type="button" onclick="timelineState.filter='${id}';${rerenderCall}" class="h-7 px-2.5 rounded-full text-[11px] font-medium transition-colors border ${timelineState.filter === id ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">${lbl}</button>
+            `).join('')}
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <input id="camp-ms-title" type="text" placeholder="Add milestone..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCampaignMilestone('${activeCamp.id}');}" class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-40 focus:outline-none focus:border-slate-400" />
-          <input id="camp-ms-date" type="date" value="${yr}-03-15" class="h-7 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
-          <select id="camp-ms-kind" class="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white">
-            <option value="Launch">Launch</option>
-            <option value="Deadline">Deadline</option>
-            <option value="Review">Review</option>
-          </select>
-          <button type="button" onclick="addCampaignMilestone('${activeCamp.id}')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Milestone</button>
+          ${scope === 'campaign' && activeCamp ? `
+            <input id="camp-ms-title" type="text" placeholder="Add milestone..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCampaignMilestone('${activeCamp.id}');}" class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-36 focus:outline-none focus:border-slate-400" />
+            <input id="camp-ms-date" type="date" value="${yr}-03-15" class="h-7 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+            <select id="camp-ms-kind" class="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white">
+              <option value="Launch">Launch</option>
+              <option value="Deadline">Deadline</option>
+              <option value="Review">Review</option>
+            </select>
+            <button type="button" onclick="addCampaignMilestone('${activeCamp.id}')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Milestone</button>
+          ` : `
+            <input id="tl-ms-title" type="text" placeholder="Add milestone..." onkeydown="if(event.key==='Enter'){event.preventDefault();addGlobalTimelineMilestone();}" class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-36 focus:outline-none focus:border-slate-400" />
+            <input id="tl-ms-date" type="date" value="${yr}-03-15" class="h-7 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+            <select id="tl-ms-kind" class="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white">
+              <option value="Launch">Launch</option>
+              <option value="Deadline">Deadline</option>
+              <option value="Review">Review</option>
+            </select>
+            <button type="button" onclick="addGlobalTimelineMilestone()" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Milestone</button>
+          `}
         </div>
       </div>
 
@@ -21951,29 +22191,27 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
           <div class="min-w-[920px]">
             <div class="flex border-b border-slate-200/80 bg-[#fbfcfd] text-[11px] font-semibold text-slate-500">
               <div class="w-56 shrink-0 px-4 py-2.5 border-r border-slate-200/80">Item</div>
-              <div class="flex-1 grid grid-cols-12">
-                ${months.map((m, idx) => `
-                  <div class="px-1 py-2.5 text-center border-r border-slate-100 last:border-r-0 ${idx === currentMonthIdx ? 'bg-indigo-50/70 text-indigo-700' : ''}">
-                    ${m} ${idx === currentMonthIdx ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-600 ml-0.5 align-middle"></span>' : ''}
+              <div class="flex-1 grid" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
+                ${colHeaders.map(ch => `
+                  <div class="px-1 py-2.5 text-center border-r border-slate-100 last:border-r-0 truncate ${ch.active ? 'bg-indigo-50/70 text-indigo-700' : ''}">
+                    ${ch.label} ${ch.active ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-600 ml-0.5 align-middle"></span>' : ''}
                   </div>
                 `).join('')}
               </div>
             </div>
 
             <div class="divide-y divide-slate-100">
-              ${visibleEntries.length ? visibleEntries.map(item => {
-                const startCol = item.startMonth + 1;
-                const spanCols = Math.max(1, item.endMonth - item.startMonth + 1);
+              ${mappedEntries.length ? mappedEntries.map(item => {
                 const isSelected = selectedEntry && selectedEntry.id === item.id;
                 const cls = barColors[item.kind] || barColors.campaigns;
                 return `
-                  <div onclick="selectedTimelineItemId='${escHomeHtml(item.id)}';renderCampaignDetailView()" class="flex items-center cursor-pointer transition-colors ${isSelected ? 'bg-indigo-50/30' : 'hover:bg-slate-50/70'}">
+                  <div onclick="timelineState.selectedId='${escHomeHtml(item.id)}';${rerenderCall}" class="flex items-center cursor-pointer transition-colors ${isSelected ? 'bg-indigo-50/30' : 'hover:bg-slate-50/70'}">
                     <div class="w-56 shrink-0 px-4 py-2.5 border-r border-slate-100 min-w-0">
                       <div class="text-xs font-semibold text-slate-900 truncate">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</div>
                       <div class="text-[10px] text-slate-400 truncate mt-0.5">${escHomeHtml(item.kindLabel)} · ${escHomeHtml(item.dateLabel)}</div>
                     </div>
-                    <div class="flex-1 grid grid-cols-12 items-center py-2 px-1">
-                      <div style="grid-column: ${startCol} / span ${spanCols};" class="px-1">
+                    <div class="flex-1 grid items-center py-2 px-1" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
+                      <div style="grid-column: ${item.startCol} / span ${item.spanCols};" class="px-1">
                         <div class="w-full px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-1.5 transition-all ${cls} ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}">
                           <span class="truncate font-semibold">${escHomeHtml(item.title)}</span>
                           <span class="text-[10px] opacity-80 shrink-0">${escHomeHtml(item.status)}</span>
@@ -21984,7 +22222,7 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
                 `;
               }).join('') : `
                 <div class="p-10 text-center text-xs text-slate-400">
-                  No timeline items in ${yr} for this filter. Add a milestone above, schedule content in the Content tab, or set campaign dates.
+                  No items scheduled in this ${gran} view (${yr}). Switch to Year or add a milestone/campaign date.
                 </div>
               `}
             </div>
@@ -22003,13 +22241,41 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
             <div class="text-xs text-slate-500">${escHomeHtml(selectedEntry.dateLabel)} · ${escHomeHtml(selectedEntry.meta)}</div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            ${selectedEntry.msId ? `<button type="button" onclick="deleteCampaignMilestone('${activeCamp.id}', '${selectedEntry.msId}')" class="h-8 px-2.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium">Delete</button>` : ''}
+            ${selectedEntry.deleteOnclick ? `<button type="button" onclick="${selectedEntry.deleteOnclick}" class="h-8 px-2.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium">Delete</button>` : ''}
             <button type="button" onclick="${selectedEntry.actionOnclick}" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">${escHomeHtml(selectedEntry.actionLabel)}</button>
           </div>
         </div>
       ` : ''}
     </div>
   `;
+}
+
+function renderTimelineView() {
+  const root = document.getElementById('timeline-root');
+  if (!root) return;
+  const yr = String(timelineState.year || activeCampaignYear || '2026');
+  const bdgLbl = document.getElementById('tl-budget-shortcut-label');
+  if (bdgLbl) bdgLbl.textContent = `${yr} Budget →`;
+
+  root.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-1">
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Marketing Timeline</h2>
+        <p class="text-xs text-slate-500">All campaigns, events, content deliverables, and milestones across ${yr} — zoom by year, quarter, or month.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <select id="tl-year-select" onchange="setTimelineYear(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
+          ${['2025', '2026', '2027', '2028'].map(y => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    ${buildTimelineGanttHtml({ scope: 'global', yr })}
+  `;
+}
+
+function buildCampaignTimelineHtml(activeCamp, yr) {
+  return buildTimelineGanttHtml({ scope: 'campaign', activeCamp, yr });
 }
 
 function buildCampaignContentHtml(activeCamp, yr) {
