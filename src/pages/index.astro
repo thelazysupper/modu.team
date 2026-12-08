@@ -3576,6 +3576,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 </svg>
                 <input id="notes-search-input" type="text" placeholder="Search notes..." oninput="renderNotesView()" class="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-48 sm:w-60" />
               </div>
+              <button type="button" onclick="toggleNewNoteFolderBar(true)" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+                <span>New Folder</span>
+              </button>
               <button type="button" onclick="createNewNote()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">
                 + New Note
               </button>
@@ -3587,7 +3591,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <p class="text-xs text-slate-500">Create documents with <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono">/</kbd> smart commands, connect properties from anywhere in Modu, and export to PDF.</p>
           </div>
 
-          <div id="notes-kpis" class="grid grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          <div id="notes-new-folder-bar" class="hidden rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap items-center gap-2 card-shadow">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+            <input id="notes-new-folder-input" type="text" placeholder="Folder name (e.g. Client Cases, Q2 Planning)..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewNoteFolder();}else if(event.key==='Escape'){toggleNewNoteFolderBar(false);}" class="flex-1 min-w-[200px] h-8 px-2.5 rounded-lg border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            <button type="button" onclick="submitNewNoteFolder()" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Create Folder</button>
+            <button type="button" onclick="toggleNewNoteFolderBar(false)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-600 transition-colors">Cancel</button>
+          </div>
+
+          <div id="notes-folders-bar" class="space-y-2"></div>
           <div id="notes-category-pills" class="flex flex-wrap items-center gap-1.5"></div>
           <div id="notes-overview-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </div>

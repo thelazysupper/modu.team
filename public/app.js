@@ -23580,6 +23580,7 @@ function renderTeamSettingsHtml() {
 const NOTES_STORAGE_KEY = 'modu_notes_v1';
 let notesState = (() => {
   const defaults = {
+    folders: [],
     items: [
       {
         id: 'note_welcome',
@@ -23597,6 +23598,7 @@ let notesState = (() => {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     return {
+      folders: Array.isArray(parsed.folders) ? parsed.folders : [],
       items: Array.isArray(parsed.items) ? parsed.items : defaults.items
     };
   } catch {
@@ -23606,6 +23608,7 @@ let notesState = (() => {
 
 let activeNoteId = null;
 let activeNotesCategoryFilter = 'All';
+let activeNotesFolderId = 'all';
 let noteSlashState = { open: false, query: '', activeIndex: 0 };
 
 function getNoteCategoryOptions() {
@@ -23630,6 +23633,65 @@ function getNoteCategoryOptions() {
 function setNotesCategoryFilter(category = 'All') {
   activeNotesCategoryFilter = category || 'All';
   renderNotesView();
+}
+
+function toggleNewNoteFolderBar(show) {
+  const bar = document.getElementById('notes-new-folder-bar');
+  const inp = document.getElementById('notes-new-folder-input');
+  if (!bar) return;
+  const open = typeof show === 'boolean' ? show : bar.classList.contains('hidden');
+  bar.classList.toggle('hidden', !open);
+  if (open && inp) {
+    inp.value = '';
+    setTimeout(() => inp.focus(), 20);
+  }
+}
+
+function createNoteFolder(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return null;
+  notesState.folders = Array.isArray(notesState.folders) ? notesState.folders : [];
+  const folder = {
+    id: `fld_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    name: clean,
+    createdAt: new Date().toISOString()
+  };
+  notesState.folders.push(folder);
+  persistNotesLocal();
+  return folder;
+}
+
+function submitNewNoteFolder() {
+  const inp = document.getElementById('notes-new-folder-input');
+  const name = (inp?.value || '').trim();
+  if (!name) return;
+  const folder = createNoteFolder(name);
+  toggleNewNoteFolderBar(false);
+  if (folder) activeNotesFolderId = folder.id;
+  renderNotesView();
+}
+
+function deleteNoteFolder(folderId) {
+  notesState.folders = (notesState.folders || []).filter(f => String(f.id) !== String(folderId));
+  (notesState.items || []).forEach(n => {
+    if (String(n.folderId || '') === String(folderId)) n.folderId = null;
+  });
+  if (String(activeNotesFolderId) === String(folderId)) activeNotesFolderId = 'all';
+  persistNotesLocal();
+  renderNotesView();
+}
+
+function setNotesFolderFilter(folderId = 'all') {
+  activeNotesFolderId = folderId || 'all';
+  renderNotesView();
+}
+
+function updateNoteFolder(noteId, folderId) {
+  const note = (notesState.items || []).find(n => String(n.id) === String(noteId));
+  if (!note) return;
+  note.folderId = folderId ? String(folderId) : null;
+  note.updatedAt = new Date().toISOString();
+  persistNotesLocal();
 }
 
 const NOTE_SLASH_COMMANDS = [
@@ -23731,10 +23793,12 @@ function getAllConnectableSystemProperties() {
 function createNewNote() {
   const id = `note_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
   const defaultCategory = (activeNotesCategoryFilter && activeNotesCategoryFilter !== 'All') ? activeNotesCategoryFilter : 'General';
+  const defaultFolderId = (activeNotesFolderId && activeNotesFolderId !== 'all' && activeNotesFolderId !== 'unfiled') ? activeNotesFolderId : null;
   const note = {
     id,
     title: 'Untitled Note',
     category: defaultCategory,
+    folderId: defaultFolderId,
     contentHtml: '<p><br></p>',
     properties: [],
     updatedAt: new Date().toISOString()
@@ -24723,6 +24787,17 @@ function renderNoteDetailView() {
                     ${catOptions.map(c => `<option value="${escHomeHtml(c)}" ${c === currentCat ? 'selected' : ''}>${escHomeHtml(c)}</option>`).join('')}
                   </select>
                 </div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border border-slate-200/90 bg-slate-50/80 text-[11px] text-slate-600">
+                  <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                  <select
+                    id="note-folder-select"
+                    onchange="updateNoteFolder('${escHomeHtml(note.id)}', this.value)"
+                    class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                  >
+                    <option value="" ${!note.folderId ? 'selected' : ''}>No folder</option>
+                    ${(notesState.folders || []).map(f => `<option value="${escHomeHtml(f.id)}" ${String(note.folderId || '') === String(f.id) ? 'selected' : ''}>${escHomeHtml(f.name)}</option>`).join('')}
+                  </select>
+                </div>
                 <div id="note-properties-chips" class="flex flex-wrap items-center gap-1.5"></div>
                 <div class="relative">
                   <button type="button" onclick="openNotePropertyPicker()" class="h-7 px-2.5 rounded-full border border-dashed border-slate-300 hover:border-slate-400 bg-white text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors">
@@ -24844,25 +24919,55 @@ function renderNotesView() {
   detailView?.classList.add('hidden');
   overviewWrap?.classList.remove('hidden');
 
-  const kpiEl = document.getElementById('notes-kpis');
-  const totalProps = items.reduce((s, n) => s + ((n.properties || []).length), 0);
-  const todayStr = new Date().toDateString();
-  const updatedToday = items.filter(n => n.updatedAt && new Date(n.updatedAt).toDateString() === todayStr).length;
-  if (kpiEl) {
-    kpiEl.innerHTML = `
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Total Notes</div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${items.length}</div>
-      </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Connected Properties</div>
-        <div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${totalProps}</div>
-      </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Updated Today</div>
-        <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${updatedToday}</div>
-      </div>
-    `;
+  const folders = Array.isArray(notesState?.folders) ? notesState.folders : [];
+  const foldersBar = document.getElementById('notes-folders-bar');
+  if (foldersBar) {
+    if (!folders.length) {
+      foldersBar.innerHTML = '';
+    } else {
+      const folderCounts = {};
+      items.forEach(n => {
+        if (n.folderId) folderCounts[n.folderId] = (folderCounts[n.folderId] || 0) + 1;
+      });
+      const unfiledCount = items.filter(n => !n.folderId).length;
+      foldersBar.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="setNotesFolderFilter('all')"
+            class="h-9 px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-2 transition-colors ${activeNotesFolderId === 'all' ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}"
+          >
+            <svg class="w-3.5 h-3.5 ${activeNotesFolderId === 'all' ? 'text-slate-300' : 'text-slate-400'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            <span>All Notes</span>
+            <span class="tabular-nums text-[11px] ${activeNotesFolderId === 'all' ? 'text-slate-300' : 'text-slate-400'}">${items.length}</span>
+          </button>
+          ${folders.map(f => {
+            const isActive = String(activeNotesFolderId) === String(f.id);
+            const cnt = folderCounts[f.id] || 0;
+            return `
+              <div class="inline-flex items-center h-9 rounded-xl border text-xs font-medium transition-colors ${isActive ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}">
+                <button type="button" onclick="setNotesFolderFilter('${escHomeHtml(f.id)}')" class="h-full pl-3 pr-2 inline-flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 ${isActive ? 'text-amber-300' : 'text-amber-500'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                  <span>${escHomeHtml(f.name)}</span>
+                  <span class="tabular-nums text-[11px] ${isActive ? 'text-slate-300' : 'text-slate-400'}">${cnt}</span>
+                </button>
+                <button type="button" onclick="deleteNoteFolder('${escHomeHtml(f.id)}')" title="Delete folder" class="h-full pr-2.5 pl-1 text-[11px] ${isActive ? 'text-slate-400 hover:text-rose-300' : 'text-slate-400 hover:text-rose-600'}">✕</button>
+              </div>
+            `;
+          }).join('')}
+          ${unfiledCount > 0 ? `
+            <button
+              type="button"
+              onclick="setNotesFolderFilter('unfiled')"
+              class="h-9 px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${activeNotesFolderId === 'unfiled' ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}"
+            >
+              <span>Unfiled</span>
+              <span class="tabular-nums text-[11px] ${activeNotesFolderId === 'unfiled' ? 'text-slate-300' : 'text-slate-400'}">${unfiledCount}</span>
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
   }
 
   const pillsEl = document.getElementById('notes-category-pills');
@@ -24896,6 +25001,8 @@ function renderNotesView() {
   if (!gridEl) return;
   const q = (document.getElementById('notes-search-input')?.value || '').trim().toLowerCase();
   const filtered = items.filter(n => {
+    if (activeNotesFolderId === 'unfiled' && n.folderId) return false;
+    if (activeNotesFolderId && activeNotesFolderId !== 'all' && activeNotesFolderId !== 'unfiled' && String(n.folderId || '') !== String(activeNotesFolderId)) return false;
     const noteCat = n.category || 'General';
     if (activeNotesCategoryFilter && activeNotesCategoryFilter !== 'All' && noteCat !== activeNotesCategoryFilter) return false;
     if (!q) return true;
@@ -24919,13 +25026,17 @@ function renderNotesView() {
     const preview = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
     const props = Array.isArray(n.properties) ? n.properties : [];
     const cat = n.category || 'General';
+    const folderObj = n.folderId ? folders.find(f => String(f.id) === String(n.folderId)) : null;
     const dateLabel = n.updatedAt ? new Date(n.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
     return `
       <div onclick="openNoteDetail('${escHomeHtml(n.id)}')" class="group rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all cursor-pointer flex flex-col justify-between gap-4">
-        <div class="space-y-2">
+        <div class="space-y-2.5">
           <div class="flex items-start justify-between gap-2">
-            <div class="space-y-1 min-w-0">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">${escHomeHtml(cat)}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">${escHomeHtml(cat)}</span>
+                ${folderObj ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 text-[10px] font-medium"><svg class="w-2.5 h-2.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>${escHomeHtml(folderObj.name)}</span>` : ''}
+              </div>
               <h3 class="text-sm font-bold text-slate-900 group-hover:underline underline-offset-2 line-clamp-1">${escHomeHtml(n.title || 'Untitled Note')}</h3>
             </div>
             <button type="button" onclick="event.stopPropagation();deleteNoteById('${escHomeHtml(n.id)}')" title="Delete note" class="text-xs text-slate-400 hover:text-rose-600 px-1 shrink-0">✕</button>
