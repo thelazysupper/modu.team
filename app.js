@@ -189,9 +189,9 @@ const apps = [
   {
     id: 'company-profile',
     groupId: 4,
-    title: 'Company Profile',
+    title: 'Company',
     status: 'Active',
-    description: 'Your company identity, positioning, elevator pitch, and social links.',
+    description: 'Company profile, pricing & packages, brand guide, and target audience ICP.',
     illustration: illustrations.contacts,
     actionType: 'open'
   },
@@ -202,7 +202,8 @@ const apps = [
     status: 'Active',
     description: 'Define your own packages, pricing tiers, features, and compare with competitors.',
     illustration: illustrations.channels,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'company-brand',
@@ -211,7 +212,8 @@ const apps = [
     status: 'Active',
     description: 'Brand colors, typography, tone of voice, and messaging guidelines.',
     illustration: illustrations.traffic,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'company-icp',
@@ -220,14 +222,15 @@ const apps = [
     status: 'Active',
     description: 'Ideal customer profiles, buyer personas, pain points, and value propositions.',
     illustration: illustrations.leads,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'channels',
     groupId: 1,
-    title: 'Channels',
+    title: 'Channels & Budget',
     status: 'Active',
-    description: 'Manage marketing channels, share of spend, and per-channel performance.',
+    description: 'Manage marketing channels, reports & KPIs, and budget planning in one workspace.',
     illustration: illustrations.channels,
     actionType: 'open'
   },
@@ -238,7 +241,8 @@ const apps = [
     status: 'Active',
     description: 'Set monthly and channel budgets and track planned vs actual spend.',
     illustration: illustrations.channels,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'marketing-reports',
@@ -247,7 +251,8 @@ const apps = [
     status: 'Active',
     description: 'Connected KPIs, conversion metrics, and channel-level performance reports.',
     illustration: illustrations.channels,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'contacts',
@@ -261,9 +266,9 @@ const apps = [
   {
     id: 'leads',
     groupId: 2,
-    title: 'Leads',
+    title: 'Pipeline (Leads & Intent)',
     status: 'Active',
-    description: 'Kanban pipeline with custom stages, ERP systems, integrations, and channels.',
+    description: 'Kanban leads pipeline and buyer intent scoring to push warm accounts straight to Leads.',
     illustration: illustrations.leads,
     actionType: 'open'
   },
@@ -274,7 +279,8 @@ const apps = [
     status: 'Active',
     description: 'Identify high-intent companies, score page visits, and push warm accounts straight to Leads.',
     illustration: illustrations.leads,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'integrations',
@@ -286,11 +292,30 @@ const apps = [
     actionType: 'open'
   },
   {
+    id: 'seo-audit',
+    groupId: 3,
+    title: 'Search (SEO & AEO)',
+    status: 'Active',
+    description: 'Technical SEO readiness, Dictionary & FAQ gap analysis, and AI Answer Engine visibility.',
+    illustration: illustrations.traffic,
+    actionType: 'open'
+  },
+  {
+    id: 'aeo-seo',
+    groupId: 3,
+    title: 'AEO & AI Visibility',
+    status: 'Active',
+    description: 'AI Answer Engine optimization, prompt tracking, and citation visibility.',
+    illustration: illustrations.traffic,
+    actionType: 'open',
+    hideInAppsList: true
+  },
+  {
     id: 'traffic',
     groupId: 3,
-    title: 'Traffic, SEO & AEO',
+    title: 'Web & UX',
     status: 'Active',
-    description: 'Unified website traffic, technical SEO readiness, and AI Answer Engine visibility.',
+    description: 'Website traffic analytics, Clarity heatmaps & scroll depth, and UX & UI improvements.',
     illustration: illustrations.traffic,
     actionType: 'open'
   },
@@ -310,7 +335,8 @@ const apps = [
     status: 'Active',
     description: 'Click heatmaps, scroll depth funnels, rage/dead clicks, and page friction insights.',
     illustration: illustrations.traffic,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'campaigns',
@@ -337,7 +363,8 @@ const apps = [
     status: 'Active',
     description: 'Create documents with / smart commands, connect properties across Modu, and export to PDF.',
     illustration: illustrations.channels,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'ux-improvements',
@@ -346,7 +373,8 @@ const apps = [
     status: 'Active',
     description: 'Log UX & UI improvements with existing user flow, proposed improvement, origin, status, and image/video uploads.',
     illustration: illustrations.channels,
-    actionType: 'open'
+    actionType: 'open',
+    hideInAppsList: true
   }
 ];
 
@@ -558,13 +586,13 @@ function renderAppGroupView() {
     openHub();
     return;
   }
-  const grpApps = apps.filter(a => a.groupId === grp.id && (typeof canAccessApp !== 'function' || canAccessApp(a.id)));
+  const grpApps = apps.filter(a => a.groupId === grp.id && !a.hideInAppsList && (typeof canAccessApp !== 'function' || canAccessApp(a.id)));
   document.getElementById('group-view-breadcrumb').textContent = grp.name;
   document.getElementById('group-view-title').textContent = grp.name;
   document.getElementById('group-view-subtitle').textContent = grp.id === 4
-    ? `${grpApps.length} company apps — your profile, pricing packages, brand guide, and ICP`
+    ? `${grpApps.length} company app${grpApps.length === 1 ? '' : 's'} — your profile, pricing packages, brand guide, and ICP`
     : grp.id === 1
-      ? `${grpApps.length} marketing apps — open any app below to manage it in its own workspace`
+      ? `${grpApps.length} marketing app${grpApps.length === 1 ? '' : 's'} — open any app below to manage it in its own workspace`
       : `${grpApps.length} app${grpApps.length === 1 ? '' : 's'} in this group`;
 
   document.getElementById('group-view-edit-btn').onclick = () => {
@@ -618,7 +646,7 @@ function renderSidebarApps() {
   const container = document.getElementById('sidebar-apps-list');
   if (!container) return;
 
-  const visibleApps = apps.filter(a => typeof canAccessApp !== 'function' || canAccessApp(a.id));
+  const visibleApps = apps.filter(a => !a.hideInAppsList && (typeof canAccessApp !== 'function' || canAccessApp(a.id)));
   const countEl = document.getElementById('sidebar-app-count');
   if (countEl) countEl.textContent = String(visibleApps.length);
 
@@ -802,6 +830,7 @@ function renderCards() {
   const query = (document.getElementById('search-input')?.value || '').toLowerCase();
 
   const filtered = apps.filter(app => {
+    if (app.hideInAppsList) return false;
     if (typeof canAccessApp === 'function' && !canAccessApp(app.id)) return false;
     if (statusFilter !== 'All' && app.status !== statusFilter) return false;
     if (query && !app.title.toLowerCase().includes(query) && !app.description.toLowerCase().includes(query)) return false;
@@ -809,7 +838,7 @@ function renderCards() {
   });
 
   const groupCardsHtml = appGroups.map(grp => {
-    const grpAppsAll = apps.filter(a => a.groupId === grp.id && (typeof canAccessApp !== 'function' || canAccessApp(a.id)));
+    const grpAppsAll = apps.filter(a => a.groupId === grp.id && !a.hideInAppsList && (typeof canAccessApp !== 'function' || canAccessApp(a.id)));
     const grpAppsFiltered = filtered.filter(a => a.groupId === grp.id);
     if (grpAppsAll.length === 0 && typeof isCurrentUserAdmin === 'function' && !isCurrentUserAdmin()) return '';
     const nameMatch = query && grp.name.toLowerCase().includes(query);
@@ -832,7 +861,7 @@ function cycleStatusFilter() {
 function setActiveNavHighlight(activeId) {
   currentNavId = activeId;
   const navAlign = sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5';
-  ['nav-home', 'nav-hub', 'nav-company', 'nav-marketing', 'nav-wishlist', 'nav-settings'].forEach(id => {
+  ['nav-home', 'nav-hub', 'nav-company', 'nav-marketing', 'nav-notes', 'nav-wishlist', 'nav-settings'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     const isHidden = el.style.display === 'none';
@@ -852,7 +881,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'channels-hub-bar', 'search-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -3709,11 +3738,11 @@ function renderKeywordCatcher() {
   `;
 }
 
-function syncSearchHubBar(activeTab) {
-  const bar = document.getElementById('search-hub-bar');
+function syncHubBarTabs(barId, prefix, tabs, activeTab) {
+  const bar = document.getElementById(barId);
   if (bar) bar.classList.remove('hidden');
-  ['traffic', 'seo-audit', 'aeo-seo'].forEach(t => {
-    const btn = document.getElementById(`sh-hub-tab-${t}`);
+  tabs.forEach(t => {
+    const btn = document.getElementById(`${prefix}${t}`);
     if (btn) {
       btn.className = t === activeTab
         ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
@@ -3722,15 +3751,55 @@ function syncSearchHubBar(activeTab) {
   });
 }
 
-function switchSearchHubTab(tab = 'aeo-seo') {
+function syncCompanyHubBar(activeTab) {
+  syncHubBarTabs('company-hub-bar', 'co-hub-tab-', ['company-profile', 'company-pricing', 'company-brand', 'company-icp'], activeTab);
+}
+function switchCompanyHubTab(tab = 'company-profile') {
+  return openApp(tab);
+}
+
+function syncChannelsHubBar(activeTab) {
+  syncHubBarTabs('channels-hub-bar', 'ch-hub-tab-', ['channels', 'reports', 'budget'], activeTab);
+}
+
+function syncPipelineHubBar(activeTab) {
+  syncHubBarTabs('pipeline-hub-bar', 'pl-hub-tab-', ['leads', 'intent'], activeTab);
+}
+function switchPipelineHubTab(tab = 'leads') {
+  return openApp(tab);
+}
+
+function syncSearchHubBar(activeTab) {
+  syncHubBarTabs('search-hub-bar', 'sh-hub-tab-', ['seo-audit', 'aeo-seo'], activeTab);
+}
+function switchSearchHubTab(tab = 'seo-audit') {
   activeSearchHubTab = tab;
-  if (tab === 'traffic') return openApp('traffic');
-  if (tab === 'seo-audit') return openApp('seo-audit');
-  return openApp('aeo-seo');
+  if (tab === 'aeo-seo') return openApp('aeo-seo');
+  return openApp('seo-audit');
+}
+
+function syncWebHubBar(activeTab) {
+  syncHubBarTabs('web-hub-bar', 'wb-hub-tab-', ['traffic', 'clarity', 'ux-improvements'], activeTab);
+}
+function switchWebHubTab(tab = 'traffic') {
+  return openApp(tab);
+}
+
+function syncDynamicBreadcrumbs(appId) {
+  const app = apps.find(a => a.id === appId);
+  if (!app || !app.groupId) return;
+  const grp = appGroups.find(g => g.id === app.groupId);
+  if (!grp) return;
+  const viewEl = document.getElementById(`view-${appId}`);
+  if (!viewEl) return;
+  viewEl.querySelectorAll('button[onclick^="openAppGroup("]').forEach(btn => {
+    btn.textContent = grp.name;
+    btn.setAttribute('onclick', `openAppGroup(${grp.id})`);
+  });
 }
 
 function openApp(appId) {
-  const permId = (appId === 'aeo-seo' || appId === 'seo-audit') ? 'traffic' : appId;
+  const permId = (appId === 'aeo-seo' || appId === 'seo-audit') ? 'seo-audit' : appId;
   if (typeof canAccessApp === 'function' && !canAccessApp(permId)) {
     if (typeof showToast === 'function') showToast('You do not have access to this app', 'error');
     if (typeof openHub === 'function') openHub();
@@ -3738,30 +3807,36 @@ function openApp(appId) {
   }
   if (appId === 'channels') {
     hideAllViews();
+    syncChannelsHubBar('channels');
     syncAllYearSelects(budgetYear);
     activeChannelDetailName = null;
     document.getElementById('view-channels')?.classList.remove('hidden');
     renderChannelsView();
+    syncDynamicBreadcrumbs('channels');
     setActiveNavHighlight('side-app-channels');
     syncRouteUrl('/channels');
     return;
   }
   if (appId === 'budget') {
     hideAllViews();
+    syncChannelsHubBar('budget');
     syncAllYearSelects(budgetYear);
     document.getElementById('view-budget')?.classList.remove('hidden');
     renderBudgetView();
-    setActiveNavHighlight('side-app-budget');
+    syncDynamicBreadcrumbs('budget');
+    setActiveNavHighlight('side-app-channels');
     syncRouteUrl(budgetSubView === 'summary' ? '/budget' : `/budget/${budgetSubView}`);
     return;
   }
   if (appId === 'marketing-reports') {
     hideAllViews();
+    syncChannelsHubBar('reports');
     syncAllYearSelects(budgetYear);
     activeReportChannel = null;
     document.getElementById('view-marketing-reports')?.classList.remove('hidden');
     renderMarketingReportsView();
-    setActiveNavHighlight('side-app-marketing-reports');
+    syncDynamicBreadcrumbs('marketing-reports');
+    setActiveNavHighlight('side-app-channels');
     syncRouteUrl('/marketing-reports');
     return;
   }
@@ -3773,7 +3848,8 @@ function openApp(appId) {
     if (typeof prefillAeoCompetitors === 'function') prefillAeoCompetitors();
     renderAeoSeoView();
     switchAeoTab(activeAeoTab || 'dashboard');
-    setActiveNavHighlight('side-app-traffic');
+    syncDynamicBreadcrumbs('aeo-seo');
+    setActiveNavHighlight('side-app-seo-audit');
     syncRouteUrl('/aeo');
     return;
   }
@@ -3789,15 +3865,17 @@ function openApp(appId) {
       runTechnicalSeoAudit({ autoDaily: true });
     }
     switchSeoTab(activeSeoTab || 'overview');
-    setActiveNavHighlight('side-app-traffic');
+    syncDynamicBreadcrumbs('seo-audit');
+    setActiveNavHighlight('side-app-seo-audit');
     syncRouteUrl('/seo');
     return;
   }
   if (appId === 'traffic') {
     hideAllViews();
-    syncSearchHubBar('traffic');
+    syncWebHubBar('traffic');
     document.getElementById('view-traffic')?.classList.remove('hidden');
     if (typeof renderTrafficView === 'function') renderTrafficView();
+    syncDynamicBreadcrumbs('traffic');
     setActiveNavHighlight('side-app-traffic');
     syncRouteUrl('/traffic');
     return;
@@ -3808,19 +3886,28 @@ function openApp(appId) {
   hideAllViews();
   syncAllYearSelects(budgetYear);
 
+  let navHighlightId = `side-app-${app.id}`;
+
   if (appId === 'company-profile') {
+    syncCompanyHubBar('company-profile');
     document.getElementById('view-company-profile')?.classList.remove('hidden');
     if (typeof renderCompanyProfileView === 'function') renderCompanyProfileView();
     syncRouteUrl('/company-profile');
   } else if (appId === 'company-pricing') {
+    syncCompanyHubBar('company-pricing');
+    navHighlightId = 'side-app-company-profile';
     document.getElementById('view-company-pricing')?.classList.remove('hidden');
     if (typeof renderCompanyPricingView === 'function') renderCompanyPricingView();
     syncRouteUrl('/company-pricing');
   } else if (appId === 'company-brand') {
+    syncCompanyHubBar('company-brand');
+    navHighlightId = 'side-app-company-profile';
     document.getElementById('view-company-brand')?.classList.remove('hidden');
     if (typeof renderCompanyBrandView === 'function') renderCompanyBrandView();
     syncRouteUrl('/company-brand');
   } else if (appId === 'company-icp') {
+    syncCompanyHubBar('company-icp');
+    navHighlightId = 'side-app-company-profile';
     document.getElementById('view-company-icp')?.classList.remove('hidden');
     if (typeof renderCompanyIcpView === 'function') renderCompanyIcpView();
     syncRouteUrl('/company-icp');
@@ -3829,6 +3916,7 @@ function openApp(appId) {
     renderContactsView();
     syncRouteUrl('/contacts');
   } else if (appId === 'leads') {
+    syncPipelineHubBar('leads');
     document.getElementById('view-leads').classList.remove('hidden');
     renderLeadsView();
     syncRouteUrl('/leads');
@@ -3842,10 +3930,14 @@ function openApp(appId) {
     renderCompetitorsView();
     syncRouteUrl('/competitors');
   } else if (appId === 'clarity') {
+    syncWebHubBar('clarity');
+    navHighlightId = 'side-app-traffic';
     document.getElementById('view-clarity')?.classList.remove('hidden');
     if (typeof renderClarityView === 'function') renderClarityView();
     syncRouteUrl('/clarity');
   } else if (appId === 'intent') {
+    syncPipelineHubBar('intent');
+    navHighlightId = 'side-app-leads';
     document.getElementById('view-intent')?.classList.remove('hidden');
     if (typeof renderIntentView === 'function') renderIntentView();
     syncRouteUrl('/intent');
@@ -3859,11 +3951,14 @@ function openApp(appId) {
     if (typeof renderEventsView === 'function') renderEventsView();
     syncRouteUrl('/events');
   } else if (appId === 'notes') {
+    navHighlightId = 'nav-notes';
     document.getElementById('view-notes')?.classList.remove('hidden');
     if (typeof closeNoteDetail === 'function') closeNoteDetail(true);
     else if (typeof renderNotesView === 'function') renderNotesView();
     syncRouteUrl('/notes');
   } else if (appId === 'ux-improvements') {
+    syncWebHubBar('ux-improvements');
+    navHighlightId = 'side-app-traffic';
     document.getElementById('view-ux-improvements')?.classList.remove('hidden');
     if (typeof closeUxItemDetail === 'function') closeUxItemDetail(true);
     else if (typeof renderUxImprovementsView === 'function') renderUxImprovementsView();
@@ -3888,7 +3983,8 @@ function openApp(appId) {
     syncRouteUrl(`/apps/${app.id}`);
   }
 
-  setActiveNavHighlight(`side-app-${app.id}`);
+  syncDynamicBreadcrumbs(appId);
+  setActiveNavHighlight(navHighlightId);
 }
 
 const CUSTOM_APPS_STORAGE_KEY = 'modu_custom_apps_v1';
@@ -23503,7 +23599,32 @@ let notesState = (() => {
 })();
 
 let activeNoteId = null;
+let activeNotesCategoryFilter = 'All';
 let noteSlashState = { open: false, query: '', activeIndex: 0 };
+
+function getNoteCategoryOptions() {
+  const seen = new Set();
+  const list = [];
+  const add = (val) => {
+    const clean = String(val || '').trim();
+    if (!clean || seen.has(clean.toLowerCase())) return;
+    seen.add(clean.toLowerCase());
+    list.push(clean);
+  };
+  add('General');
+  if (typeof appGroups !== 'undefined' && Array.isArray(appGroups)) {
+    appGroups.forEach(g => add(g.name));
+  }
+  if (typeof apps !== 'undefined' && Array.isArray(apps)) {
+    apps.filter(a => !a.hideInAppsList).forEach(a => add(a.title));
+  }
+  return list;
+}
+
+function setNotesCategoryFilter(category = 'All') {
+  activeNotesCategoryFilter = category || 'All';
+  renderNotesView();
+}
 
 const NOTE_SLASH_COMMANDS = [
   { id: 'h1', label: 'Heading 1', desc: 'Large section heading', icon: 'H1' },
@@ -23602,9 +23723,11 @@ function getAllConnectableSystemProperties() {
 
 function createNewNote() {
   const id = `note_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  const defaultCategory = (activeNotesCategoryFilter && activeNotesCategoryFilter !== 'All') ? activeNotesCategoryFilter : 'General';
   const note = {
     id,
     title: 'Untitled Note',
+    category: defaultCategory,
     contentHtml: '<p><br></p>',
     properties: [],
     updatedAt: new Date().toISOString()
@@ -23667,6 +23790,14 @@ function updateNoteTitle(noteId, value) {
   persistNotesLocal();
   const crumb = document.getElementById('note-detail-crumb-name');
   if (crumb) crumb.textContent = value || 'Untitled Note';
+}
+
+function updateNoteCategory(noteId, category) {
+  const note = (notesState.items || []).find(n => String(n.id) === String(noteId));
+  if (!note) return;
+  note.category = String(category || 'General').trim() || 'General';
+  note.updatedAt = new Date().toISOString();
+  persistNotesLocal();
 }
 
 function syncActiveNoteBody() {
@@ -24341,6 +24472,10 @@ function renderNoteDetailView() {
     return;
   }
 
+  const catOptions = getNoteCategoryOptions();
+  const currentCat = note.category || 'General';
+  if (!catOptions.some(c => c.toLowerCase() === currentCat.toLowerCase())) catOptions.push(currentCat);
+
   root.innerHTML = `
     <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-visible">
       <div class="p-6 pb-4 border-b border-slate-100 space-y-4">
@@ -24354,6 +24489,16 @@ function renderNoteDetailView() {
         />
 
         <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+            <span class="text-slate-400 font-medium">Category</span>
+            <select
+              id="note-category-select"
+              onchange="updateNoteCategory('${escHomeHtml(note.id)}', this.value)"
+              class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
+            >
+              ${catOptions.map(c => `<option value="${escHomeHtml(c)}" ${c === currentCat ? 'selected' : ''}>${escHomeHtml(c)}</option>`).join('')}
+            </select>
+          </div>
           <div id="note-properties-chips" class="flex flex-wrap items-center gap-1.5"></div>
           <div class="relative">
             <button type="button" onclick="openNotePropertyPicker()" class="h-7 px-2.5 rounded-full border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/70 text-[11px] font-medium text-slate-600 hover:text-slate-900 transition-colors">
@@ -24534,20 +24679,49 @@ function renderNotesView() {
     `;
   }
 
+  const pillsEl = document.getElementById('notes-category-pills');
+  if (pillsEl) {
+    const usedCats = Array.from(new Set(items.map(n => n.category || 'General')));
+    const baseOpts = getNoteCategoryOptions();
+    const allCats = Array.from(new Set([...baseOpts, ...usedCats]));
+    const counts = { All: items.length };
+    items.forEach(n => {
+      const c = n.category || 'General';
+      counts[c] = (counts[c] || 0) + 1;
+    });
+    const visibleCats = ['All', ...allCats.filter(c => counts[c] > 0 || c === activeNotesCategoryFilter || c === 'General')];
+    pillsEl.innerHTML = visibleCats.map(cat => {
+      const isActive = cat === activeNotesCategoryFilter;
+      const cnt = counts[cat] || 0;
+      return `
+        <button
+          type="button"
+          onclick="setNotesCategoryFilter('${escHomeHtml(cat)}')"
+          class="px-3 py-1 rounded-full text-[11px] font-medium transition-colors border ${isActive ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'}"
+        >
+          <span>${escHomeHtml(cat)}</span>
+          <span class="ml-1 tabular-nums ${isActive ? 'text-slate-300' : 'text-slate-400'}">${cnt}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
   const gridEl = document.getElementById('notes-overview-grid');
   if (!gridEl) return;
   const q = (document.getElementById('notes-search-input')?.value || '').trim().toLowerCase();
   const filtered = items.filter(n => {
+    const noteCat = n.category || 'General';
+    if (activeNotesCategoryFilter && activeNotesCategoryFilter !== 'All' && noteCat !== activeNotesCategoryFilter) return false;
     if (!q) return true;
     const plain = String(n.contentHtml || '').replace(/<[^>]+>/g, ' ').toLowerCase();
     const propsText = (n.properties || []).map(p => `${p.type} ${p.label}`).join(' ').toLowerCase();
-    return String(n.title || '').toLowerCase().includes(q) || plain.includes(q) || propsText.includes(q);
+    return String(n.title || '').toLowerCase().includes(q) || noteCat.toLowerCase().includes(q) || plain.includes(q) || propsText.includes(q);
   });
 
   if (!filtered.length) {
     gridEl.innerHTML = `
       <div class="col-span-full rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-2">
-        <div class="text-sm font-semibold text-slate-900">${items.length ? 'No notes match your search' : 'No notes yet'}</div>
+        <div class="text-sm font-semibold text-slate-900">${items.length ? 'No notes match your filter' : 'No notes yet'}</div>
         <p class="text-xs text-slate-500">Click <span class="font-semibold text-slate-700">+ New Note</span> to create a document with / smart commands.</p>
       </div>
     `;
@@ -24558,12 +24732,16 @@ function renderNotesView() {
     const plain = String(n.contentHtml || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     const preview = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
     const props = Array.isArray(n.properties) ? n.properties : [];
+    const cat = n.category || 'General';
     const dateLabel = n.updatedAt ? new Date(n.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
     return `
       <div onclick="openNoteDetail('${escHomeHtml(n.id)}')" class="group rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all cursor-pointer flex flex-col justify-between gap-4">
         <div class="space-y-2">
           <div class="flex items-start justify-between gap-2">
-            <h3 class="text-sm font-bold text-slate-900 group-hover:underline underline-offset-2 line-clamp-1">${escHomeHtml(n.title || 'Untitled Note')}</h3>
+            <div class="space-y-1 min-w-0">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">${escHomeHtml(cat)}</span>
+              <h3 class="text-sm font-bold text-slate-900 group-hover:underline underline-offset-2 line-clamp-1">${escHomeHtml(n.title || 'Untitled Note')}</h3>
+            </div>
             <button type="button" onclick="event.stopPropagation();deleteNoteById('${escHomeHtml(n.id)}')" title="Delete note" class="text-xs text-slate-400 hover:text-rose-600 px-1 shrink-0">✕</button>
           </div>
           <p class="text-xs text-slate-500 line-clamp-3 leading-relaxed">${escHomeHtml(preview || 'Empty document — click to start writing.')}</p>

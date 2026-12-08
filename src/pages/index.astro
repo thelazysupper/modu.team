@@ -200,6 +200,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <span class="sidebar-label">Marketing</span>
               </span>
             </button>
+            <button onclick="openApp('notes')" id="nav-notes" title="Notes" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span class="sidebar-label">Notes</span>
+              </span>
+            </button>
           </div>
 
           <div class="space-y-0.5 pt-3 border-t border-slate-200/70">
@@ -432,6 +440,20 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <div id="group-apps-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
       </section>
 
+      <!-- UNIFIED COMPANY HUB BAR -->
+      <div id="company-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+          <button type="button" id="co-hub-tab-company-profile" onclick="switchCompanyHubTab('company-profile')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Profile</button>
+          <button type="button" id="co-hub-tab-company-pricing" onclick="switchCompanyHubTab('company-pricing')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Pricing &amp; Packages</button>
+          <button type="button" id="co-hub-tab-company-brand" onclick="switchCompanyHubTab('company-brand')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Brand Guide</button>
+          <button type="button" id="co-hub-tab-company-icp" onclick="switchCompanyHubTab('company-icp')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">ICP</button>
+        </div>
+        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
+          <span>Quick jump</span>
+          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
+        </button>
+      </div>
+
       <!-- UNIFIED CHANNELS & PERFORMANCE HUB BAR -->
       <div id="channels-hub-bar" class="hidden flex flex-wrap items-center justify-between gap-3">
         <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
@@ -445,12 +467,36 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </button>
       </div>
 
+      <!-- UNIFIED PIPELINE HUB BAR -->
+      <div id="pipeline-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+          <button type="button" id="pl-hub-tab-leads" onclick="switchPipelineHubTab('leads')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Leads Board</button>
+          <button type="button" id="pl-hub-tab-intent" onclick="switchPipelineHubTab('intent')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Buyer Intent</button>
+        </div>
+        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
+          <span>Quick jump</span>
+          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
+        </button>
+      </div>
+
       <!-- UNIFIED SEARCH & GROWTH HUB BAR -->
       <div id="search-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-          <button type="button" id="sh-hub-tab-traffic" onclick="switchSearchHubTab('traffic')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Traffic</button>
-          <button type="button" id="sh-hub-tab-seo-audit" onclick="switchSearchHubTab('seo-audit')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">SEO</button>
-          <button type="button" id="sh-hub-tab-aeo-seo" onclick="switchSearchHubTab('aeo-seo')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">AEO</button>
+          <button type="button" id="sh-hub-tab-seo-audit" onclick="switchSearchHubTab('seo-audit')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">SEO</button>
+          <button type="button" id="sh-hub-tab-aeo-seo" onclick="switchSearchHubTab('aeo-seo')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">AEO</button>
+        </div>
+        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
+          <span>Quick jump</span>
+          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
+        </button>
+      </div>
+
+      <!-- UNIFIED WEB & UX HUB BAR -->
+      <div id="web-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+          <button type="button" id="wb-hub-tab-traffic" onclick="switchWebHubTab('traffic')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Traffic</button>
+          <button type="button" id="wb-hub-tab-clarity" onclick="switchWebHubTab('clarity')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Clarity</button>
+          <button type="button" id="wb-hub-tab-ux-improvements" onclick="switchWebHubTab('ux-improvements')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">UX Improvements</button>
         </div>
         <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
           <span>Quick jump</span>
@@ -3512,8 +3558,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 <span>Apps</span>
               </button>
               <span class="text-slate-300">/</span>
-              <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
-              <span class="text-slate-300">/</span>
               <span class="font-semibold text-slate-900">Notes</span>
             </div>
 
@@ -3536,6 +3580,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div id="notes-kpis" class="grid grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          <div id="notes-category-pills" class="flex flex-wrap items-center gap-1.5"></div>
           <div id="notes-overview-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </div>
 
