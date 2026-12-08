@@ -576,8 +576,8 @@ function openAppGroup(groupId) {
   hideAllViews();
   document.getElementById('view-app-group').classList.remove('hidden');
   renderAppGroupView();
-  setActiveNavHighlight(groupId === 4 ? 'nav-company' : groupId === 1 ? 'nav-marketing' : 'nav-hub');
-  syncRouteUrl(groupId === 4 ? '/company' : groupId === 1 ? '/marketing' : `/groups/${slugifyRouteSegment(grp.name)}`);
+  setActiveNavHighlight(groupId === 4 ? 'nav-company' : groupId === 1 ? 'nav-marketing' : groupId === 2 ? 'nav-crm' : 'nav-hub');
+  syncRouteUrl(groupId === 4 ? '/company' : groupId === 1 ? '/marketing' : groupId === 2 ? '/crm' : `/groups/${slugifyRouteSegment(grp.name)}`);
 }
 
 function renderAppGroupView() {
@@ -661,6 +661,12 @@ function renderSidebarApps() {
     const showMkt = visibleApps.some(a => a.groupId === 1);
     navMkt.classList.toggle('hidden', !showMkt);
     navMkt.style.display = showMkt ? '' : 'none';
+  }
+  const navCrm = document.getElementById('nav-crm');
+  if (navCrm) {
+    const showCrm = visibleApps.some(a => a.groupId === 2);
+    navCrm.classList.toggle('hidden', !showCrm);
+    navCrm.style.display = showCrm ? '' : 'none';
   }
 
   if (appGroups.length === 0) {
@@ -861,7 +867,7 @@ function cycleStatusFilter() {
 function setActiveNavHighlight(activeId) {
   currentNavId = activeId;
   const navAlign = sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5';
-  ['nav-home', 'nav-hub', 'nav-company', 'nav-marketing', 'nav-notes', 'nav-wishlist', 'nav-settings'].forEach(id => {
+  ['nav-home', 'nav-hub', 'nav-company', 'nav-marketing', 'nav-crm', 'nav-notes', 'nav-wishlist', 'nav-settings'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     const isHidden = el.style.display === 'none';
@@ -2653,7 +2659,7 @@ function renderHomeView() {
       <div class="home-floating-toolbar absolute -top-3 right-3 z-30 flex items-center gap-1 px-2 py-1 rounded-full bg-slate-900 text-white shadow-lg text-[10px] opacity-90 group-hover:opacity-100 transition-opacity">
         <span class="cursor-grab px-1 text-slate-300" title="Drag to reorder">⋮⋮</span>
         <span class="px-1 font-semibold tabular-nums text-slate-200">${span}×${w.height === 'tall' ? 'L' : w.height === 'medium' ? 'M' : w.height === 'compact' ? 'S' : 'Auto'}</span>
-        <button type="button" onclick="renameHomeWidget('${w.id}')" title="Rename widget" class="w-5 h-5 rounded-full hover:bg-slate-700 flex items-center justify-center">✎</button>
+        <button type="button" onclick="renameHomeWidget('${w.id}')" title="Rename widget" class="w-5 h-5 rounded-full hover:bg-slate-700 flex items-center justify-center"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg></button>
         <button type="button" onclick="duplicateHomeWidget('${w.id}')" title="Duplicate widget" class="w-5 h-5 rounded-full hover:bg-slate-700 flex items-center justify-center">⧉</button>
         <button type="button" onclick="removeHomeWidget('${w.id}')" title="Remove widget" class="w-5 h-5 rounded-full hover:bg-rose-600 flex items-center justify-center">✕</button>
       </div>
@@ -10464,7 +10470,7 @@ async function enrichNewLeadWithGemini(silent = false) {
   }
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '✨ Enriching...';
+    btn.innerHTML = '<svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Enriching...</span>';
   }
   try {
     const res = await runLeadGeminiEnrich({
@@ -10485,7 +10491,7 @@ async function enrichNewLeadWithGemini(silent = false) {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<span>✨ Gemini</span>';
+      btn.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Gemini</span>';
     }
   }
 }
@@ -10506,7 +10512,7 @@ async function enrichDrawerLeadWithGemini() {
   }
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '✨ Enriching...';
+    btn.innerHTML = '<svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Enriching...</span>';
   }
   try {
     const res = await runLeadGeminiEnrich({
@@ -10527,7 +10533,7 @@ async function enrichDrawerLeadWithGemini() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = '✨ Gemini';
+      btn.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Gemini</span>';
     }
   }
 }
@@ -11714,7 +11720,7 @@ async function generateSeoFixesWithGemini() {
   const prevHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '✨ Generating...';
+    btn.innerHTML = '<svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Generating...</span>';
   }
   box.classList.remove('hidden');
   box.innerHTML = '<div class="text-slate-500 animate-pulse">Generating optimized title, meta description, JSON-LD, and llms.txt with Gemini...</div>';
@@ -11769,7 +11775,7 @@ async function generateSeoFixesWithGemini() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = prevHtml || '<span>✨ Generate SEO Fixes</span>';
+      btn.innerHTML = prevHtml || '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Generate SEO Fixes</span>';
     }
   }
 }
@@ -23630,15 +23636,15 @@ const NOTE_SLASH_COMMANDS = [
   { id: 'h1', label: 'Heading 1', desc: 'Large section heading', icon: 'H1' },
   { id: 'h2', label: 'Heading 2', desc: 'Medium subheading', icon: 'H2' },
   { id: 'h3', label: 'Heading 3', desc: 'Small section heading', icon: 'H3' },
-  { id: 'todo', label: 'To-do List', desc: 'Track tasks with a checkbox', icon: '☑' },
-  { id: 'bullet', label: 'Bullet List', desc: 'Create a simple bulleted list', icon: '•' },
+  { id: 'todo', label: 'To-do List', desc: 'Track tasks with a checkbox', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
+  { id: 'bullet', label: 'Bullet List', desc: 'Create a simple bulleted list', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>' },
   { id: 'numbered', label: 'Numbered List', desc: 'Create a numbered list', icon: '1.' },
-  { id: 'quote', label: 'Quote / Callout', desc: 'Highlight an important note', icon: '❝' },
-  { id: 'table', label: 'Table', desc: 'Insert a 3×3 editable table', icon: '⊞' },
-  { id: 'image', label: 'Image', desc: 'Upload or insert an image', icon: '🖼' },
-  { id: 'divider', label: 'Divider', desc: 'Visually divide sections', icon: '—' },
-  { id: 'date', label: 'Today’s Date', desc: 'Insert current date', icon: '📅' },
-  { id: 'connect', label: 'Connect Property', desc: 'Link an Event, Campaign, Contact, or Competitor', icon: '🔗' }
+  { id: 'quote', label: 'Quote / Callout', desc: 'Highlight an important note', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>' },
+  { id: 'table', label: 'Table', desc: 'Insert a 3×3 editable table', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M4 3h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg>' },
+  { id: 'image', label: 'Image', desc: 'Upload or insert an image', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>' },
+  { id: 'divider', label: 'Divider', desc: 'Visually divide sections', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg>' },
+  { id: 'date', label: 'Today’s Date', desc: 'Insert current date', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>' },
+  { id: 'connect', label: 'Connect Property', desc: 'Link an Event, Campaign, Contact, or Competitor', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>' }
 ];
 
 function persistNotesLocal() {
@@ -24535,12 +24541,12 @@ function renderNoteDetailView() {
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h1', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H1</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h2', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H2</button>
           <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h3', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H3</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('todo', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">☑ To-do</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('bullet', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">• List</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('table', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">⊞ Table</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('quote', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">❝ Quote</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('divider', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">— Divider</button>
-          <button type="button" id="note-toolbar-image-btn" onmousedown="event.preventDefault();triggerNoteImageUpload()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1" title="Insert Image">🖼 <span>Image</span></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('todo', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>To-do</span></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('bullet', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>List</span></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('table', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M4 3h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg><span>Table</span></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('quote', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg><span>Quote</span></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('divider', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg><span>Divider</span></button>
+          <button type="button" id="note-toolbar-image-btn" onmousedown="event.preventDefault();triggerNoteImageUpload()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1" title="Insert Image"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span>Image</span></button>
           <span class="w-px h-4 bg-slate-200 mx-1"></span>
           <div class="relative">
             <button
@@ -24605,8 +24611,8 @@ function renderNoteDetailView() {
           <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('underline')" class="h-7 px-2 rounded-md hover:bg-slate-100 underline text-slate-700" title="Underline">U</button>
           <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike')" class="h-7 px-2 rounded-md hover:bg-slate-100 line-through text-slate-700" title="Strikethrough">S</button>
           <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('code')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-mono text-[11px] text-slate-700" title="Inline Code">&lt;/&gt;</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('highlight')" class="h-7 px-2 rounded-md hover:bg-amber-100 text-amber-700 font-medium" title="Highlight">🖍</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="h-7 px-2 rounded-md hover:bg-slate-100 text-slate-700" title="Add Link">🔗</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('highlight')" class="h-7 px-2 rounded-md hover:bg-amber-100 text-amber-700 font-medium inline-flex items-center justify-center" title="Highlight"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg></button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="h-7 px-2 rounded-md hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center" title="Add Link"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></button>
           <span class="w-px h-4 bg-slate-200 mx-1"></span>
           <div class="relative">
             <button
@@ -24622,7 +24628,7 @@ function renderNoteDetailView() {
               </svg>
             </button>
             <div id="note-sel-gemini-menu" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('improve', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-medium flex items-center gap-2"><span>✨</span><span>Improve writing</span></button>
+              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('improve', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-medium flex items-center gap-2"><svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Improve writing</span></button>
               <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('spellcheck', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>✓</span><span>Spell-check</span></button>
               <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('rewrite', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>↻</span><span>Re-write</span></button>
               <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('summarize', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>≡</span><span>Summarize</span></button>
@@ -25104,7 +25110,7 @@ function renderUxItemDetailView() {
                 `}
               </div>
               <div class="px-3 py-2 flex items-center justify-between gap-2 text-[11px] bg-white border-t border-slate-100">
-                <span class="truncate font-medium text-slate-700">${m.kind === 'video' ? '🎬' : '🖼'} ${escHomeHtml(m.name || 'Attachment')}</span>
+                <span class="truncate font-medium text-slate-700 inline-flex items-center gap-1.5">${m.kind === 'video' ? '<svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>' : '<svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>'}<span>${escHomeHtml(m.name || 'Attachment')}</span></span>
                 <div class="inline-flex items-center gap-1.5 shrink-0">
                   <button type="button" onclick="openUxMediaLightbox('${safeId}', ${idx})" class="text-indigo-600 hover:underline font-medium">View</button>
                   <button type="button" onclick="removeUxMedia('${safeId}', ${idx})" class="text-slate-400 hover:text-rose-600 font-bold">✕</button>
@@ -25230,7 +25236,7 @@ function renderUxImprovementsView() {
                   <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${stCls}">${escHomeHtml(st)}</span>
                 </td>
                 <td class="px-4 py-3 whitespace-nowrap text-slate-600">
-                  ${mediaArr.length ? `${imgCnt ? `🖼 ${imgCnt} ` : ''}${vidCnt ? `🎬 ${vidCnt}` : ''}` : '<span class="text-slate-400">—</span>'}
+                  ${mediaArr.length ? `<span class="inline-flex items-center gap-2">${imgCnt ? `<span class="inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>${imgCnt}</span>` : ''}${vidCnt ? `<span class="inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>${vidCnt}</span>` : ''}</span>` : '<span class="text-slate-400">—</span>'}
                 </td>
                 <td class="px-4 py-3 whitespace-nowrap text-slate-500">${escHomeHtml(dateStr)}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
