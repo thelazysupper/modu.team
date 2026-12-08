@@ -17996,6 +17996,7 @@ function applyWorkspaceSnapshot(snap) {
     }
     if (snap.notesState && typeof snap.notesState === 'object' && typeof notesState !== 'undefined') {
       notesState = {
+        folders: Array.isArray(snap.notesState.folders) ? snap.notesState.folders : (Array.isArray(notesState.folders) ? notesState.folders : []),
         items: Array.isArray(snap.notesState.items) ? snap.notesState.items : notesState.items
       };
     }
@@ -23665,9 +23666,9 @@ function submitNewNoteFolder() {
   const inp = document.getElementById('notes-new-folder-input');
   const name = (inp?.value || '').trim();
   if (!name) return;
-  const folder = createNoteFolder(name);
+  createNoteFolder(name);
   toggleNewNoteFolderBar(false);
-  if (folder) activeNotesFolderId = folder.id;
+  activeNotesFolderId = 'all';
   renderNotesView();
 }
 
@@ -24954,60 +24955,73 @@ function renderNotesView() {
   overviewWrap?.classList.remove('hidden');
 
   const folders = Array.isArray(notesState?.folders) ? notesState.folders : [];
+  const activeFolderObj = (activeNotesFolderId && activeNotesFolderId !== 'all')
+    ? folders.find(f => String(f.id) === String(activeNotesFolderId))
+    : null;
+  if (activeNotesFolderId !== 'all' && !activeFolderObj) {
+    activeNotesFolderId = 'all';
+  }
+
+  const q = (document.getElementById('notes-search-input')?.value || '').trim().toLowerCase();
+  const folderCounts = {};
+  items.forEach(n => {
+    if (n.folderId) folderCounts[n.folderId] = (folderCounts[n.folderId] || 0) + 1;
+  });
+
   const foldersBar = document.getElementById('notes-folders-bar');
   if (foldersBar) {
-    if (!folders.length) {
-      foldersBar.innerHTML = '';
-    } else {
-      const folderCounts = {};
-      items.forEach(n => {
-        if (n.folderId) folderCounts[n.folderId] = (folderCounts[n.folderId] || 0) + 1;
-      });
-      const unfiledCount = items.filter(n => !n.folderId).length;
+    if (activeFolderObj) {
+      const cnt = folderCounts[activeFolderObj.id] || 0;
       foldersBar.innerHTML = `
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onclick="setNotesFolderFilter('all')"
-            class="h-9 px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-2 transition-colors ${activeNotesFolderId === 'all' ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}"
-          >
-            <svg class="w-3.5 h-3.5 ${activeNotesFolderId === 'all' ? 'text-slate-300' : 'text-slate-400'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-            <span>All Notes</span>
-            <span class="tabular-nums text-[11px] ${activeNotesFolderId === 'all' ? 'text-slate-300' : 'text-slate-400'}">${items.length}</span>
-          </button>
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-slate-200/80 bg-white card-shadow">
+          <div class="flex items-center gap-2 text-xs">
+            <button type="button" onclick="setNotesFolderFilter('all')" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 font-medium transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+              <span>All Folders</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+              <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+              <span>${escHomeHtml(activeFolderObj.name)}</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium tabular-nums">${cnt} note${cnt === 1 ? '' : 's'}</span>
+          </div>
+          <button type="button" onclick="deleteNoteFolder('${escHomeHtml(activeFolderObj.id)}')" class="text-[11px] text-slate-400 hover:text-rose-600 font-medium transition-colors">Delete folder</button>
+        </div>
+      `;
+    } else if (folders.length && !q) {
+      foldersBar.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           ${folders.map(f => {
-            const isActive = String(activeNotesFolderId) === String(f.id);
             const cnt = folderCounts[f.id] || 0;
             return `
-              <div class="inline-flex items-center h-9 rounded-xl border text-xs font-medium transition-colors ${isActive ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}">
-                <button type="button" onclick="setNotesFolderFilter('${escHomeHtml(f.id)}')" class="h-full pl-3 pr-2 inline-flex items-center gap-2">
-                  <svg class="w-3.5 h-3.5 ${isActive ? 'text-amber-300' : 'text-amber-500'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                  <span>${escHomeHtml(f.name)}</span>
-                  <span class="tabular-nums text-[11px] ${isActive ? 'text-slate-300' : 'text-slate-400'}">${cnt}</span>
-                </button>
-                <button type="button" onclick="deleteNoteFolder('${escHomeHtml(f.id)}')" title="Delete folder" class="h-full pr-2.5 pl-1 text-[11px] ${isActive ? 'text-slate-400 hover:text-rose-300' : 'text-slate-400 hover:text-rose-600'}">✕</button>
+              <div onclick="setNotesFolderFilter('${escHomeHtml(f.id)}')" class="group rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 card-shadow hover:border-slate-300 transition-all cursor-pointer flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-slate-900 group-hover:underline underline-offset-2 truncate">${escHomeHtml(f.name)}</div>
+                    <div class="text-[11px] text-slate-400 tabular-nums">${cnt} note${cnt === 1 ? '' : 's'}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="event.stopPropagation();deleteNoteFolder('${escHomeHtml(f.id)}')" title="Delete folder" class="w-6 h-6 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center text-xs transition-colors">✕</button>
+                </div>
               </div>
             `;
           }).join('')}
-          ${unfiledCount > 0 ? `
-            <button
-              type="button"
-              onclick="setNotesFolderFilter('unfiled')"
-              class="h-9 px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${activeNotesFolderId === 'unfiled' ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}"
-            >
-              <span>Unfiled</span>
-              <span class="tabular-nums text-[11px] ${activeNotesFolderId === 'unfiled' ? 'text-slate-300' : 'text-slate-400'}">${unfiledCount}</span>
-            </button>
-          ` : ''}
         </div>
       `;
+    } else {
+      foldersBar.innerHTML = '';
     }
   }
 
   const folderItems = items.filter(n => {
-    if (activeNotesFolderId === 'unfiled' && n.folderId) return false;
-    if (activeNotesFolderId && activeNotesFolderId !== 'all' && activeNotesFolderId !== 'unfiled' && String(n.folderId || '') !== String(activeNotesFolderId)) return false;
-    return true;
+    if (activeFolderObj) return String(n.folderId || '') === String(activeFolderObj.id);
+    if (q) return true;
+    return !n.folderId;
   });
 
   const pillsEl = document.getElementById('notes-category-pills');
@@ -25039,7 +25053,6 @@ function renderNotesView() {
 
   const gridEl = document.getElementById('notes-overview-grid');
   if (!gridEl) return;
-  const q = (document.getElementById('notes-search-input')?.value || '').trim().toLowerCase();
   const filtered = folderItems.filter(n => {
     const noteCat = n.category || 'General';
     if (activeNotesCategoryFilter && activeNotesCategoryFilter !== 'All' && noteCat !== activeNotesCategoryFilter) return false;
@@ -25052,8 +25065,8 @@ function renderNotesView() {
   if (!filtered.length) {
     gridEl.innerHTML = `
       <div class="col-span-full rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-2">
-        <div class="text-sm font-semibold text-slate-900">${items.length ? 'No notes match your filter' : 'No notes yet'}</div>
-        <p class="text-xs text-slate-500">Click <span class="font-semibold text-slate-700">+ New Note</span> to create a document with / smart commands.</p>
+        <div class="text-sm font-semibold text-slate-900">${activeFolderObj ? `No notes in "${escHomeHtml(activeFolderObj.name)}" yet` : (items.length ? 'No unfiled notes match your filter' : 'No notes yet')}</div>
+        <p class="text-xs text-slate-500">Click <span class="font-semibold text-slate-700">+ New Note</span> to create a document${activeFolderObj ? ' inside this folder' : ''}.</p>
       </div>
     `;
     return;
