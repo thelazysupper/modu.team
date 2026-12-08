@@ -23639,7 +23639,8 @@ const NOTE_SLASH_COMMANDS = [
   { id: 'todo', label: 'To-do List', desc: 'Track tasks with a checkbox', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
   { id: 'bullet', label: 'Bullet List', desc: 'Create a simple bulleted list', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>' },
   { id: 'numbered', label: 'Numbered List', desc: 'Create a numbered list', icon: '1.' },
-  { id: 'quote', label: 'Quote / Callout', desc: 'Highlight an important note', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>' },
+  { id: 'quote', label: 'Quote', desc: 'Highlight a quote or excerpt', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>' },
+  { id: 'callout', label: 'Info Callout', desc: 'Confluence-style highlighted info panel', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
   { id: 'table', label: 'Table', desc: 'Insert a 3×3 editable table', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M4 3h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg>' },
   { id: 'image', label: 'Image', desc: 'Upload or insert an image', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>' },
   { id: 'divider', label: 'Divider', desc: 'Visually divide sections', icon: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg>' },
@@ -24030,17 +24031,20 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
     document.execCommand('insertOrderedList', false);
   } else if (cmdId === 'quote') {
     document.execCommand('formatBlock', false, 'BLOCKQUOTE');
+  } else if (cmdId === 'callout') {
+    document.execCommand('insertHTML', false, '<div class="note-callout my-3 rounded-xl border border-sky-200/80 bg-sky-50/70 px-4 py-3 text-slate-800 flex items-start gap-2.5"><span class="mt-0.5 text-sky-600 shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><div class="flex-1 min-w-0">Key takeaway or note...</div></div><p><br></p>');
   } else if (cmdId === 'divider') {
-    document.execCommand('insertHTML', false, '<hr class="my-4 border-slate-200" /><p><br></p>');
+    document.execCommand('insertHTML', false, '<hr class="my-5 border-slate-200" /><p><br></p>');
   } else if (cmdId === 'date') {
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     document.execCommand('insertText', false, today);
   } else if (cmdId === 'todo') {
-    document.execCommand('insertHTML', false, '<div class="note-todo-row flex items-start gap-2 my-1"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="mt-1 rounded border-slate-300" /><span>To-do item</span></div>');
+    document.execCommand('insertHTML', false, '<div class="note-todo-row flex items-start gap-2 my-1"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="mt-1.5 rounded border-slate-300 cursor-pointer" /><span class="flex-1">To-do item</span></div>');
   } else if (cmdId === 'table') {
-    document.execCommand('insertHTML', false, '<table class="w-full border-collapse border border-slate-200 my-3 text-xs"><thead><tr class="bg-slate-50"><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 1</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 2</th><th class="border border-slate-200 px-2.5 py-1.5 text-left font-semibold">Column 3</th></tr></thead><tbody><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr><tr><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td><td class="border border-slate-200 px-2.5 py-1.5">&nbsp;</td></tr></tbody></table><p><br></p>');
+    document.execCommand('insertHTML', false, '<table class="w-full border-collapse border border-slate-200 my-4 text-xs rounded-lg overflow-hidden"><thead><tr class="bg-slate-50"><th class="border border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Column 1</th><th class="border border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Column 2</th><th class="border border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Column 3</th></tr></thead><tbody><tr><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td></tr><tr><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td></tr></tbody></table><p><br></p>');
   }
   syncActiveNoteBody();
+  if (typeof syncNoteToolbarActiveState === 'function') syncNoteToolbarActiveState();
 }
 
 function triggerNoteImageUpload() {
@@ -24319,8 +24323,74 @@ function updateNoteSelectionToolbar() {
   toolbar.classList.remove('hidden');
 }
 
+function syncNoteToolbarActiveState() {
+  const editor = document.getElementById('note-editor-body');
+  if (!editor) return;
+  const cmds = ['bold', 'italic', 'underline', 'strikeThrough'];
+  cmds.forEach(cmd => {
+    const btn = document.getElementById(`note-tb-${cmd}`);
+    if (!btn) return;
+    let active = false;
+    try { active = document.queryCommandState(cmd); } catch {}
+    btn.classList.toggle('bg-slate-200/80', active);
+    btn.classList.toggle('text-slate-900', active);
+  });
+  const blockLabel = document.getElementById('note-toolbar-block-label');
+  if (blockLabel) {
+    let blk = '';
+    try { blk = String(document.queryCommandValue('formatBlock') || '').toLowerCase(); } catch {}
+    const map = { h1: 'Heading 1', h2: 'Heading 2', h3: 'Heading 3', blockquote: 'Quote' };
+    blockLabel.textContent = map[blk] || 'Normal text';
+  }
+}
+
+function toggleNoteTopBlockMenu(force) {
+  const menu = document.getElementById('note-top-block-menu');
+  if (!menu) return;
+  document.getElementById('note-toolbar-gemini-menu')?.classList.add('hidden');
+  const show = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !show);
+}
+
+function tryApplyNoteMarkdownShortcut() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !sel.isCollapsed) return false;
+  const range = sel.getRangeAt(0);
+  const node = range.startContainer;
+  if (!node || node.nodeType !== 3) return false;
+  const editor = document.getElementById('note-editor-body');
+  if (!editor || !editor.contains(node)) return false;
+
+  const textBefore = node.textContent.slice(0, range.startOffset);
+  const blockEl = node.parentElement?.closest('p, div, h1, h2, h3, li, blockquote') || node.parentElement;
+  if (blockEl && blockEl.textContent.slice(0, range.startOffset) !== textBefore) return false;
+
+  const rules = [
+    { re: /^###$/, cmd: 'h3' },
+    { re: /^##$/, cmd: 'h2' },
+    { re: /^#$/, cmd: 'h1' },
+    { re: /^[-*]$/, cmd: 'bullet' },
+    { re: /^1\.$/, cmd: 'numbered' },
+    { re: /^\[ ?\]$/, cmd: 'todo' },
+    { re: /^>$/, cmd: 'quote' },
+    { re: /^---$/, cmd: 'divider' }
+  ];
+  const matched = rules.find(r => r.re.test(textBefore));
+  if (!matched) return false;
+
+  const delRange = document.createRange();
+  delRange.setStart(node, 0);
+  delRange.setEnd(node, range.startOffset);
+  delRange.deleteContents();
+  sel.removeAllRanges();
+  sel.addRange(delRange);
+  executeNoteSlashCommand(matched.cmd, true);
+  return true;
+}
+
 function handleNoteEditorInput() {
   syncActiveNoteBody();
+  syncNoteToolbarActiveState();
   const ctx = getSlashContextBeforeCaret();
   if (ctx) {
     noteSlashState.open = true;
@@ -24333,28 +24403,104 @@ function handleNoteEditorInput() {
 }
 
 function handleNoteEditorKeydown(e) {
-  if (!noteSlashState.open) return;
-  const q = noteSlashState.query.toLowerCase();
-  const filtered = NOTE_SLASH_COMMANDS.filter(cmd =>
-    !q || cmd.label.toLowerCase().includes(q) || cmd.id.toLowerCase().includes(q) || cmd.desc.toLowerCase().includes(q)
-  );
-  if (!filtered.length) return;
-  if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    noteSlashState.activeIndex = (noteSlashState.activeIndex + 1) % filtered.length;
-    renderNoteSlashMenu();
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    noteSlashState.activeIndex = (noteSlashState.activeIndex - 1 + filtered.length) % filtered.length;
-    renderNoteSlashMenu();
-  } else if (e.key === 'Enter') {
-    e.preventDefault();
-    const chosen = filtered[noteSlashState.activeIndex] || filtered[0];
-    if (chosen) executeNoteSlashCommand(chosen.id);
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    noteSlashState = { open: false, query: '', activeIndex: 0 };
-    renderNoteSlashMenu();
+  if (noteSlashState.open) {
+    const q = noteSlashState.query.toLowerCase();
+    const filtered = NOTE_SLASH_COMMANDS.filter(cmd =>
+      !q || cmd.label.toLowerCase().includes(q) || cmd.id.toLowerCase().includes(q) || cmd.desc.toLowerCase().includes(q)
+    );
+    if (filtered.length) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        noteSlashState.activeIndex = (noteSlashState.activeIndex + 1) % filtered.length;
+        renderNoteSlashMenu();
+        return;
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        noteSlashState.activeIndex = (noteSlashState.activeIndex - 1 + filtered.length) % filtered.length;
+        renderNoteSlashMenu();
+        return;
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = filtered[noteSlashState.activeIndex] || filtered[0];
+        if (chosen) executeNoteSlashCommand(chosen.id);
+        return;
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        noteSlashState = { open: false, query: '', activeIndex: 0 };
+        renderNoteSlashMenu();
+        return;
+      }
+    }
+  }
+
+  if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (tryApplyNoteMarkdownShortcut()) {
+      e.preventDefault();
+      return;
+    }
+  }
+
+  if (e.key === 'Tab') {
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode;
+    const el = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+    const cell = el?.closest?.('td, th');
+    if (cell) {
+      e.preventDefault();
+      const table = cell.closest('table');
+      const cells = table ? Array.from(table.querySelectorAll('th, td')) : [];
+      const idx = cells.indexOf(cell);
+      const next = cells[e.shiftKey ? idx - 1 : idx + 1];
+      if (next) {
+        const r = document.createRange();
+        r.selectNodeContents(next);
+        r.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+      return;
+    }
+    if (el?.closest?.('li')) {
+      e.preventDefault();
+      document.execCommand(e.shiftKey ? 'outdent' : 'indent', false);
+      syncActiveNoteBody();
+      return;
+    }
+  }
+
+  if (e.key === 'Enter' && !e.shiftKey) {
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode;
+    const el = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+    const todoRow = el?.closest?.('.note-todo-row');
+    if (todoRow) {
+      e.preventDefault();
+      const text = (todoRow.innerText || '').trim();
+      if (!text) {
+        const p = document.createElement('p');
+        p.innerHTML = '<br>';
+        todoRow.replaceWith(p);
+        const r = document.createRange();
+        r.setStart(p, 0);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      } else {
+        const nextRow = document.createElement('div');
+        nextRow.className = 'note-todo-row flex items-start gap-2 my-1';
+        nextRow.innerHTML = '<input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="mt-1.5 rounded border-slate-300 cursor-pointer" /><span class="flex-1"><br></span>';
+        todoRow.after(nextRow);
+        const span = nextRow.querySelector('span');
+        if (span) {
+          const r = document.createRange();
+          r.setStart(span, 0);
+          r.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+      }
+      syncActiveNoteBody();
+    }
   }
 }
 
@@ -24484,45 +24630,68 @@ function renderNoteDetailView() {
 
   root.innerHTML = `
     <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-visible">
-      <div class="p-6 pb-4 border-b border-slate-100 space-y-4">
-        <input
-          id="note-title-input"
-          type="text"
-          value="${escHomeHtml(note.title || '')}"
-          placeholder="Untitled Note"
-          oninput="updateNoteTitle('${escHomeHtml(note.id)}', this.value)"
-          class="w-full text-2xl font-bold tracking-tight text-slate-900 bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-300 rounded-lg px-2 py-1 -mx-2 focus:outline-none transition-colors"
-        />
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border border-slate-200 bg-slate-50 text-[11px] text-slate-600">
-            <span class="text-slate-400 font-medium">Category</span>
-            <select
-              id="note-category-select"
-              onchange="updateNoteCategory('${escHomeHtml(note.id)}', this.value)"
-              class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
+      <div class="sticky top-0 z-20 px-4 sm:px-6 py-2 bg-[#fbfcfd]/95 backdrop-blur-xs border-b border-slate-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-0.5">
+          <div class="relative mr-1">
+            <button
+              type="button"
+              onmousedown="event.preventDefault();toggleNoteTopBlockMenu()"
+              class="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200/90 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+              title="Text style"
             >
-              ${catOptions.map(c => `<option value="${escHomeHtml(c)}" ${c === currentCat ? 'selected' : ''}>${escHomeHtml(c)}</option>`).join('')}
-            </select>
-          </div>
-          <div id="note-properties-chips" class="flex flex-wrap items-center gap-1.5"></div>
-          <div class="relative">
-            <button type="button" onclick="openNotePropertyPicker()" class="h-7 px-2.5 rounded-full border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/70 text-[11px] font-medium text-slate-600 hover:text-slate-900 transition-colors">
-              + Connect Property
+              <span id="note-toolbar-block-label">Normal text</span>
+              <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
-            <div id="note-prop-picker-wrap" class="hidden absolute left-0 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden">
-              <div class="p-2 border-b border-slate-100 flex items-center gap-1.5">
-                <input
-                  id="note-prop-search"
-                  type="text"
-                  placeholder="Search events, campaigns, contacts..."
-                  oninput="renderNotePropertyPickerList(this.value)"
-                  onkeydown="if(event.key==='Escape')closeNotePropertyPicker()"
-                  onblur="setTimeout(() => closeNotePropertyPicker(), 160)"
-                  class="w-full h-7 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400"
-                />
-              </div>
-              <div id="note-prop-dropdown" class="max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
+            <div id="note-top-block-menu" class="hidden absolute left-0 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
+              <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('p', true);toggleNoteTopBlockMenu(false)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800">Normal text</button>
+              <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h1', true);toggleNoteTopBlockMenu(false)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-bold text-sm">Heading 1</button>
+              <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h2', true);toggleNoteTopBlockMenu(false)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-semibold">Heading 2</button>
+              <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h3', true);toggleNoteTopBlockMenu(false)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-medium">Heading 3</button>
+              <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('quote', true);toggleNoteTopBlockMenu(false)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700">Quote</button>
+            </div>
+          </div>
+
+          <span class="w-px h-4 bg-slate-200 mx-1"></span>
+          <button id="note-tb-bold" type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('bold');syncNoteToolbarActiveState()" class="w-7 h-7 rounded-md hover:bg-slate-200/70 font-bold text-slate-600 inline-flex items-center justify-center transition-colors" title="Bold (⌘B)">B</button>
+          <button id="note-tb-italic" type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('italic');syncNoteToolbarActiveState()" class="w-7 h-7 rounded-md hover:bg-slate-200/70 italic font-serif text-slate-600 inline-flex items-center justify-center transition-colors" title="Italic (⌘I)">I</button>
+          <button id="note-tb-underline" type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('underline');syncNoteToolbarActiveState()" class="w-7 h-7 rounded-md hover:bg-slate-200/70 underline text-slate-600 inline-flex items-center justify-center transition-colors" title="Underline (⌘U)">U</button>
+          <button id="note-tb-strikeThrough" type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike');syncNoteToolbarActiveState()" class="w-7 h-7 rounded-md hover:bg-slate-200/70 line-through text-slate-600 inline-flex items-center justify-center transition-colors" title="Strikethrough">S</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('code')" class="h-7 px-1.5 rounded-md hover:bg-slate-200/70 font-mono text-[11px] text-slate-600 inline-flex items-center justify-center transition-colors" title="Inline Code">&lt;/&gt;</button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('highlight')" class="w-7 h-7 rounded-md hover:bg-amber-100 text-amber-700 inline-flex items-center justify-center transition-colors" title="Highlight"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg></button>
+          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 inline-flex items-center justify-center transition-colors" title="Insert Link"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></button>
+
+          <span class="w-px h-4 bg-slate-200 mx-1"></span>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('bullet', true)" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 inline-flex items-center justify-center transition-colors" title="Bullet List (- )"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('numbered', true)" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 font-semibold text-[11px] inline-flex items-center justify-center transition-colors" title="Numbered List (1. )">1.</button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('todo', true)" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 inline-flex items-center justify-center transition-colors" title="Task List ([] )"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('callout', true)" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 inline-flex items-center justify-center transition-colors" title="Info Callout"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('table', true)" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 inline-flex items-center justify-center transition-colors" title="Insert Table"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M4 3h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg></button>
+          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('divider', true)" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 inline-flex items-center justify-center transition-colors" title="Divider (--- )"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg></button>
+          <button type="button" id="note-toolbar-image-btn" onmousedown="event.preventDefault();triggerNoteImageUpload()" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-600 inline-flex items-center justify-center transition-colors" title="Insert Image"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></button>
+
+          <span class="w-px h-4 bg-slate-200 mx-1"></span>
+          <button type="button" onmousedown="event.preventDefault();document.execCommand('undo', false);syncActiveNoteBody()" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 inline-flex items-center justify-center transition-colors" title="Undo (⌘Z)"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a5 5 0 015 5v2M3 10l4-4m-4 4l4 4"/></svg></button>
+          <button type="button" onmousedown="event.preventDefault();document.execCommand('redo', false);syncActiveNoteBody()" class="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 inline-flex items-center justify-center transition-colors" title="Redo"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10H11a5 5 0 00-5 5v2m15-7l-4-4m4 4l-4 4"/></svg></button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="relative">
+            <button
+              id="note-toolbar-gemini-btn"
+              type="button"
+              onmousedown="event.preventDefault();toggleNoteToolbarGeminiMenu()"
+              title="Gemini AI tools"
+              class="h-7 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+              </svg>
+              <span>Gemini</span>
+            </button>
+            <div id="note-toolbar-gemini-menu" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
+              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('spellcheck', 'document')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium flex items-center gap-2"><span>✓</span><span>Spell-check</span></button>
+              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('rewrite', 'document')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium flex items-center gap-2"><span>↻</span><span>Re-write</span></button>
+              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('summarize', 'document')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium flex items-center gap-2"><span>≡</span><span>Summarize</span></button>
             </div>
           </div>
         </div>
@@ -24530,118 +24699,129 @@ function renderNoteDetailView() {
 
       <input id="note-image-file-input" type="file" accept="image/*" multiple class="hidden" onchange="insertNoteImageFiles(this.files);this.value='';" />
 
-      <div class="sticky top-0 z-20 px-6 py-2 bg-[#fbfcfd]/95 backdrop-blur-xs border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex flex-wrap items-center gap-1">
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('bold')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-bold text-slate-700" title="Bold">B</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('italic')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 italic text-slate-700" title="Italic">I</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('underline')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 underline text-slate-700" title="Underline">U</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike')" class="h-7 px-2 rounded-md hover:bg-slate-200/70 line-through text-slate-700" title="Strikethrough">S</button>
-          <span class="w-px h-4 bg-slate-200 mx-1"></span>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('p', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700">Text</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h1', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H1</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h2', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H2</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('h3', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 font-semibold text-slate-700">H3</button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('todo', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>To-do</span></button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('bullet', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>List</span></button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('table', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M4 3h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg><span>Table</span></button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('quote', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg><span>Quote</span></button>
-          <button type="button" onmousedown="event.preventDefault();executeNoteSlashCommand('divider', true)" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg><span>Divider</span></button>
-          <button type="button" id="note-toolbar-image-btn" onmousedown="event.preventDefault();triggerNoteImageUpload()" class="h-7 px-2 rounded-md hover:bg-slate-200/70 text-slate-700 inline-flex items-center gap-1" title="Insert Image"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span>Image</span></button>
-          <span class="w-px h-4 bg-slate-200 mx-1"></span>
-          <div class="relative">
-            <button
-              id="note-toolbar-gemini-btn"
-              type="button"
-              onmousedown="event.preventDefault();toggleNoteToolbarGeminiMenu()"
-              title="Gemini AI tools"
-              class="h-7 px-2.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
-            >
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/>
-              </svg>
-              <span>Gemini</span>
-            </button>
-            <div id="note-toolbar-gemini-menu" class="hidden absolute left-0 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('spellcheck', 'document')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium flex items-center gap-2"><span>✓</span><span>Spell-check</span></button>
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('rewrite', 'document')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium flex items-center gap-2"><span>↻</span><span>Re-write</span></button>
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('summarize', 'document')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium flex items-center gap-2"><span>≡</span><span>Summarize</span></button>
+      <div class="px-6 sm:px-12 py-10">
+        <div class="max-w-3xl mx-auto space-y-6">
+          <div class="space-y-3 pb-5 border-b border-slate-100">
+            <input
+              id="note-title-input"
+              type="text"
+              value="${escHomeHtml(note.title || '')}"
+              placeholder="Untitled page"
+              oninput="updateNoteTitle('${escHomeHtml(note.id)}', this.value)"
+              class="w-full text-[30px] leading-tight font-bold tracking-tight text-slate-900 bg-transparent border border-transparent hover:border-slate-200/70 focus:border-slate-300 rounded-lg px-2 py-1 -mx-2 focus:outline-none transition-colors"
+            />
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border border-slate-200/90 bg-slate-50/80 text-[11px] text-slate-600">
+                  <span class="text-slate-400 font-medium">Category</span>
+                  <select
+                    id="note-category-select"
+                    onchange="updateNoteCategory('${escHomeHtml(note.id)}', this.value)"
+                    class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                  >
+                    ${catOptions.map(c => `<option value="${escHomeHtml(c)}" ${c === currentCat ? 'selected' : ''}>${escHomeHtml(c)}</option>`).join('')}
+                  </select>
+                </div>
+                <div id="note-properties-chips" class="flex flex-wrap items-center gap-1.5"></div>
+                <div class="relative">
+                  <button type="button" onclick="openNotePropertyPicker()" class="h-7 px-2.5 rounded-full border border-dashed border-slate-300 hover:border-slate-400 bg-white text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors">
+                    + Connect Property
+                  </button>
+                  <div id="note-prop-picker-wrap" class="hidden absolute left-0 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden">
+                    <div class="p-2 border-b border-slate-100 flex items-center gap-1.5">
+                      <input
+                        id="note-prop-search"
+                        type="text"
+                        placeholder="Search events, campaigns, contacts..."
+                        oninput="renderNotePropertyPickerList(this.value)"
+                        onkeydown="if(event.key==='Escape')closeNotePropertyPicker()"
+                        onblur="setTimeout(() => closeNotePropertyPicker(), 160)"
+                        class="w-full h-7 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400"
+                      />
+                    </div>
+                    <div id="note-prop-dropdown" class="max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Saved</span></span>
+                <span>·</span>
+                <span id="note-word-count" class="tabular-nums">0 words</span>
+              </div>
             </div>
+          </div>
+
+          <div class="relative">
+            <div
+              id="note-editor-body"
+              contenteditable="true"
+              oninput="handleNoteEditorInput()"
+              onkeydown="handleNoteEditorKeydown(event)"
+              onmouseup="updateNoteSelectionToolbar();syncNoteToolbarActiveState()"
+              onkeyup="updateNoteSelectionToolbar();syncNoteToolbarActiveState()"
+              onfocus="syncNoteToolbarActiveState()"
+              onpaste="handleNoteEditorPaste(event)"
+              ondragover="event.preventDefault()"
+              ondrop="handleNoteEditorDrop(event)"
+              class="min-h-[460px] text-[15px] text-slate-800 leading-[1.75] focus:outline-none [&_p]:my-2.5 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight [&_h1]:text-slate-900 [&_h1]:mt-7 [&_h1]:mb-2.5 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-slate-900 [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-slate-900 [&_h3]:mt-5 [&_h3]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3 [&_li]:my-1 [&_blockquote]:border-l-[3px] [&_blockquote]:border-indigo-400 [&_blockquote]:bg-slate-50/80 [&_blockquote]:rounded-r-lg [&_blockquote]:px-4 [&_blockquote]:py-2.5 [&_blockquote]:my-4 [&_blockquote]:text-slate-700 [&_hr]:my-6 [&_hr]:border-slate-200 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:border [&_img]:border-slate-200 [&_img]:my-4 [&_a]:text-indigo-600 [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_table]:my-4 [&_th]:bg-slate-50 [&_th]:border [&_th]:border-slate-200 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-2"
+            >${note.contentHtml || '<p><br></p>'}</div>
+
+            <div id="note-selection-toolbar" class="hidden absolute z-50 flex items-center gap-0.5 px-1.5 py-1 rounded-xl border border-slate-200 bg-white shadow-xl text-xs">
+              <div class="relative">
+                <button
+                  type="button"
+                  onmousedown="event.preventDefault();toggleNoteBlockTypeMenu()"
+                  class="h-7 px-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1"
+                >
+                  <span>Type</span>
+                  <span class="text-[9px] text-slate-400">▾</span>
+                </button>
+                <div id="note-block-type-menu" class="hidden absolute left-0 mt-1.5 w-40 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
+                  <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('p')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800">Text</button>
+                  <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('h1')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-bold">Heading 1</button>
+                  <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('h2')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-semibold">Heading 2</button>
+                  <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('h3')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-medium">Heading 3</button>
+                  <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('quote')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700">Quote</button>
+                  <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('bullet')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700">• Bullet List</button>
+                  <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('numbered')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700">1. Numbered List</button>
+                </div>
+              </div>
+              <span class="w-px h-4 bg-slate-200 mx-1"></span>
+              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('bold')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-bold text-slate-700" title="Bold">B</button>
+              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('italic')" class="h-7 px-2 rounded-md hover:bg-slate-100 italic text-slate-700" title="Italic">I</button>
+              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('underline')" class="h-7 px-2 rounded-md hover:bg-slate-100 underline text-slate-700" title="Underline">U</button>
+              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike')" class="h-7 px-2 rounded-md hover:bg-slate-100 line-through text-slate-700" title="Strikethrough">S</button>
+              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('code')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-mono text-[11px] text-slate-700" title="Inline Code">&lt;/&gt;</button>
+              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('highlight')" class="h-7 px-2 rounded-md hover:bg-amber-100 text-amber-700 font-medium inline-flex items-center justify-center" title="Highlight"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg></button>
+              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="h-7 px-2 rounded-md hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center" title="Add Link"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></button>
+              <span class="w-px h-4 bg-slate-200 mx-1"></span>
+              <div class="relative">
+                <button
+                  id="note-sel-gemini-btn"
+                  type="button"
+                  onmousedown="event.preventDefault();toggleNoteSelGeminiMenu()"
+                  title="Improve with Gemini"
+                  aria-label="Improve with Gemini"
+                  class="h-7 px-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+                  </svg>
+                </button>
+                <div id="note-sel-gemini-menu" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
+                  <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('improve', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-medium flex items-center gap-2"><svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Improve writing</span></button>
+                  <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('spellcheck', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>✓</span><span>Spell-check</span></button>
+                  <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('rewrite', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>↻</span><span>Re-write</span></button>
+                  <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('summarize', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>≡</span><span>Summarize</span></button>
+                </div>
+              </div>
+            </div>
+
+            <div id="note-slash-menu" class="hidden absolute w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"></div>
           </div>
         </div>
-        <span class="text-[11px] text-slate-400">Select text to style · Paste/drop images · Type <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono">/</kbd></span>
-      </div>
-
-      <div class="relative p-6">
-        <div
-          id="note-editor-body"
-          contenteditable="true"
-          oninput="handleNoteEditorInput()"
-          onkeydown="handleNoteEditorKeydown(event)"
-          onmouseup="updateNoteSelectionToolbar()"
-          onkeyup="updateNoteSelectionToolbar()"
-          onpaste="handleNoteEditorPaste(event)"
-          ondragover="event.preventDefault()"
-          ondrop="handleNoteEditorDrop(event)"
-          class="min-h-[420px] text-sm text-slate-800 leading-relaxed focus:outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:my-2.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_blockquote]:border-l-4 [&_blockquote]:border-indigo-400 [&_blockquote]:bg-slate-50 [&_blockquote]:px-3.5 [&_blockquote]:py-2 [&_blockquote]:my-3 [&_blockquote]:text-slate-700 [&_hr]:my-4 [&_hr]:border-slate-200 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:border [&_img]:border-slate-200 [&_img]:my-3"
-        >${note.contentHtml || '<p><br></p>'}</div>
-
-        <div id="note-selection-toolbar" class="hidden absolute z-50 flex items-center gap-0.5 px-1.5 py-1 rounded-xl border border-slate-200 bg-white shadow-xl text-xs">
-          <div class="relative">
-            <button
-              type="button"
-              onmousedown="event.preventDefault();toggleNoteBlockTypeMenu()"
-              class="h-7 px-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1"
-            >
-              <span>Type</span>
-              <span class="text-[9px] text-slate-400">▾</span>
-            </button>
-            <div id="note-block-type-menu" class="hidden absolute left-0 mt-1.5 w-40 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
-              <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('p')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800">Text</button>
-              <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('h1')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-bold">Heading 1</button>
-              <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('h2')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-semibold">Heading 2</button>
-              <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('h3')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-medium">Heading 3</button>
-              <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('quote')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700">Quote</button>
-              <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('bullet')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700">• Bullet List</button>
-              <button type="button" onmousedown="event.preventDefault();applyNoteBlockType('numbered')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700">1. Numbered List</button>
-            </div>
-          </div>
-          <span class="w-px h-4 bg-slate-200 mx-1"></span>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('bold')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-bold text-slate-700" title="Bold">B</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('italic')" class="h-7 px-2 rounded-md hover:bg-slate-100 italic text-slate-700" title="Italic">I</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('underline')" class="h-7 px-2 rounded-md hover:bg-slate-100 underline text-slate-700" title="Underline">U</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike')" class="h-7 px-2 rounded-md hover:bg-slate-100 line-through text-slate-700" title="Strikethrough">S</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('code')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-mono text-[11px] text-slate-700" title="Inline Code">&lt;/&gt;</button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('highlight')" class="h-7 px-2 rounded-md hover:bg-amber-100 text-amber-700 font-medium inline-flex items-center justify-center" title="Highlight"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg></button>
-          <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="h-7 px-2 rounded-md hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center" title="Add Link"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></button>
-          <span class="w-px h-4 bg-slate-200 mx-1"></span>
-          <div class="relative">
-            <button
-              id="note-sel-gemini-btn"
-              type="button"
-              onmousedown="event.preventDefault();toggleNoteSelGeminiMenu()"
-              title="Improve with Gemini"
-              aria-label="Improve with Gemini"
-              class="h-7 px-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
-            >
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/>
-              </svg>
-            </button>
-            <div id="note-sel-gemini-menu" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-1 space-y-0.5 text-xs">
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('improve', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-900 font-medium flex items-center gap-2"><svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg><span>Improve writing</span></button>
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('spellcheck', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>✓</span><span>Spell-check</span></button>
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('rewrite', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>↻</span><span>Re-write</span></button>
-              <button type="button" onmousedown="event.preventDefault();runNoteGeminiAssist('summarize', 'selection')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 flex items-center gap-2"><span>≡</span><span>Summarize</span></button>
-            </div>
-          </div>
-        </div>
-
-        <div id="note-slash-menu" class="hidden absolute w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"></div>
-      </div>
-
-      <div class="px-6 py-2 border-t border-slate-100 bg-[#fbfcfd] flex items-center justify-between text-[11px] text-slate-400">
-        <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Saved automatically</span></span>
-        <span id="note-word-count" class="tabular-nums">0 words</span>
       </div>
     </div>
   `;
