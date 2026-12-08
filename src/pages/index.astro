@@ -3420,7 +3420,16 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <span class="font-semibold text-slate-900">Campaigns</span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="campaigns-year-select" onchange="setCampaignYear(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer focus:outline-none focus:border-slate-400">
+                <option value="2025">2025</option>
+                <option value="2026" selected>2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+              </select>
+              <button type="button" id="campaigns-budget-shortcut-btn" onclick="openCampaignYearBudget()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+                <span id="campaigns-budget-shortcut-label">2026 Budget →</span>
+              </button>
               <button type="button" onclick="openCampaignFormModal()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
                 <span>+ New Campaign</span>
               </button>
@@ -4967,6 +4976,23 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Budget (NOK)</label>
             <input id="camp-input-budget" type="number" min="0" placeholder="25000" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Year</label>
+            <select id="camp-input-year" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Start Date</label>
+            <input id="camp-input-start-date" type="date" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">End Date</label>
+            <input id="camp-input-end-date" type="date" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Ad Text</label>

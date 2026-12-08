@@ -20817,10 +20817,140 @@ let campaignsList = (() => {
 })();
 let activeCampaignId = null;
 let activeCampaignAssetId = null;
+let activeCampaignYear = String((typeof budgetYear !== 'undefined' && budgetYear) ? budgetYear : new Date().getFullYear());
+let activeCampaignSubTab = 'timeline';
+let campaignTimelineFilter = 'all';
+let selectedTimelineItemId = null;
 let campaignSafeGuards = true;
 let campaignFormatFilter = 'all';
 const CAMPAIGN_CHANNEL_CATALOG = ['Meta Ads', 'LinkedIn Ads', 'Google Ads', 'TikTok Ads', 'YouTube Ads'];
 let campaignModalChannelsTemp = ['Meta Ads'];
+
+function setCampaignYear(yr) {
+  const clean = String(yr || new Date().getFullYear());
+  activeCampaignYear = clean;
+  renderCampaignsView();
+}
+
+function switchCampaignSubTab(tab = 'timeline') {
+  activeCampaignSubTab = ['timeline', 'content', 'ads'].includes(tab) ? tab : 'timeline';
+  renderCampaignDetailView();
+}
+
+function openCampaignYearBudget(yr) {
+  const targetYr = String(yr || activeCampaignYear || '2026');
+  if (typeof budgetYear !== 'undefined') budgetYear = targetYr;
+  if (typeof syncAllYearSelects === 'function') syncAllYearSelects(targetYr);
+  if (typeof openApp === 'function') openApp('budget');
+}
+
+function parseCampaignDateInfo(raw, fallbackYear) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const iso = s.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+  if (iso) {
+    return { year: iso[1], monthIdx: Math.max(0, Math.min(11, Number(iso[2]) - 1)), day: Number(iso[3] || 1) };
+  }
+  const dt = new Date(s);
+  if (!isNaN(dt.getTime())) {
+    return { year: String(dt.getFullYear()), monthIdx: dt.getMonth(), day: dt.getDate() };
+  }
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const lower = s.toLowerCase();
+  const mIdx = months.findIndex(m => lower.includes(m));
+  if (mIdx !== -1) {
+    const yrMatch = s.match(/\b(20\d{2})\b/);
+    return { year: yrMatch ? yrMatch[1] : String(fallbackYear || activeCampaignYear), monthIdx: mIdx, day: 15 };
+  }
+  return null;
+}
+
+function addCampaignContentItem(campId) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp) return;
+  const title = (document.getElementById('camp-content-title')?.value || '').trim();
+  if (!title) {
+    document.getElementById('camp-content-title')?.focus();
+    return;
+  }
+  const type = document.getElementById('camp-content-type')?.value || 'Article';
+  const channel = document.getElementById('camp-content-channel')?.value || (normalizeCampaignChannels(camp)[0]?.name || 'LinkedIn Ads');
+  const publishDate = (document.getElementById('camp-content-date')?.value || '').trim();
+  const status = document.getElementById('camp-content-status')?.value || 'Idea';
+  const url = (document.getElementById('camp-content-url')?.value || '').trim();
+  camp.contentItems = Array.isArray(camp.contentItems) ? camp.contentItems : [];
+  camp.contentItems.unshift({
+    id: `cc_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    year: activeCampaignYear,
+    title,
+    type,
+    channel,
+    publishDate,
+    status,
+    url
+  });
+  persistCampaignsLocal();
+  renderCampaignDetailView();
+}
+
+function updateCampaignContentField(campId, itemId, field, value) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp || !Array.isArray(camp.contentItems)) return;
+  const item = camp.contentItems.find(x => String(x.id) === String(itemId));
+  if (!item) return;
+  item[field] = value;
+  persistCampaignsLocal();
+  renderCampaignDetailView();
+}
+
+function deleteCampaignContentItem(campId, itemId) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp || !Array.isArray(camp.contentItems)) return;
+  camp.contentItems = camp.contentItems.filter(x => String(x.id) !== String(itemId));
+  persistCampaignsLocal();
+  renderCampaignDetailView();
+}
+
+function addCampaignMilestone(campId) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp) return;
+  const title = (document.getElementById('camp-ms-title')?.value || '').trim();
+  const date = (document.getElementById('camp-ms-date')?.value || '').trim();
+  const kind = document.getElementById('camp-ms-kind')?.value || 'Launch';
+  if (!title) {
+    document.getElementById('camp-ms-title')?.focus();
+    return;
+  }
+  camp.milestones = Array.isArray(camp.milestones) ? camp.milestones : [];
+  camp.milestones.push({
+    id: `ms_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    year: activeCampaignYear,
+    title,
+    date: date || `${activeCampaignYear}-01-15`,
+    kind,
+    done: false
+  });
+  persistCampaignsLocal();
+  renderCampaignDetailView();
+}
+
+function toggleCampaignMilestoneDone(campId, msId) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp || !Array.isArray(camp.milestones)) return;
+  const ms = camp.milestones.find(m => String(m.id) === String(msId));
+  if (!ms) return;
+  ms.done = !ms.done;
+  persistCampaignsLocal();
+  renderCampaignDetailView();
+}
+
+function deleteCampaignMilestone(campId, msId) {
+  const camp = campaignsList.find(c => String(c.id) === String(campId));
+  if (!camp || !Array.isArray(camp.milestones)) return;
+  camp.milestones = camp.milestones.filter(m => String(m.id) !== String(msId));
+  persistCampaignsLocal();
+  renderCampaignDetailView();
+}
 
 function normalizeCampaignChannels(camp) {
   if (!camp) return [];
@@ -20928,6 +21058,12 @@ function openCampaignFormModal(editId = null) {
   document.getElementById('camp-input-objective').value = item ? (item.objective || 'Leads') : 'Leads';
   document.getElementById('camp-input-status').value = item ? (item.status || 'Draft') : 'Draft';
   document.getElementById('camp-input-budget').value = item && item.budget ? String(item.budget) : '';
+  const yrEl = document.getElementById('camp-input-year');
+  if (yrEl) yrEl.value = item && item.year ? String(item.year) : String(activeCampaignYear || '2026');
+  const startEl = document.getElementById('camp-input-start-date');
+  if (startEl) startEl.value = item ? (item.startDate || '') : '';
+  const endEl = document.getElementById('camp-input-end-date');
+  if (endEl) endEl.value = item ? (item.endDate || '') : '';
   document.getElementById('camp-input-primary-text').value = item ? (item.primaryText || '') : '';
   document.getElementById('camp-input-headline').value = item ? (item.headline || '') : '';
   document.getElementById('camp-input-cta').value = item ? (item.cta || 'Learn More') : 'Learn More';
@@ -20957,6 +21093,9 @@ function saveCampaignFromModal() {
   const objective = document.getElementById('camp-input-objective')?.value || 'Leads';
   const status = document.getElementById('camp-input-status')?.value || 'Draft';
   const budget = Number(document.getElementById('camp-input-budget')?.value) || 0;
+  const year = String(document.getElementById('camp-input-year')?.value || activeCampaignYear || '2026');
+  const startDate = (document.getElementById('camp-input-start-date')?.value || '').trim();
+  const endDate = (document.getElementById('camp-input-end-date')?.value || '').trim();
   const primaryText = (document.getElementById('camp-input-primary-text')?.value || '').trim();
   const headline = (document.getElementById('camp-input-headline')?.value || '').trim();
   const cta = document.getElementById('camp-input-cta')?.value || 'Learn More';
@@ -20966,7 +21105,7 @@ function saveCampaignFromModal() {
     if (existing) {
       const prevMap = new Map(normalizeCampaignChannels(existing).map(ch => [ch.name, ch.open]));
       const channels = selectedNames.map(n => ({ name: n, open: prevMap.has(n) ? prevMap.get(n) : true }));
-      Object.assign(existing, { name, channel, channels, objective, status, budget, primaryText, headline, cta });
+      Object.assign(existing, { name, channel, channels, objective, status, budget, year, startDate, endDate, primaryText, headline, cta });
       activeCampaignId = existing.id;
     }
   } else {
@@ -20978,10 +21117,15 @@ function saveCampaignFromModal() {
       objective,
       status,
       budget,
+      year,
+      startDate,
+      endDate,
       primaryText: primaryText || `Discover how ${workspaceSettings?.name || 'we'} help teams scale faster.`,
       headline: headline || name,
       cta,
       assets: [],
+      contentItems: [],
+      milestones: [],
       createdAt: new Date().toISOString()
     };
     campaignsList.unshift(created);
@@ -21532,8 +21676,13 @@ function renderCampaignsView() {
   const sgToggle = document.getElementById('camp-safeguard-toggle');
   if (sgToggle) sgToggle.checked = campaignSafeGuards;
 
-  const list = Array.isArray(campaignsList) ? campaignsList : [];
-  if (activeCampaignId && list.some(c => String(c.id) === String(activeCampaignId))) {
+  const yrSel = document.getElementById('campaigns-year-select');
+  if (yrSel) yrSel.value = activeCampaignYear;
+  const bdgLbl = document.getElementById('campaigns-budget-shortcut-label');
+  if (bdgLbl) bdgLbl.textContent = `${activeCampaignYear} Budget →`;
+
+  const listAll = Array.isArray(campaignsList) ? campaignsList : [];
+  if (activeCampaignId && listAll.some(c => String(c.id) === String(activeCampaignId))) {
     overviewWrap?.classList.add('hidden');
     detailView?.classList.remove('hidden');
     renderCampaignDetailView();
@@ -21544,6 +21693,7 @@ function renderCampaignsView() {
   detailView?.classList.add('hidden');
   overviewWrap?.classList.remove('hidden');
 
+  const list = listAll.filter(c => String(c.year || '2026') === String(activeCampaignYear));
   const kpiEl = document.getElementById('campaigns-kpis');
   const gridEl = document.getElementById('campaigns-overview-grid');
   const totalAssets = list.reduce((s, c) => s + ((c.assets || []).length), 0);
@@ -21554,7 +21704,7 @@ function renderCampaignsView() {
   if (kpiEl) {
     kpiEl.innerHTML = `
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Campaigns</div>
+        <div class="text-[11px] font-medium text-slate-500">Campaigns (${activeCampaignYear})</div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${list.length}</div>
         <div class="text-[11px] text-slate-400 mt-0.5">${activeCount} active</div>
       </div>
@@ -21564,9 +21714,9 @@ function renderCampaignsView() {
         <div class="text-[11px] text-slate-400 mt-0.5">Images &amp; videos</div>
       </div>
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Planned Budget</div>
+        <div class="text-[11px] font-medium text-slate-500">Planned Budget (${activeCampaignYear})</div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${Math.round(totalBudget).toLocaleString('en-US')} ${curLabel}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">Across all campaigns</div>
+        <div class="text-[11px] text-slate-400 mt-0.5"><button type="button" onclick="openCampaignYearBudget('${activeCampaignYear}')" class="text-indigo-600 hover:underline font-medium">Open ${activeCampaignYear} Budget →</button></div>
       </div>
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="text-[11px] font-medium text-slate-500">Ad Safe Guards</div>
@@ -21581,8 +21731,8 @@ function renderCampaignsView() {
   if (!list.length) {
     gridEl.innerHTML = `
       <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fbfcfd] p-12 text-center space-y-3">
-        <div class="text-sm font-semibold text-slate-900">No campaigns yet</div>
-        <p class="text-xs text-slate-500 max-w-md mx-auto">Create a campaign, add one or more channels, and upload ad creatives to preview open channels with Ad Safe Guards.</p>
+        <div class="text-sm font-semibold text-slate-900">No campaigns in ${activeCampaignYear} yet</div>
+        <p class="text-xs text-slate-500 max-w-md mx-auto">Create a campaign for ${activeCampaignYear} to plan its timeline, content deliverables, and ad creatives.</p>
         <button type="button" onclick="openCampaignFormModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ New Campaign</button>
       </div>
     `;
@@ -21663,6 +21813,279 @@ function renderCampaignsView() {
   `;
 }
 
+function buildCampaignTimelineHtml(activeCamp, yr) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const allEntries = [];
+  const allCampaigns = Array.isArray(campaignsList) ? campaignsList : [];
+
+  allCampaigns.forEach(c => {
+    const cYr = String(c.year || '2026');
+    if (cYr !== String(yr)) return;
+    const sInfo = parseCampaignDateInfo(c.startDate, yr);
+    const eInfo = parseCampaignDateInfo(c.endDate, yr);
+    const startM = sInfo ? sInfo.monthIdx : 0;
+    const endM = eInfo ? Math.max(startM, eInfo.monthIdx) : Math.min(11, startM + 2);
+    allEntries.push({
+      id: `tl_camp_${c.id}`,
+      kind: 'campaigns',
+      kindLabel: String(c.id) === String(activeCamp.id) ? 'Current Campaign' : 'Campaign',
+      title: c.name || 'Untitled Campaign',
+      status: c.status || 'Draft',
+      startMonth: startM,
+      endMonth: endM,
+      dateLabel: (c.startDate || c.endDate) ? `${c.startDate || '?'} → ${c.endDate || '?'}` : `${months[startM]}–${months[endM]} ${yr}`,
+      meta: `${c.objective || 'Leads'} · ${Number(c.budget || 0).toLocaleString('en-US')} ${typeof currency !== 'undefined' ? currency : 'NOK'}`,
+      isCurrent: String(c.id) === String(activeCamp.id),
+      actionLabel: String(c.id) === String(activeCamp.id) ? 'Edit Campaign' : 'Open Campaign →',
+      actionOnclick: String(c.id) === String(activeCamp.id) ? `openCampaignFormModal('${c.id}')` : `openCampaignDetail('${c.id}')`
+    });
+  });
+
+  const evtRows = (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows)) ? eventsState.rows : [];
+  evtRows.forEach(ev => {
+    const info = parseCampaignDateInfo(ev.time || ev.date, yr);
+    if (info && String(info.year) !== String(yr)) return;
+    const mIdx = info ? info.monthIdx : 0;
+    allEntries.push({
+      id: `tl_evt_${ev.id}`,
+      kind: 'events',
+      kindLabel: 'Event',
+      title: ev.name || 'Untitled Event',
+      status: ev.status || 'Planned',
+      startMonth: mIdx,
+      endMonth: mIdx,
+      dateLabel: ev.time || ev.date || `${months[mIdx]} ${yr}`,
+      meta: [ev.location, ev.contacts ? `${ev.contacts}` : ''].filter(Boolean).join(' · ') || 'Marketing Event',
+      actionLabel: 'Open Events →',
+      actionOnclick: `openApp('events')`
+    });
+  });
+
+  const contentItems = Array.isArray(activeCamp.contentItems) ? activeCamp.contentItems : [];
+  contentItems.filter(ci => String(ci.year || yr) === String(yr)).forEach(ci => {
+    const info = parseCampaignDateInfo(ci.publishDate, yr);
+    const mIdx = info ? info.monthIdx : 0;
+    allEntries.push({
+      id: `tl_cnt_${ci.id}`,
+      kind: 'content',
+      kindLabel: ci.type || 'Content',
+      title: ci.title || 'Content Piece',
+      status: ci.status || 'Idea',
+      startMonth: mIdx,
+      endMonth: mIdx,
+      dateLabel: ci.publishDate || `${months[mIdx]} ${yr}`,
+      meta: `${ci.channel || 'Organic'} · ${ci.status || 'Idea'}`,
+      actionLabel: 'Open Content Tab',
+      actionOnclick: `switchCampaignSubTab('content')`
+    });
+  });
+
+  const milestones = Array.isArray(activeCamp.milestones) ? activeCamp.milestones : [];
+  milestones.filter(ms => String(ms.year || yr) === String(yr)).forEach(ms => {
+    const info = parseCampaignDateInfo(ms.date, yr);
+    const mIdx = info ? info.monthIdx : 0;
+    allEntries.push({
+      id: `tl_ms_${ms.id}`,
+      kind: 'milestones',
+      kindLabel: ms.kind || 'Milestone',
+      title: ms.title,
+      status: ms.done ? 'Done' : 'Upcoming',
+      startMonth: mIdx,
+      endMonth: mIdx,
+      dateLabel: ms.date || `${months[mIdx]} ${yr}`,
+      meta: ms.done ? 'Completed milestone' : 'Scheduled milestone',
+      msId: ms.id,
+      done: Boolean(ms.done),
+      actionLabel: ms.done ? 'Mark Pending' : 'Mark Done',
+      actionOnclick: `toggleCampaignMilestoneDone('${activeCamp.id}', '${ms.id}')`
+    });
+  });
+
+  const visibleEntries = allEntries.filter(e => campaignTimelineFilter === 'all' || e.kind === campaignTimelineFilter);
+  const selectedEntry = visibleEntries.find(e => e.id === selectedTimelineItemId) || visibleEntries[0] || null;
+  const now = new Date();
+  const currentMonthIdx = String(now.getFullYear()) === String(yr) ? now.getMonth() : -1;
+
+  const barColors = {
+    campaigns: 'bg-[#0f172a] text-white border-[#0f172a]',
+    events: 'bg-amber-100 text-amber-900 border-amber-300',
+    content: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+    milestones: 'bg-emerald-100 text-emerald-900 border-emerald-300'
+  };
+
+  return `
+    <div class="space-y-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${[
+            ['all', `All (${allEntries.length})`],
+            ['campaigns', `Campaigns (${allEntries.filter(x => x.kind === 'campaigns').length})`],
+            ['events', `Events (${allEntries.filter(x => x.kind === 'events').length})`],
+            ['content', `Content (${allEntries.filter(x => x.kind === 'content').length})`],
+            ['milestones', `Milestones (${allEntries.filter(x => x.kind === 'milestones').length})`]
+          ].map(([id, lbl]) => `
+            <button type="button" onclick="campaignTimelineFilter='${id}';renderCampaignDetailView()" class="h-7 px-3 rounded-full text-[11px] font-medium transition-colors border ${campaignTimelineFilter === id ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">${lbl}</button>
+          `).join('')}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input id="camp-ms-title" type="text" placeholder="Add milestone..." class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-40 focus:outline-none focus:border-slate-400" />
+          <input id="camp-ms-date" type="date" value="${yr}-03-15" class="h-7 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+          <select id="camp-ms-kind" class="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white">
+            <option value="Launch">Launch</option>
+            <option value="Deadline">Deadline</option>
+            <option value="Review">Review</option>
+          </select>
+          <button type="button" onclick="addCampaignMilestone('${activeCamp.id}')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Milestone</button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+        <div class="overflow-x-auto">
+          <div class="min-w-[820px]">
+            <div class="grid grid-cols-12 border-b border-slate-200/80 bg-[#fbfcfd] text-[11px] font-semibold text-slate-500">
+              ${months.map((m, idx) => `
+                <div class="px-2 py-2.5 text-center border-r border-slate-100 last:border-r-0 ${idx === currentMonthIdx ? 'bg-indigo-50/70 text-indigo-700' : ''}">
+                  ${m} ${idx === currentMonthIdx ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-600 ml-0.5 align-middle"></span>' : ''}
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="divide-y divide-slate-100">
+              ${visibleEntries.length ? visibleEntries.map(item => {
+                const startCol = item.startMonth + 1;
+                const spanCols = Math.max(1, item.endMonth - item.startMonth + 1);
+                const isSelected = selectedEntry && selectedEntry.id === item.id;
+                const cls = barColors[item.kind] || barColors.campaigns;
+                return `
+                  <div class="grid grid-cols-12 items-center py-2.5 px-1 hover:bg-slate-50/70 transition-colors">
+                    <div style="grid-column: ${startCol} / span ${spanCols};" class="px-1">
+                      <button
+                        type="button"
+                        onclick="selectedTimelineItemId='${escHomeHtml(item.id)}';renderCampaignDetailView()"
+                        class="w-full text-left px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-2 transition-all ${cls} ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-1' : 'hover:opacity-90'}"
+                      >
+                        <span class="truncate font-semibold">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</span>
+                        <span class="text-[10px] opacity-75 shrink-0">${escHomeHtml(item.kindLabel)}</span>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `
+                <div class="p-10 text-center text-xs text-slate-400">
+                  No timeline items in ${yr} for this filter. Add a milestone above, schedule content in the Content tab, or set campaign dates.
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      ${selectedEntry ? `
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold uppercase tracking-wide">${escHomeHtml(selectedEntry.kindLabel)}</span>
+              <span class="text-sm font-bold text-slate-900">${escHomeHtml(selectedEntry.title)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-medium">${escHomeHtml(selectedEntry.status)}</span>
+            </div>
+            <div class="text-xs text-slate-500">${escHomeHtml(selectedEntry.dateLabel)} · ${escHomeHtml(selectedEntry.meta)}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${selectedEntry.msId ? `<button type="button" onclick="deleteCampaignMilestone('${activeCamp.id}', '${selectedEntry.msId}')" class="h-8 px-2.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium">Delete</button>` : ''}
+            <button type="button" onclick="${selectedEntry.actionOnclick}" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">${escHomeHtml(selectedEntry.actionLabel)}</button>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function buildCampaignContentHtml(activeCamp, yr) {
+  const items = (Array.isArray(activeCamp.contentItems) ? activeCamp.contentItems : [])
+    .filter(ci => String(ci.year || yr) === String(yr));
+  const channels = normalizeCampaignChannels(activeCamp).map(c => c.name);
+  const statusCls = {
+    Idea: 'bg-slate-100 text-slate-700',
+    Drafting: 'bg-amber-50 text-amber-800',
+    Review: 'bg-indigo-50 text-indigo-700',
+    Scheduled: 'bg-sky-50 text-sky-700',
+    Published: 'bg-emerald-50 text-emerald-700'
+  };
+
+  return `
+    <div class="space-y-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
+        <div class="text-xs font-semibold text-slate-900">Add Content Deliverable (${yr})</div>
+        <div class="grid grid-cols-1 sm:grid-cols-6 gap-2">
+          <input id="camp-content-title" type="text" placeholder="Title (e.g. Q2 Case Study)" class="sm:col-span-2 h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+          <select id="camp-content-type" class="h-8 px-2 rounded-lg border border-slate-200 text-xs bg-white">
+            <option value="Article">Article</option>
+            <option value="LinkedIn Post">LinkedIn Post</option>
+            <option value="Email">Email</option>
+            <option value="Landing Page">Landing Page</option>
+            <option value="Video">Video</option>
+            <option value="Case Study">Case Study</option>
+          </select>
+          <select id="camp-content-channel" class="h-8 px-2 rounded-lg border border-slate-200 text-xs bg-white">
+            ${Array.from(new Set([...channels, 'Organic / Blog', 'Newsletter'])).map(ch => `<option value="${escHomeHtml(ch)}">${escHomeHtml(ch)}</option>`).join('')}
+          </select>
+          <input id="camp-content-date" type="date" value="${yr}-04-01" class="h-8 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+          <div class="flex items-center gap-1.5">
+            <select id="camp-content-status" class="flex-1 h-8 px-2 rounded-lg border border-slate-200 text-xs bg-white">
+              <option value="Idea">Idea</option>
+              <option value="Drafting">Drafting</option>
+              <option value="Review">Review</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="Published">Published</option>
+            </select>
+            <button type="button" onclick="addCampaignContentItem('${activeCamp.id}')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium shrink-0">+ Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/80 text-slate-600">
+                <th class="px-4 py-2.5 font-semibold">Title</th>
+                <th class="px-4 py-2.5 font-semibold">Type</th>
+                <th class="px-4 py-2.5 font-semibold">Channel</th>
+                <th class="px-4 py-2.5 font-semibold">Publish Date</th>
+                <th class="px-4 py-2.5 font-semibold">Status</th>
+                <th class="px-4 py-2.5 w-12"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${items.length ? items.map(ci => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-4 py-2.5 font-semibold text-slate-900">${escHomeHtml(ci.title)}</td>
+                  <td class="px-4 py-2.5 text-slate-600">${escHomeHtml(ci.type)}</td>
+                  <td class="px-4 py-2.5 text-slate-600">${escHomeHtml(ci.channel)}</td>
+                  <td class="px-4 py-2.5">
+                    <input type="date" value="${escHomeHtml(ci.publishDate || '')}" onchange="updateCampaignContentField('${activeCamp.id}', '${ci.id}', 'publishDate', this.value)" class="h-7 px-2 rounded-md border border-slate-200 text-[11px] bg-white" />
+                  </td>
+                  <td class="px-4 py-2.5">
+                    <select onchange="updateCampaignContentField('${activeCamp.id}', '${ci.id}', 'status', this.value)" class="h-7 px-2 rounded-full text-[11px] font-semibold border border-slate-200 cursor-pointer ${statusCls[ci.status] || statusCls.Idea}">
+                      ${['Idea', 'Drafting', 'Review', 'Scheduled', 'Published'].map(st => `<option value="${st}" ${ci.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                    </select>
+                  </td>
+                  <td class="px-4 py-2.5 text-right">
+                    <button type="button" onclick="deleteCampaignContentItem('${activeCamp.id}', '${ci.id}')" class="text-slate-400 hover:text-rose-600 px-1">✕</button>
+                  </td>
+                </tr>
+              `).join('') : `
+                <tr><td colspan="6" class="px-4 py-10 text-center text-xs text-slate-400">No content deliverables for ${yr} yet. Add your first piece above — dated items automatically appear on the Timeline.</td></tr>
+              `}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderCampaignDetailView() {
   const root = document.getElementById('campaigns-detail-root');
   const sgToggle = document.getElementById('camp-safeguard-toggle');
@@ -21676,8 +22099,9 @@ function renderCampaignDetailView() {
     return;
   }
 
+  const yr = String(activeCampaignYear || activeCamp.year || '2026');
   const crumb = document.getElementById('camp-detail-crumb-name');
-  if (crumb) crumb.textContent = activeCamp.name || 'Campaign';
+  if (crumb) crumb.textContent = `${activeCamp.name || 'Campaign'} · ${yr}`;
 
   const curLabel = typeof currency !== 'undefined' && currency ? currency : 'NOK';
   const assets = Array.isArray(activeCamp.assets) ? activeCamp.assets : [];
@@ -21694,29 +22118,9 @@ function renderCampaignDetailView() {
       ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
       : 'bg-slate-100 text-slate-700';
 
-  root.innerHTML = `
-    <!-- Campaign Header -->
-    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div class="space-y-1 min-w-0">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900 truncate">${escHomeHtml(activeCamp.name)}</h2>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeClass}">${escHomeHtml(activeCamp.status || 'Draft')}</span>
-        </div>
-        <p class="text-xs text-slate-500">
-          Objective: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.objective || 'Leads')}</span>
-          · Budget: <span class="font-medium text-slate-700 tabular-nums">${Number(activeCamp.budget || 0).toLocaleString('en-US')} ${curLabel}</span>
-          · CTA: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.cta || 'Learn More')}</span>
-        </p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button type="button" onclick="openCampaignFormModal('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Edit Campaign</button>
-        <button type="button" onclick="deleteCampaign('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-xs font-medium text-rose-600">Delete</button>
-      </div>
-    </div>
-
+  const adsHtml = `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <div class="lg:col-span-4 space-y-4">
-        <!-- Campaign Channels (Open = Previewed) -->
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
@@ -21753,7 +22157,6 @@ function renderCampaignDetailView() {
           ` : ''}
         </div>
 
-        <!-- Creative Assets -->
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
           <div class="text-xs font-semibold text-slate-900">Creative Assets</div>
 
@@ -21811,6 +22214,48 @@ function renderCampaignDetailView() {
         ${buildCampaignFormatPreviews(activeCamp, activeAsset)}
       </div>
     </div>
+  `;
+
+  root.innerHTML = `
+    <!-- Campaign Header -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="space-y-1 min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="text-xl font-bold tracking-tight text-slate-900 truncate">${escHomeHtml(activeCamp.name)}</h2>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeClass}">${escHomeHtml(activeCamp.status || 'Draft')}</span>
+          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold tabular-nums">${yr}</span>
+        </div>
+        <p class="text-xs text-slate-500">
+          Objective: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.objective || 'Leads')}</span>
+          · Budget: <span class="font-medium text-slate-700 tabular-nums">${Number(activeCamp.budget || 0).toLocaleString('en-US')} ${curLabel}</span>
+          · CTA: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.cta || 'Learn More')}</span>
+          ${(activeCamp.startDate || activeCamp.endDate) ? `· Dates: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.startDate || '?')} → ${escHomeHtml(activeCamp.endDate || '?')}</span>` : ''}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <select id="camp-detail-year-select" onchange="activeCampaignYear=this.value;renderCampaignDetailView()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
+          ${['2025', '2026', '2027', '2028'].map(y => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+        <button type="button" id="camp-detail-budget-btn" onclick="openCampaignYearBudget('${yr}')" class="h-8 px-3 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition-colors">${yr} Budget →</button>
+        <button type="button" onclick="openCampaignFormModal('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Edit Campaign</button>
+        <button type="button" onclick="deleteCampaign('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-xs font-medium text-rose-600">Delete</button>
+      </div>
+    </div>
+
+    <!-- Under-page Order: Timeline -> Content -> Ads -> Shortcut to Budget -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+        <button type="button" id="camp-tab-timeline" onclick="switchCampaignSubTab('timeline')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${activeCampaignSubTab === 'timeline' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Timeline</button>
+        <button type="button" id="camp-tab-content" onclick="switchCampaignSubTab('content')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${activeCampaignSubTab === 'content' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Content</button>
+        <button type="button" id="camp-tab-ads" onclick="switchCampaignSubTab('ads')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${activeCampaignSubTab === 'ads' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Ads</button>
+      </div>
+      <button type="button" onclick="openCampaignYearBudget('${yr}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+        <span>Budget (${yr})</span>
+        <span class="text-slate-400">→</span>
+      </button>
+    </div>
+
+    ${activeCampaignSubTab === 'timeline' ? buildCampaignTimelineHtml(activeCamp, yr) : activeCampaignSubTab === 'content' ? buildCampaignContentHtml(activeCamp, yr) : adsHtml}
   `;
 }
 
