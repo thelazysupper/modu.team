@@ -21697,6 +21697,8 @@ function renderCampaignsView() {
   const kpiEl = document.getElementById('campaigns-kpis');
   const gridEl = document.getElementById('campaigns-overview-grid');
   const totalAssets = list.reduce((s, c) => s + ((c.assets || []).length), 0);
+  const totalContent = list.reduce((s, c) => s + ((c.contentItems || []).filter(ci => String(ci.year || activeCampaignYear) === String(activeCampaignYear)).length), 0);
+  const totalMilestones = list.reduce((s, c) => s + ((c.milestones || []).filter(m => String(m.year || activeCampaignYear) === String(activeCampaignYear)).length), 0);
   const activeCount = list.filter(c => c.status === 'Active').length;
   const totalBudget = list.reduce((s, c) => s + (Number(c.budget) || 0), 0);
   const curLabel = typeof currency !== 'undefined' && currency ? currency : 'NOK';
@@ -21709,7 +21711,12 @@ function renderCampaignsView() {
         <div class="text-[11px] text-slate-400 mt-0.5">${activeCount} active</div>
       </div>
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Uploaded Assets</div>
+        <div class="text-[11px] font-medium text-slate-500">Content &amp; Milestones</div>
+        <div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${totalContent + totalMilestones}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${totalContent} content · ${totalMilestones} milestone${totalMilestones === 1 ? '' : 's'}</div>
+      </div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="text-[11px] font-medium text-slate-500">Ad Creatives</div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${totalAssets}</div>
         <div class="text-[11px] text-slate-400 mt-0.5">Images &amp; videos</div>
       </div>
@@ -21717,11 +21724,6 @@ function renderCampaignsView() {
         <div class="text-[11px] font-medium text-slate-500">Planned Budget (${activeCampaignYear})</div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${Math.round(totalBudget).toLocaleString('en-US')} ${curLabel}</div>
         <div class="text-[11px] text-slate-400 mt-0.5"><button type="button" onclick="openCampaignYearBudget('${activeCampaignYear}')" class="text-indigo-600 hover:underline font-medium">Open ${activeCampaignYear} Budget →</button></div>
-      </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Ad Safe Guards</div>
-        <div class="text-2xl font-bold ${campaignSafeGuards ? 'text-emerald-600' : 'text-slate-400'} mt-1">${campaignSafeGuards ? 'ON' : 'OFF'}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${campaignSafeGuards ? 'Safe zones & margins shown' : 'Clean creative preview'}</div>
       </div>
     `;
   }
@@ -21745,6 +21747,7 @@ function renderCampaignsView() {
         const chList = normalizeCampaignChannels(c);
         const openCh = chList.filter(x => x.open);
         const assets = Array.isArray(c.assets) ? c.assets : [];
+        const contentCnt = (c.contentItems || []).filter(ci => String(ci.year || activeCampaignYear) === String(activeCampaignYear)).length;
         const thumb = assets.find(a => a.kind !== 'video') || assets[0] || null;
         const badgeClass = c.status === 'Active'
           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
@@ -21752,21 +21755,24 @@ function renderCampaignsView() {
             ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
             : 'bg-slate-100 text-slate-700';
 
+        const dateRange = (c.startDate || c.endDate)
+          ? `${c.startDate || '?'} → ${c.endDate || '?'}`
+          : `${activeCampaignYear}`;
+
         const previewBanner = thumb
           ? (thumb.kind === 'video'
               ? `<div class="w-full h-full bg-slate-900 flex items-center justify-center text-white text-xs font-semibold">MP4 · ${escHomeHtml(thumb.name || 'Video')}</div>`
               : `<img src="${thumb.src}" alt="${escHomeHtml(c.name)}" class="w-full h-full object-cover" />`)
-          : `<div class="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center">
-               <div class="flex flex-wrap items-center justify-center gap-1.5">
-                 ${chList.map(ch => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${ch.open ? 'bg-white text-slate-800 border-slate-200 shadow-2xs' : 'bg-slate-100 text-slate-400 border-slate-200/60'}">${escHomeHtml(ch.name)}</span>`).join('') || '<span class="text-[11px] text-slate-400">No channels</span>'}
-               </div>
-               <span class="text-[11px] text-slate-400">${assets.length ? `${assets.length} asset${assets.length === 1 ? '' : 's'}` : 'No creative assets yet'}</span>
+          : `<div class="w-full h-full flex flex-col items-center justify-center gap-1.5 px-5 text-center bg-gradient-to-br from-slate-50 to-slate-100/70">
+               <span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-[10px] font-semibold text-slate-600 shadow-2xs">${escHomeHtml(c.objective || 'Leads')}</span>
+               <div class="text-xs font-medium text-slate-500">${escHomeHtml(dateRange)}</div>
+               <div class="text-[11px] text-slate-400">${contentCnt} content · ${assets.length} ad asset${assets.length === 1 ? '' : 's'}</div>
              </div>`;
 
         return `
           <article class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden flex flex-col justify-between card-shadow transition-all">
             <div>
-              <div onclick="openCampaignDetail('${c.id}')" class="h-40 bg-[#f5f7fa] border-b border-slate-200/60 overflow-hidden cursor-pointer">
+              <div onclick="openCampaignDetail('${c.id}')" class="h-36 bg-[#f5f7fa] border-b border-slate-200/60 overflow-hidden cursor-pointer">
                 ${previewBanner}
               </div>
 
@@ -21795,9 +21801,9 @@ function renderCampaignsView() {
               </div>
             </div>
 
-            <div class="px-5 pb-4 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-              <div class="text-[11px] text-slate-500 tabular-nums">
-                ${Number(c.budget || 0).toLocaleString('en-US')} ${curLabel} · ${openCh.length}/${chList.length} open · ${assets.length} asset${assets.length === 1 ? '' : 's'}
+            <div class="px-5 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-500 tabular-nums truncate">
+                ${Number(c.budget || 0).toLocaleString('en-US')} ${curLabel} · ${openCh.length}/${chList.length} open
               </div>
               <button type="button" onclick="openCampaignDetail('${c.id}')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0">
                 <span>Open</span>
@@ -21929,7 +21935,7 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <input id="camp-ms-title" type="text" placeholder="Add milestone..." class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-40 focus:outline-none focus:border-slate-400" />
+          <input id="camp-ms-title" type="text" placeholder="Add milestone..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCampaignMilestone('${activeCamp.id}');}" class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-40 focus:outline-none focus:border-slate-400" />
           <input id="camp-ms-date" type="date" value="${yr}-03-15" class="h-7 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
           <select id="camp-ms-kind" class="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white">
             <option value="Launch">Launch</option>
@@ -21942,13 +21948,16 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
 
       <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
         <div class="overflow-x-auto">
-          <div class="min-w-[820px]">
-            <div class="grid grid-cols-12 border-b border-slate-200/80 bg-[#fbfcfd] text-[11px] font-semibold text-slate-500">
-              ${months.map((m, idx) => `
-                <div class="px-2 py-2.5 text-center border-r border-slate-100 last:border-r-0 ${idx === currentMonthIdx ? 'bg-indigo-50/70 text-indigo-700' : ''}">
-                  ${m} ${idx === currentMonthIdx ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-600 ml-0.5 align-middle"></span>' : ''}
-                </div>
-              `).join('')}
+          <div class="min-w-[920px]">
+            <div class="flex border-b border-slate-200/80 bg-[#fbfcfd] text-[11px] font-semibold text-slate-500">
+              <div class="w-56 shrink-0 px-4 py-2.5 border-r border-slate-200/80">Item</div>
+              <div class="flex-1 grid grid-cols-12">
+                ${months.map((m, idx) => `
+                  <div class="px-1 py-2.5 text-center border-r border-slate-100 last:border-r-0 ${idx === currentMonthIdx ? 'bg-indigo-50/70 text-indigo-700' : ''}">
+                    ${m} ${idx === currentMonthIdx ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-600 ml-0.5 align-middle"></span>' : ''}
+                  </div>
+                `).join('')}
+              </div>
             </div>
 
             <div class="divide-y divide-slate-100">
@@ -21958,16 +21967,18 @@ function buildCampaignTimelineHtml(activeCamp, yr) {
                 const isSelected = selectedEntry && selectedEntry.id === item.id;
                 const cls = barColors[item.kind] || barColors.campaigns;
                 return `
-                  <div class="grid grid-cols-12 items-center py-2.5 px-1 hover:bg-slate-50/70 transition-colors">
-                    <div style="grid-column: ${startCol} / span ${spanCols};" class="px-1">
-                      <button
-                        type="button"
-                        onclick="selectedTimelineItemId='${escHomeHtml(item.id)}';renderCampaignDetailView()"
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-2 transition-all ${cls} ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-1' : 'hover:opacity-90'}"
-                      >
-                        <span class="truncate font-semibold">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</span>
-                        <span class="text-[10px] opacity-75 shrink-0">${escHomeHtml(item.kindLabel)}</span>
-                      </button>
+                  <div onclick="selectedTimelineItemId='${escHomeHtml(item.id)}';renderCampaignDetailView()" class="flex items-center cursor-pointer transition-colors ${isSelected ? 'bg-indigo-50/30' : 'hover:bg-slate-50/70'}">
+                    <div class="w-56 shrink-0 px-4 py-2.5 border-r border-slate-100 min-w-0">
+                      <div class="text-xs font-semibold text-slate-900 truncate">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</div>
+                      <div class="text-[10px] text-slate-400 truncate mt-0.5">${escHomeHtml(item.kindLabel)} · ${escHomeHtml(item.dateLabel)}</div>
+                    </div>
+                    <div class="flex-1 grid grid-cols-12 items-center py-2 px-1">
+                      <div style="grid-column: ${startCol} / span ${spanCols};" class="px-1">
+                        <div class="w-full px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-1.5 transition-all ${cls} ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}">
+                          <span class="truncate font-semibold">${escHomeHtml(item.title)}</span>
+                          <span class="text-[10px] opacity-80 shrink-0">${escHomeHtml(item.status)}</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 `;
@@ -22005,6 +22016,8 @@ function buildCampaignContentHtml(activeCamp, yr) {
   const items = (Array.isArray(activeCamp.contentItems) ? activeCamp.contentItems : [])
     .filter(ci => String(ci.year || yr) === String(yr));
   const channels = normalizeCampaignChannels(activeCamp).map(c => c.name);
+  const readyCnt = items.filter(ci => ci.status === 'Scheduled' || ci.status === 'Published').length;
+  const inProgCnt = items.filter(ci => ci.status === 'Drafting' || ci.status === 'Review').length;
   const statusCls = {
     Idea: 'bg-slate-100 text-slate-700',
     Drafting: 'bg-amber-50 text-amber-800',
@@ -22016,9 +22029,16 @@ function buildCampaignContentHtml(activeCamp, yr) {
   return `
     <div class="space-y-4">
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3">
-        <div class="text-xs font-semibold text-slate-900">Add Content Deliverable (${yr})</div>
-        <div class="grid grid-cols-1 sm:grid-cols-6 gap-2">
-          <input id="camp-content-title" type="text" placeholder="Title (e.g. Q2 Case Study)" class="sm:col-span-2 h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-slate-900">Content Deliverables (${yr})</div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500">
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">${items.length} total</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-medium">${inProgCnt} in progress</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">${readyCnt} scheduled/live</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-7 gap-2">
+          <input id="camp-content-title" type="text" placeholder="Title (e.g. Q2 Case Study)" onkeydown="if(event.key==='Enter'){event.preventDefault();addCampaignContentItem('${activeCamp.id}');}" class="sm:col-span-2 h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
           <select id="camp-content-type" class="h-8 px-2 rounded-lg border border-slate-200 text-xs bg-white">
             <option value="Article">Article</option>
             <option value="LinkedIn Post">LinkedIn Post</option>
@@ -22031,6 +22051,7 @@ function buildCampaignContentHtml(activeCamp, yr) {
             ${Array.from(new Set([...channels, 'Organic / Blog', 'Newsletter'])).map(ch => `<option value="${escHomeHtml(ch)}">${escHomeHtml(ch)}</option>`).join('')}
           </select>
           <input id="camp-content-date" type="date" value="${yr}-04-01" class="h-8 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+          <input id="camp-content-url" type="url" placeholder="Brief / URL (optional)" class="h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
           <div class="flex items-center gap-1.5">
             <select id="camp-content-status" class="flex-1 h-8 px-2 rounded-lg border border-slate-200 text-xs bg-white">
               <option value="Idea">Idea</option>
@@ -22060,7 +22081,10 @@ function buildCampaignContentHtml(activeCamp, yr) {
             <tbody class="divide-y divide-slate-100">
               ${items.length ? items.map(ci => `
                 <tr class="hover:bg-slate-50/70">
-                  <td class="px-4 py-2.5 font-semibold text-slate-900">${escHomeHtml(ci.title)}</td>
+                  <td class="px-4 py-2.5">
+                    <div class="font-semibold text-slate-900">${escHomeHtml(ci.title)}</div>
+                    ${ci.url ? `<a href="${escHomeHtml(ci.url)}" target="_blank" rel="noopener" class="text-[11px] text-indigo-600 hover:underline truncate block max-w-xs">${escHomeHtml(ci.url)}</a>` : ''}
+                  </td>
                   <td class="px-4 py-2.5 text-slate-600">${escHomeHtml(ci.type)}</td>
                   <td class="px-4 py-2.5 text-slate-600">${escHomeHtml(ci.channel)}</td>
                   <td class="px-4 py-2.5">
@@ -22088,8 +22112,6 @@ function buildCampaignContentHtml(activeCamp, yr) {
 
 function renderCampaignDetailView() {
   const root = document.getElementById('campaigns-detail-root');
-  const sgToggle = document.getElementById('camp-safeguard-toggle');
-  if (sgToggle) sgToggle.checked = campaignSafeGuards;
   if (!root) return;
 
   const list = Array.isArray(campaignsList) ? campaignsList : [];
@@ -22206,9 +22228,11 @@ function renderCampaignDetailView() {
               <button type="button" onclick="campaignFormatFilter='${id}';renderCampaignsView()" class="h-7 px-2.5 rounded-lg text-[11px] font-medium transition-colors ${campaignFormatFilter === id ? 'bg-[#0f172a] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${lbl}</button>
             `).join('')}
           </div>
-          <span class="text-[11px] font-medium ${campaignSafeGuards ? 'text-emerald-700' : 'text-slate-400'}">
-            Previewing ${openCount} open channel${openCount === 1 ? '' : 's'} · ${campaignSafeGuards ? '● Safe Guards Active' : '○ Safe Guards Off'}
-          </span>
+          <label class="inline-flex items-center gap-2 px-2.5 h-7 rounded-lg border border-slate-200 bg-slate-50/70 cursor-pointer select-none">
+            <span class="text-[11px] font-medium text-slate-700">Safe Guards</span>
+            <input id="camp-safeguard-toggle" type="checkbox" ${campaignSafeGuards ? 'checked' : ''} onchange="toggleCampaignSafeGuards(this.checked)" class="sr-only peer" />
+            <span class="relative w-7 h-4 bg-slate-200 rounded-full peer-checked:bg-emerald-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:bg-white after:rounded-full after:shadow-xs after:transition-transform peer-checked:after:translate-x-3"></span>
+          </label>
         </div>
 
         ${buildCampaignFormatPreviews(activeCamp, activeAsset)}
@@ -22223,7 +22247,6 @@ function renderCampaignDetailView() {
         <div class="flex items-center gap-2.5 flex-wrap">
           <h2 class="text-xl font-bold tracking-tight text-slate-900 truncate">${escHomeHtml(activeCamp.name)}</h2>
           <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeClass}">${escHomeHtml(activeCamp.status || 'Draft')}</span>
-          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold tabular-nums">${yr}</span>
         </div>
         <p class="text-xs text-slate-500">
           Objective: <span class="font-medium text-slate-700">${escHomeHtml(activeCamp.objective || 'Leads')}</span>
@@ -22236,8 +22259,7 @@ function renderCampaignDetailView() {
         <select id="camp-detail-year-select" onchange="activeCampaignYear=this.value;renderCampaignDetailView()" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
           ${['2025', '2026', '2027', '2028'].map(y => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}
         </select>
-        <button type="button" id="camp-detail-budget-btn" onclick="openCampaignYearBudget('${yr}')" class="h-8 px-3 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition-colors">${yr} Budget →</button>
-        <button type="button" onclick="openCampaignFormModal('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Edit Campaign</button>
+        <button type="button" onclick="openCampaignFormModal('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Edit</button>
         <button type="button" onclick="deleteCampaign('${activeCamp.id}')" class="h-8 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-xs font-medium text-rose-600">Delete</button>
       </div>
     </div>
@@ -22249,9 +22271,9 @@ function renderCampaignDetailView() {
         <button type="button" id="camp-tab-content" onclick="switchCampaignSubTab('content')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${activeCampaignSubTab === 'content' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Content</button>
         <button type="button" id="camp-tab-ads" onclick="switchCampaignSubTab('ads')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${activeCampaignSubTab === 'ads' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Ads</button>
       </div>
-      <button type="button" onclick="openCampaignYearBudget('${yr}')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
-        <span>Budget (${yr})</span>
-        <span class="text-slate-400">→</span>
+      <button type="button" id="camp-detail-budget-btn" onclick="openCampaignYearBudget('${yr}')" class="h-8 px-3.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 inline-flex items-center gap-1.5 transition-colors">
+        <span>${yr} Budget</span>
+        <span>→</span>
       </button>
     </div>
 
