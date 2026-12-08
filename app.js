@@ -24087,14 +24087,32 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
     triggerNoteImageUpload();
     return;
   }
-  if (cmdId === 'p' || cmdId === 'h1' || cmdId === 'h2' || cmdId === 'h3') {
-    document.execCommand('formatBlock', false, `<${cmdId}>`);
+  if (cmdId === 'p' || cmdId === 'h1' || cmdId === 'h2' || cmdId === 'h3' || cmdId === 'quote') {
+    const tag = cmdId === 'quote' ? 'blockquote' : cmdId;
+    document.execCommand('formatBlock', false, `<${tag}>`);
+    try {
+      const sel = window.getSelection();
+      const anchor = sel?.anchorNode;
+      const el = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+      const insideTag = el?.closest?.(tag);
+      if (!insideTag || insideTag === editor) {
+        const block = document.createElement(tag);
+        block.innerHTML = '<br>';
+        document.execCommand('insertHTML', false, block.outerHTML);
+        const inserted = editor.querySelector(`${tag}:last-of-type`);
+        if (inserted && sel) {
+          const r = document.createRange();
+          r.setStart(inserted, 0);
+          r.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+      }
+    } catch {}
   } else if (cmdId === 'bullet') {
     document.execCommand('insertUnorderedList', false);
   } else if (cmdId === 'numbered') {
     document.execCommand('insertOrderedList', false);
-  } else if (cmdId === 'quote') {
-    document.execCommand('formatBlock', false, '<blockquote>');
   } else if (cmdId === 'callout') {
     document.execCommand('insertHTML', false, '<div class="note-callout my-3 rounded-xl border border-sky-200/80 bg-sky-50/70 px-4 py-3 text-slate-800 flex items-start gap-2.5"><span contenteditable="false" class="select-none mt-0.5 text-sky-600 shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><div class="flex-1 min-w-0">Key takeaway or note...</div></div><p><br></p>');
   } else if (cmdId === 'divider') {
