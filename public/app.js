@@ -24088,22 +24088,36 @@ function executeNoteSlashCommand(cmdId, fromToolbar = false) {
     return;
   }
   if (cmdId === 'p' || cmdId === 'h1' || cmdId === 'h2' || cmdId === 'h3') {
-    document.execCommand('formatBlock', false, cmdId.toUpperCase());
+    document.execCommand('formatBlock', false, `<${cmdId}>`);
   } else if (cmdId === 'bullet') {
     document.execCommand('insertUnorderedList', false);
   } else if (cmdId === 'numbered') {
     document.execCommand('insertOrderedList', false);
   } else if (cmdId === 'quote') {
-    document.execCommand('formatBlock', false, 'BLOCKQUOTE');
+    document.execCommand('formatBlock', false, '<blockquote>');
   } else if (cmdId === 'callout') {
-    document.execCommand('insertHTML', false, '<div class="note-callout my-3 rounded-xl border border-sky-200/80 bg-sky-50/70 px-4 py-3 text-slate-800 flex items-start gap-2.5"><span class="mt-0.5 text-sky-600 shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><div class="flex-1 min-w-0">Key takeaway or note...</div></div><p><br></p>');
+    document.execCommand('insertHTML', false, '<div class="note-callout my-3 rounded-xl border border-sky-200/80 bg-sky-50/70 px-4 py-3 text-slate-800 flex items-start gap-2.5"><span contenteditable="false" class="select-none mt-0.5 text-sky-600 shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><div class="flex-1 min-w-0">Key takeaway or note...</div></div><p><br></p>');
   } else if (cmdId === 'divider') {
     document.execCommand('insertHTML', false, '<hr class="my-5 border-slate-200" /><p><br></p>');
   } else if (cmdId === 'date') {
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     document.execCommand('insertText', false, today);
   } else if (cmdId === 'todo') {
-    document.execCommand('insertHTML', false, '<div class="note-todo-row flex items-start gap-2 my-1"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="mt-1.5 rounded border-slate-300 cursor-pointer" /><span class="flex-1">To-do item</span></div>');
+    document.execCommand('insertHTML', false, '<div class="note-todo-row flex items-start gap-2 my-1"><span contenteditable="false" class="select-none mt-1 shrink-0"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="rounded border-slate-300 cursor-pointer" /></span><span class="flex-1"><br></span></div>');
+    try {
+      const sel = window.getSelection();
+      const anchor = sel?.anchorNode;
+      const el = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+      const row = el?.closest?.('.note-todo-row') || editor.querySelector('.note-todo-row:last-of-type');
+      const span = row?.querySelector('span.flex-1');
+      if (span && sel) {
+        const r = document.createRange();
+        r.setStart(span, 0);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    } catch {}
   } else if (cmdId === 'table') {
     document.execCommand('insertHTML', false, '<table class="w-full border-collapse border border-slate-200 my-4 text-xs rounded-lg overflow-hidden"><thead><tr class="bg-slate-50"><th class="border border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Column 1</th><th class="border border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Column 2</th><th class="border border-slate-200 px-3 py-2 text-left font-semibold text-slate-700">Column 3</th></tr></thead><tbody><tr><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td></tr><tr><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td><td class="border border-slate-200 px-3 py-2">&nbsp;</td></tr></tbody></table><p><br></p>');
   }
@@ -24426,8 +24440,10 @@ function tryApplyNoteMarkdownShortcut() {
   if (!editor || !editor.contains(node)) return false;
 
   const textBefore = node.textContent.slice(0, range.startOffset);
-  const blockEl = node.parentElement?.closest('p, div, h1, h2, h3, li, blockquote') || node.parentElement;
+  const candidateBlock = node.parentElement?.closest('p, div, h1, h2, h3, li, blockquote');
+  const blockEl = (candidateBlock && candidateBlock !== editor) ? candidateBlock : null;
   if (blockEl && blockEl.textContent.slice(0, range.startOffset) !== textBefore) return false;
+  if (!blockEl && node.previousSibling && node.previousSibling.nodeName !== 'BR') return false;
 
   const rules = [
     { re: /^###$/, cmd: 'h3' },
@@ -24552,9 +24568,9 @@ function handleNoteEditorKeydown(e) {
       } else {
         const nextRow = document.createElement('div');
         nextRow.className = 'note-todo-row flex items-start gap-2 my-1';
-        nextRow.innerHTML = '<input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="mt-1.5 rounded border-slate-300 cursor-pointer" /><span class="flex-1"><br></span>';
+        nextRow.innerHTML = '<span contenteditable="false" class="select-none mt-1 shrink-0"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="rounded border-slate-300 cursor-pointer" /></span><span class="flex-1"><br></span>';
         todoRow.after(nextRow);
-        const span = nextRow.querySelector('span');
+        const span = nextRow.querySelector('span.flex-1');
         if (span) {
           const r = document.createRange();
           r.setStart(span, 0);
@@ -24970,13 +24986,19 @@ function renderNotesView() {
     }
   }
 
+  const folderItems = items.filter(n => {
+    if (activeNotesFolderId === 'unfiled' && n.folderId) return false;
+    if (activeNotesFolderId && activeNotesFolderId !== 'all' && activeNotesFolderId !== 'unfiled' && String(n.folderId || '') !== String(activeNotesFolderId)) return false;
+    return true;
+  });
+
   const pillsEl = document.getElementById('notes-category-pills');
   if (pillsEl) {
-    const usedCats = Array.from(new Set(items.map(n => n.category || 'General')));
+    const usedCats = Array.from(new Set(folderItems.map(n => n.category || 'General')));
     const baseOpts = getNoteCategoryOptions();
     const allCats = Array.from(new Set([...baseOpts, ...usedCats]));
-    const counts = { All: items.length };
-    items.forEach(n => {
+    const counts = { All: folderItems.length };
+    folderItems.forEach(n => {
       const c = n.category || 'General';
       counts[c] = (counts[c] || 0) + 1;
     });
@@ -25000,9 +25022,7 @@ function renderNotesView() {
   const gridEl = document.getElementById('notes-overview-grid');
   if (!gridEl) return;
   const q = (document.getElementById('notes-search-input')?.value || '').trim().toLowerCase();
-  const filtered = items.filter(n => {
-    if (activeNotesFolderId === 'unfiled' && n.folderId) return false;
-    if (activeNotesFolderId && activeNotesFolderId !== 'all' && activeNotesFolderId !== 'unfiled' && String(n.folderId || '') !== String(activeNotesFolderId)) return false;
+  const filtered = folderItems.filter(n => {
     const noteCat = n.category || 'General';
     if (activeNotesCategoryFilter && activeNotesCategoryFilter !== 'All' && noteCat !== activeNotesCategoryFilter) return false;
     if (!q) return true;
@@ -25021,8 +25041,16 @@ function renderNotesView() {
     return;
   }
 
+  const decodeEntities = (str) => String(str || '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+
   gridEl.innerHTML = filtered.map(n => {
-    const plain = String(n.contentHtml || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const plain = decodeEntities(String(n.contentHtml || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
     const preview = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
     const props = Array.isArray(n.properties) ? n.properties : [];
     const cat = n.category || 'General';
@@ -25065,6 +25093,13 @@ document.addEventListener('mousedown', (e) => {
   if (!t) return;
   if (!t.closest('#note-toolbar-gemini-btn') && !t.closest('#note-toolbar-gemini-menu')) {
     document.getElementById('note-toolbar-gemini-menu')?.classList.add('hidden');
+  }
+  if (!t.closest('#note-top-block-menu') && !t.closest('#note-toolbar-block-label')?.parentElement) {
+    document.getElementById('note-top-block-menu')?.classList.add('hidden');
+  }
+  if (!t.closest('#note-slash-menu') && !t.closest('#note-editor-body')) {
+    noteSlashState = { open: false, query: '', activeIndex: 0 };
+    document.getElementById('note-slash-menu')?.classList.add('hidden');
   }
   if (!t.closest('#note-selection-toolbar') && !t.closest('#note-editor-body')) {
     document.getElementById('note-selection-toolbar')?.classList.add('hidden');
