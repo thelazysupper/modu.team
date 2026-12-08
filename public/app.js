@@ -21836,6 +21836,8 @@ const TIMELINE_MILESTONES_KEY = 'modu_timeline_milestones_v1';
 let timelineState = {
   year: String((typeof budgetYear !== 'undefined' && budgetYear) ? budgetYear : new Date().getFullYear()),
   granularity: 'year',
+  viewMode: 'gantt',
+  sortBy: 'date',
   quarter: Math.floor(new Date().getMonth() / 3) + 1,
   month: new Date().getMonth(),
   filter: 'all',
@@ -21870,6 +21872,43 @@ function setTimelineGranularity(g, rerenderCampaign = false) {
   timelineState.granularity = ['year', 'quarter', 'month'].includes(g) ? g : 'year';
   if (rerenderCampaign) renderCampaignDetailView();
   else renderTimelineView();
+}
+
+function setTimelineViewMode(mode, rerenderCampaign = false) {
+  timelineState.viewMode = mode === 'calendar' ? 'calendar' : 'gantt';
+  if (rerenderCampaign) renderCampaignDetailView();
+  else renderTimelineView();
+}
+
+function setTimelineSort(sortBy, rerenderCampaign = false) {
+  timelineState.sortBy = sortBy === 'title' ? 'title' : 'date';
+  if (rerenderCampaign) renderCampaignDetailView();
+  else renderTimelineView();
+}
+
+function stepTimelinePeriod(delta, rerenderCampaign = false) {
+  const g = timelineState.granularity || 'year';
+  let y = Number(timelineState.year) || 2026;
+  if (g === 'year') {
+    y += delta;
+  } else if (g === 'quarter') {
+    let q = (Number(timelineState.quarter) || 1) + delta;
+    if (q < 1) { q = 4; y -= 1; }
+    if (q > 4) { q = 1; y += 1; }
+    timelineState.quarter = q;
+  } else {
+    let m = (Number(timelineState.month) || 0) + delta;
+    if (m < 0) { m = 11; y -= 1; }
+    if (m > 11) { m = 0; y += 1; }
+    timelineState.month = m;
+  }
+  timelineState.year = String(y);
+  if (rerenderCampaign) {
+    activeCampaignYear = timelineState.year;
+    renderCampaignDetailView();
+  } else {
+    renderTimelineView();
+  }
 }
 
 function setTimelineQuarter(q, rerenderCampaign = false) {
@@ -21921,7 +21960,10 @@ function deleteGlobalTimelineMilestone(msId) {
 
 function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '2026' } = {}) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const gran = timelineState.granularity || 'year';
+  const viewMode = timelineState.viewMode || 'gantt';
+  const sortBy = timelineState.sortBy || 'date';
   const qNum = Number(timelineState.quarter) || 1;
   const mNum = Number(timelineState.month) || 0;
   const rerenderCall = scope === 'campaign' ? 'renderCampaignDetailView()' : 'renderTimelineView()';
@@ -21933,9 +21975,6 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
   allCampaigns.forEach(c => {
     const cYr = String(c.year || '2026');
     if (cYr !== String(yr)) return;
-    if (scope === 'campaign' && activeCamp && String(c.id) !== String(activeCamp.id)) {
-      // still show sibling campaigns in the same year for context, or keep all
-    }
     const sInfo = parseCampaignDateInfo(c.startDate, yr);
     const eInfo = parseCampaignDateInfo(c.endDate, yr);
     const startM = sInfo ? sInfo.monthIdx : 0;
@@ -22063,22 +22102,26 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
       });
   }
 
-  // Compute grid columns & map entries to active granularity
   const now = new Date();
   let colHeaders = [];
   let gridColsCount = 12;
-  let currentColIdx = -1;
+  let periodTitle = String(yr);
 
   if (gran === 'quarter') {
     const qStartM = (qNum - 1) * 3;
+    periodTitle = `Q${qNum} ${yr} · ${months[qStartM]}–${months[qStartM + 2]}`;
     gridColsCount = 12;
     for (let mOff = 0; mOff < 3; mOff++) {
       const mIdx = qStartM + mOff;
       for (let w = 1; w <= 4; w++) {
-        colHeaders.push({ label: `${months[mIdx]} W${w}`, active: String(now.getFullYear()) === String(yr) && now.getMonth() === mIdx && Math.min(3, Math.floor((now.getDate() - 1) / 7)) === (w - 1) });
+        colHeaders.push({
+          label: `${months[mIdx]} W${w}`,
+          active: String(now.getFullYear()) === String(yr) && now.getMonth() === mIdx && Math.min(3, Math.floor((now.getDate() - 1) / 7)) === (w - 1)
+        });
       }
     }
   } else if (gran === 'month') {
+    periodTitle = `${fullMonths[mNum]} ${yr}`;
     gridColsCount = 5;
     const ranges = ['1–7', '8–14', '15–21', '22–28', '29–31'];
     colHeaders = ranges.map((r, w) => ({
@@ -22086,11 +22129,13 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
       active: String(now.getFullYear()) === String(yr) && now.getMonth() === mNum && Math.min(4, Math.floor((now.getDate() - 1) / 7)) === w
     }));
   } else {
+    periodTitle = `${yr}`;
     gridColsCount = 12;
-    currentColIdx = String(now.getFullYear()) === String(yr) ? now.getMonth() : -1;
+    const currentColIdx = String(now.getFullYear()) === String(yr) ? now.getMonth() : -1;
     colHeaders = months.map((m, idx) => ({ label: m, active: idx === currentColIdx }));
   }
 
+  const activeColIndex = colHeaders.findIndex(c => c.active);
   const mappedEntries = [];
   allEntries.forEach(item => {
     if (timelineState.filter !== 'all' && item.kind !== timelineState.filter) return;
@@ -22115,18 +22160,174 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
     }
   });
 
+  mappedEntries.sort((a, b) => {
+    if (sortBy === 'title') return String(a.title || '').localeCompare(String(b.title || ''));
+    return (a.startMonth * 31 + (a.startDay || 1)) - (b.startMonth * 31 + (b.startDay || 1));
+  });
+
   const selectedEntry = mappedEntries.find(e => e.id === timelineState.selectedId) || mappedEntries[0] || null;
   const barColors = {
-    campaigns: 'bg-[#0f172a] text-white border-[#0f172a]',
+    campaigns: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
     events: 'bg-amber-100 text-amber-900 border-amber-300',
-    content: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+    content: 'bg-sky-100 text-sky-900 border-sky-300',
     milestones: 'bg-emerald-100 text-emerald-900 border-emerald-300'
   };
+  const dotColors = {
+    campaigns: 'bg-indigo-600',
+    events: 'bg-amber-500',
+    content: 'bg-sky-500',
+    milestones: 'bg-emerald-500'
+  };
+
+  const lanes = [
+    { key: 'campaigns', label: 'Campaigns' },
+    { key: 'events', label: 'Events' },
+    { key: 'content', label: 'Content' },
+    { key: 'milestones', label: 'Milestones' }
+  ].filter(l => timelineState.filter === 'all' || timelineState.filter === l.key);
+
+  const ganttBodyHtml = `
+    <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepTimelinePeriod(-1, ${isCampBool})" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors" title="Previous">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <span class="text-sm font-bold tracking-tight text-slate-900 min-w-[120px] text-center">${escHomeHtml(periodTitle)}</span>
+          <button type="button" onclick="stepTimelinePeriod(1, ${isCampBool})" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors" title="Next">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-600"></span>Campaigns</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Events</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Content</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Milestones</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <div class="min-w-[920px] relative">
+          <div class="flex border-b border-slate-200/80 bg-[#fbfcfd] text-[11px] font-semibold text-slate-500">
+            <div class="w-44 shrink-0 px-4 py-2.5 border-r border-slate-200/80">Swimlane</div>
+            <div class="flex-1 grid relative" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
+              ${colHeaders.map(ch => `
+                <div class="px-1 py-2.5 text-center border-r border-dashed border-slate-200/80 last:border-r-0 truncate ${ch.active ? 'bg-sky-50/70 text-sky-700 font-bold' : ''}">
+                  ${ch.label}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="divide-y divide-slate-200/70">
+            ${mappedEntries.length ? lanes.map(lane => {
+              const laneItems = mappedEntries.filter(i => i.kind === lane.key);
+              if (!laneItems.length) return '';
+              return `
+                <div class="flex items-stretch">
+                  <div class="w-44 shrink-0 px-4 py-3 border-r border-slate-200/80 bg-[#fbfcfd]/60 flex flex-col justify-center">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full ${dotColors[lane.key]}"></span>
+                      <span class="text-xs font-semibold text-slate-800">${lane.label}</span>
+                      <span class="text-[10px] text-slate-400 tabular-nums">${laneItems.length}</span>
+                    </div>
+                  </div>
+                  <div class="flex-1 relative py-2 space-y-1.5">
+                    <div class="pointer-events-none absolute inset-0 grid" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
+                      ${colHeaders.map((ch, idx) => `
+                        <div class="border-r border-dashed border-slate-200/70 last:border-r-0 relative ${idx === activeColIndex ? 'bg-sky-50/25' : ''}">
+                          ${idx === activeColIndex ? '<div class="absolute inset-y-0 left-1/2 w-0.5 bg-sky-500/80"><span class="w-2 h-2 rounded-full bg-sky-500 block -ml-[3px] -mt-1"></span></div>' : ''}
+                        </div>
+                      `).join('')}
+                    </div>
+                    ${laneItems.map(item => {
+                      const isSelected = selectedEntry && selectedEntry.id === item.id;
+                      const cls = barColors[item.kind] || barColors.campaigns;
+                      return `
+                        <div class="relative z-10 grid items-center px-1" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
+                          <div style="grid-column: ${item.startCol} / span ${item.spanCols};" class="px-1">
+                            <button
+                              type="button"
+                              onclick="timelineState.selectedId='${escHomeHtml(item.id)}';${rerenderCall}"
+                              class="w-full text-left px-3 py-1.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 transition-all ${cls} ${isSelected ? 'ring-2 ring-sky-500 ring-offset-1' : 'hover:opacity-95'}"
+                            >
+                              <div class="min-w-0">
+                                <div class="font-semibold truncate">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</div>
+                                <div class="text-[10px] opacity-75 truncate">${escHomeHtml(item.dateLabel)}</div>
+                              </div>
+                              <span class="text-[10px] font-medium opacity-80 shrink-0">${escHomeHtml(item.status)}</span>
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('') : `
+              <div class="p-10 text-center text-xs text-slate-400">
+                No items scheduled in ${escHomeHtml(periodTitle)}. Switch to Year or add a milestone/campaign date.
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const calendarBodyHtml = `
+    <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepTimelinePeriod(-1, ${isCampBool})" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <span class="text-sm font-bold tracking-tight text-slate-900 min-w-[120px] text-center">${escHomeHtml(periodTitle)}</span>
+          <button type="button" onclick="stepTimelinePeriod(1, ${isCampBool})" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+        <span class="text-xs text-slate-400">Showing ${mappedEntries.length} item${mappedEntries.length === 1 ? '' : 's'}</span>
+      </div>
+      <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(4, gridColsCount)} gap-3 bg-[#fbfcfd]">
+        ${colHeaders.map((ch, idx) => {
+          const colNum = idx + 1;
+          const colItems = mappedEntries.filter(it => colNum >= it.startCol && colNum < (it.startCol + it.spanCols));
+          return `
+            <div class="rounded-xl border ${ch.active ? 'border-sky-300 bg-sky-50/30' : 'border-slate-200/80 bg-white'} p-3 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold ${ch.active ? 'text-sky-700' : 'text-slate-700'}">${ch.label}</span>
+                <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold inline-flex items-center justify-center tabular-nums">${colItems.length}</span>
+              </div>
+              <div class="space-y-1.5">
+                ${colItems.length ? colItems.map(item => `
+                  <button type="button" onclick="timelineState.selectedId='${escHomeHtml(item.id)}';${rerenderCall}" class="w-full text-left rounded-lg border border-slate-200/80 bg-white hover:border-slate-300 p-2.5 space-y-1 transition-colors">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full ${dotColors[item.kind]} shrink-0"></span>
+                      <span class="text-[10px] font-medium text-slate-500 truncate">${escHomeHtml(item.kindLabel)}</span>
+                    </div>
+                    <div class="text-xs font-semibold text-slate-900 line-clamp-1">${escHomeHtml(item.title)}</div>
+                    <div class="text-[10px] text-slate-400">${escHomeHtml(item.dateLabel)}</div>
+                  </button>
+                `).join('') : `<div class="rounded-lg border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400">No items</div>`}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
 
   return `
     <div class="space-y-4">
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+            <button type="button" id="tl-mode-gantt" onclick="setTimelineViewMode('gantt', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${viewMode === 'gantt' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Timeline</button>
+            <button type="button" id="tl-mode-calendar" onclick="setTimelineViewMode('calendar', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${viewMode === 'calendar' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Calendar</button>
+          </div>
+
           <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
             <button type="button" id="tl-scale-year" onclick="setTimelineGranularity('year', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'year' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Year</button>
             <button type="button" id="tl-scale-quarter" onclick="setTimelineGranularity('quarter', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'quarter' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Quarter</button>
@@ -22148,7 +22349,10 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
             </select>
           ` : ''}
 
-          <span class="w-px h-5 bg-slate-200 mx-0.5"></span>
+          <select onchange="setTimelineSort(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 cursor-pointer">
+            <option value="date" ${sortBy === 'date' ? 'selected' : ''}>Sort: Start Date</option>
+            <option value="title" ${sortBy === 'title' ? 'selected' : ''}>Sort: Title</option>
+          </select>
 
           <div class="flex flex-wrap items-center gap-1.5">
             ${[
@@ -22186,49 +22390,7 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
         </div>
       </div>
 
-      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
-        <div class="overflow-x-auto">
-          <div class="min-w-[920px]">
-            <div class="flex border-b border-slate-200/80 bg-[#fbfcfd] text-[11px] font-semibold text-slate-500">
-              <div class="w-56 shrink-0 px-4 py-2.5 border-r border-slate-200/80">Item</div>
-              <div class="flex-1 grid" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
-                ${colHeaders.map(ch => `
-                  <div class="px-1 py-2.5 text-center border-r border-slate-100 last:border-r-0 truncate ${ch.active ? 'bg-indigo-50/70 text-indigo-700' : ''}">
-                    ${ch.label} ${ch.active ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-600 ml-0.5 align-middle"></span>' : ''}
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-
-            <div class="divide-y divide-slate-100">
-              ${mappedEntries.length ? mappedEntries.map(item => {
-                const isSelected = selectedEntry && selectedEntry.id === item.id;
-                const cls = barColors[item.kind] || barColors.campaigns;
-                return `
-                  <div onclick="timelineState.selectedId='${escHomeHtml(item.id)}';${rerenderCall}" class="flex items-center cursor-pointer transition-colors ${isSelected ? 'bg-indigo-50/30' : 'hover:bg-slate-50/70'}">
-                    <div class="w-56 shrink-0 px-4 py-2.5 border-r border-slate-100 min-w-0">
-                      <div class="text-xs font-semibold text-slate-900 truncate">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</div>
-                      <div class="text-[10px] text-slate-400 truncate mt-0.5">${escHomeHtml(item.kindLabel)} · ${escHomeHtml(item.dateLabel)}</div>
-                    </div>
-                    <div class="flex-1 grid items-center py-2 px-1" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
-                      <div style="grid-column: ${item.startCol} / span ${item.spanCols};" class="px-1">
-                        <div class="w-full px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-1.5 transition-all ${cls} ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}">
-                          <span class="truncate font-semibold">${escHomeHtml(item.title)}</span>
-                          <span class="text-[10px] opacity-80 shrink-0">${escHomeHtml(item.status)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                `;
-              }).join('') : `
-                <div class="p-10 text-center text-xs text-slate-400">
-                  No items scheduled in this ${gran} view (${yr}). Switch to Year or add a milestone/campaign date.
-                </div>
-              `}
-            </div>
-          </div>
-        </div>
-      </div>
+      ${viewMode === 'calendar' ? calendarBodyHtml : ganttBodyHtml}
 
       ${selectedEntry ? `
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-4">
