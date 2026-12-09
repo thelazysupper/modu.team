@@ -8956,6 +8956,395 @@ function renderBudgetVariance(channels, yearObj) {
   }).join('');
 }
 
+function buildBudgetPdfReportHtml(yrInput) {
+  const yr = String(yrInput || budgetYear || '2026');
+  const yearObj = budgetData[yr] || {};
+  const channels = Object.keys(yearObj);
+  const caps = ensureMonthlyCaps(yr);
+  const monthlyCapSum = caps.reduce((a, b) => a + b, 0);
+  const annualBudget = budgetTotalByYear[yr] || monthlyCapSum || 0;
+  const shortM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const palette = ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#0ea5e9', '#8b5cf6', '#14b8a6'];
+
+  const monthlyPlanned = Array(12).fill(0);
+  const monthlyActual = Array(12).fill(0);
+  let totalPlanned = 0;
+  let totalActual = 0;
+
+  channels.forEach(ch => {
+    const row = yearObj[ch];
+    for (let m = 0; m < 12; m++) {
+      const p = Number(row.planned?.[m] || 0);
+      const a = Number(row.actual?.[m] || 0);
+      monthlyPlanned[m] += p;
+      monthlyActual[m] += a;
+      totalPlanned += p;
+      totalActual += a;
+    }
+  });
+
+  const variance = totalActual - totalPlanned;
+  const varSign = variance > 0 ? '+' : '';
+  const fmtKr = (v) => `${Math.round(Number(v || 0)).toLocaleString('en-US')} kr`;
+  const fmtCompact = (v) => {
+    const n = Math.round(Number(v || 0));
+    if (Math.abs(n) >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+    if (Math.abs(n) >= 1000) return `${Math.round(n / 1000)}k`;
+    return String(n);
+  };
+
+  // 1. SVG Monthly Planned vs Actual Bar Chart (600x210)
+  const maxVal = Math.max(100, ...monthlyPlanned, ...monthlyActual, ...caps);
+  const svgW = 600;
+  const svgH = 200;
+  const padL = 46;
+  const padR = 12;
+  const padT = 16;
+  const padB = 28;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+  const groupW = plotW / 12;
+  const barW = Math.min(14, (groupW - 10) / 2);
+
+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map(frac => {
+    const yPos = padT + plotH * (1 - frac);
+    const val = maxVal * frac;
+    return `
+      <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${svgW - padR}" y2="${yPos.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="${frac === 0 ? '0' : '3,3'}" />
+      <text x="${padL - 6}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" font-size="9" fill="#64748b" font-family="Inter,system-ui,sans-serif">${fmtCompact(val)}</text>
+    `;
+  }).join('');
+
+  const barsSvg = shortM.map((mLbl, i) => {
+    const cx = padL + i * groupW + groupW / 2;
+    const pH = (monthlyPlanned[i] / maxVal) * plotH;
+    const aH = (monthlyActual[i] / maxVal) * plotH;
+    const pY = padT + plotH - pH;
+    const aY = padT + plotH - aH;
+    return `
+      <rect x="${(cx - barW - 1).toFixed(1)}" y="${pY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pH).toFixed(1)}" rx="2.5" fill="#4f46e5" />
+      <rect x="${(cx + 1).toFixed(1)}" y="${aY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, aH).toFixed(1)}" rx="2.5" fill="#10b981" />
+      <text x="${cx.toFixed(1)}" y="${svgH - 8}" text-anchor="middle" font-size="9.5" fill="#475569" font-weight="600" font-family="Inter,system-ui,sans-serif">${mLbl}</text>
+    `;
+  }).join('');
+
+  const monthlyBarChartSvg = `
+    <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="190" xmlns="http://www.w3.org/2000/svg">
+      ${gridLines}
+      ${barsSvg}
+    </svg>
+  `;
+
+  // 2. Channel Breakdown Donut + Legend
+  const channelRows = channels.map((ch, idx) => {
+    const pSum = yearObj[ch].planned.reduce((a, b) => a + b, 0);
+    const aSum = yearObj[ch].actual.reduce((a, b) => a + b, 0);
+    const color = (typeof getChannelColor === 'function' ? getChannelColor(ch, idx) : null) || palette[idx % palette.length];
+    return { ch, pSum, aSum, color, pct: totalPlanned > 0 ? (pSum / totalPlanned) * 100 : 0 };
+  }).sort((a, b) => b.pSum - a.pSum);
+
+  let donutPaths = '';
+  if (totalPlanned > 0) {
+    const r = 48;
+    const cx = 64;
+    const cy = 64;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+    channelRows.filter(c => c.pSum > 0).forEach(c => {
+      const len = (c.pSum / totalPlanned) * circ;
+      donutPaths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" />`;
+      offset += len;
+    });
+  } else {
+    donutPaths = `<circle cx="64" cy="64" r="48" fill="none" stroke="#e2e8f0" stroke-width="18" />`;
+  }
+
+  const donutSvg = `
+    <svg viewBox="0 0 128 128" width="124" height="124" xmlns="http://www.w3.org/2000/svg">
+      ${donutPaths}
+      <text x="64" y="61" text-anchor="middle" font-size="9" fill="#64748b" font-family="Inter,system-ui,sans-serif">Planned</text>
+      <text x="64" y="75" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="Inter,system-ui,sans-serif">${fmtCompact(totalPlanned)}</text>
+    </svg>
+  `;
+
+  const companyName = (typeof companyProfile !== 'undefined' && companyProfile?.name) ? companyProfile.name : 'Modu Marketing';
+  const generatedStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
+  const renderMonthCells = (arr) => arr.map(v => `<td class="num">${Math.round(v).toLocaleString('en-US')}</td>`).join('');
+
+  return `
+    <div class="bp-doc">
+      <style>
+        .bp-doc{font-family:Inter,system-ui,-apple-system,sans-serif;color:#0f172a;background:#ffffff;padding:24px 28px;border-radius:14px;border:1px solid #e2e8f0;max-width:1040px;margin:0 auto;}
+        .bp-header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:16px;}
+        .bp-eyebrow{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4f46e5;margin-bottom:3px;}
+        .bp-title{font-size:22px;font-weight:800;letter-spacing:-0.02em;margin:0;color:#0f172a;}
+        .bp-meta{font-size:11px;color:#64748b;text-align:right;line-height:1.5;}
+        .bp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+        .bp-kpi{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#f8fafc;}
+        .bp-kpi-lbl{font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;}
+        .bp-kpi-val{font-size:17px;font-weight:800;color:#0f172a;margin-top:3px;font-variant-numeric:tabular-nums;}
+        .bp-kpi-sub{font-size:10px;color:#64748b;margin-top:2px;}
+        .bp-charts{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;margin-bottom:18px;page-break-inside:avoid;}
+        .bp-card{border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#ffffff;page-break-inside:avoid;}
+        .bp-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+        .bp-card-title{font-size:12px;font-weight:700;color:#0f172a;}
+        .bp-legend{display:flex;gap:10px;font-size:10px;color:#475569;align-items:center;}
+        .bp-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:4px;}
+        .bp-sec-title{font-size:12px;font-weight:700;color:#0f172a;margin:14px 0 6px;}
+        .bp-table{width:100%;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums;margin-bottom:12px;}
+        .bp-table th{background:#f8fafc;color:#475569;font-weight:700;text-align:right;padding:6px 6px;border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;}
+        .bp-table th:first-child{text-align:left;padding-left:8px;}
+        .bp-table td{padding:5px 6px;border-bottom:1px solid #f1f5f9;color:#334155;}
+        .bp-table td:first-child{font-weight:600;color:#0f172a;padding-left:8px;}
+        .bp-table td.num{text-align:right;}
+        .bp-table tr.total td{background:#f8fafc;font-weight:700;color:#0f172a;border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;}
+        .bp-pos{color:#059669;font-weight:700;}
+        .bp-neg{color:#e11d48;font-weight:700;}
+      </style>
+
+      <div class="bp-header">
+        <div>
+          <div class="bp-eyebrow">${escHomeHtml(companyName)} · Full-Year Financial Plan</div>
+          <h1 class="bp-title">Marketing Budget Report — ${escHomeHtml(yr)}</h1>
+        </div>
+        <div class="bp-meta">
+          <div>Generated ${escHomeHtml(generatedStr)}</div>
+          <div>Currency: NOK (kr) · ${channels.length} Active Channel${channels.length === 1 ? '' : 's'}</div>
+        </div>
+      </div>
+
+      <div class="bp-kpis">
+        <div class="bp-kpi">
+          <div class="bp-kpi-lbl">Annual Budget Target</div>
+          <div class="bp-kpi-val">${fmtKr(annualBudget)}</div>
+          <div class="bp-kpi-sub">${annualBudget > 0 ? (annualBudget - totalPlanned >= 0 ? `${fmtKr(annualBudget - totalPlanned)} unallocated` : `${fmtKr(Math.abs(annualBudget - totalPlanned))} over target`) : 'No annual cap set'}</div>
+        </div>
+        <div class="bp-kpi">
+          <div class="bp-kpi-lbl">Total Planned (${escHomeHtml(yr)})</div>
+          <div class="bp-kpi-val">${fmtKr(totalPlanned)}</div>
+          <div class="bp-kpi-sub">${annualBudget > 0 ? `${((totalPlanned / annualBudget) * 100).toFixed(1)}% of annual target` : `${channels.length} channels`}</div>
+        </div>
+        <div class="bp-kpi">
+          <div class="bp-kpi-lbl">Total Actual Spend</div>
+          <div class="bp-kpi-val">${fmtKr(totalActual)}</div>
+          <div class="bp-kpi-sub">${totalPlanned > 0 ? `${((totalActual / totalPlanned) * 100).toFixed(1)}% of planned` : 'Recorded actuals'}</div>
+        </div>
+        <div class="bp-kpi">
+          <div class="bp-kpi-lbl">Full-Year Variance</div>
+          <div class="bp-kpi-val ${variance > 0 ? 'bp-neg' : 'bp-pos'}">${varSign}${fmtKr(variance)}</div>
+          <div class="bp-kpi-sub">${variance > 0 ? 'Over planned spend' : 'Under / on planned spend'}</div>
+        </div>
+      </div>
+
+      <div class="bp-charts">
+        <div class="bp-card">
+          <div class="bp-card-head">
+            <span class="bp-card-title">Monthly Planned vs. Actual (${escHomeHtml(yr)})</span>
+            <div class="bp-legend">
+              <span><span class="bp-dot" style="background:#4f46e5;"></span>Planned</span>
+              <span><span class="bp-dot" style="background:#10b981;"></span>Actual</span>
+            </div>
+          </div>
+          ${monthlyBarChartSvg}
+        </div>
+
+        <div class="bp-card">
+          <div class="bp-card-head">
+            <span class="bp-card-title">Channel Allocation Share</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div style="flex-shrink:0;">${donutSvg}</div>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;">
+              ${channelRows.length ? channelRows.slice(0, 7).map(c => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;">
+                  <span style="display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <span class="bp-dot" style="background:${c.color};margin-right:0;flex-shrink:0;"></span>
+                    <span style="font-weight:600;color:#0f172a;overflow:hidden;text-overflow:ellipsis;">${escHomeHtml(c.ch)}</span>
+                  </span>
+                  <span style="color:#475569;font-variant-numeric:tabular-nums;flex-shrink:0;">${c.pct.toFixed(1)}%</span>
+                </div>
+              `).join('') : '<div style="font-size:10px;color:#64748b;">No channel allocations yet.</div>'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bp-card" style="margin-bottom:12px;">
+        <div class="bp-sec-title" style="margin-top:0;">Full-Year Monthly Totals (Jan – Dec ${escHomeHtml(yr)})</div>
+        <table class="bp-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              ${shortM.map(m => `<th>${m}</th>`).join('')}
+              <th>Full Year</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Monthly Cap</td>
+              ${renderMonthCells(caps)}
+              <td class="num" style="font-weight:700;">${Math.round(monthlyCapSum).toLocaleString('en-US')}</td>
+            </tr>
+            <tr>
+              <td>Planned</td>
+              ${renderMonthCells(monthlyPlanned)}
+              <td class="num" style="font-weight:700;">${Math.round(totalPlanned).toLocaleString('en-US')}</td>
+            </tr>
+            <tr>
+              <td>Actual</td>
+              ${renderMonthCells(monthlyActual)}
+              <td class="num" style="font-weight:700;">${Math.round(totalActual).toLocaleString('en-US')}</td>
+            </tr>
+            <tr class="total">
+              <td>Variance (Act - Plan)</td>
+              ${monthlyActual.map((a, i) => {
+                const d = a - monthlyPlanned[i];
+                return `<td class="num ${d > 0 ? 'bp-neg' : 'bp-pos'}">${d > 0 ? '+' : ''}${Math.round(d).toLocaleString('en-US')}</td>`;
+              }).join('')}
+              <td class="num ${variance > 0 ? 'bp-neg' : 'bp-pos'}">${varSign}${Math.round(variance).toLocaleString('en-US')}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bp-card" style="margin-bottom:12px;">
+        <div class="bp-sec-title" style="margin-top:0;">Planned Budget by Channel (Jan – Dec ${escHomeHtml(yr)})</div>
+        <table class="bp-table">
+          <thead>
+            <tr>
+              <th>Channel</th>
+              ${shortM.map(m => `<th>${m}</th>`).join('')}
+              <th>Total</th>
+              <th>Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${channelRows.length ? channelRows.map(c => `
+              <tr>
+                <td><span class="bp-dot" style="background:${c.color};"></span>${escHomeHtml(c.ch)}</td>
+                ${renderMonthCells(yearObj[c.ch].planned)}
+                <td class="num" style="font-weight:700;">${Math.round(c.pSum).toLocaleString('en-US')}</td>
+                <td class="num">${c.pct.toFixed(1)}%</td>
+              </tr>
+            `).join('') : `<tr><td colspan="15" style="text-align:center;color:#64748b;padding:12px;">No channels configured for ${escHomeHtml(yr)}</td></tr>`}
+            <tr class="total">
+              <td>Total Planned</td>
+              ${renderMonthCells(monthlyPlanned)}
+              <td class="num">${Math.round(totalPlanned).toLocaleString('en-US')}</td>
+              <td class="num">100%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bp-card">
+        <div class="bp-sec-title" style="margin-top:0;">Actual Spend by Channel (Jan – Dec ${escHomeHtml(yr)})</div>
+        <table class="bp-table">
+          <thead>
+            <tr>
+              <th>Channel</th>
+              ${shortM.map(m => `<th>${m}</th>`).join('')}
+              <th>Total</th>
+              <th>Variance</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${channelRows.length ? channelRows.map(c => {
+              const chVar = c.aSum - c.pSum;
+              return `
+                <tr>
+                  <td><span class="bp-dot" style="background:${c.color};"></span>${escHomeHtml(c.ch)}</td>
+                  ${renderMonthCells(yearObj[c.ch].actual)}
+                  <td class="num" style="font-weight:700;">${Math.round(c.aSum).toLocaleString('en-US')}</td>
+                  <td class="num ${chVar > 0 ? 'bp-neg' : 'bp-pos'}">${chVar > 0 ? '+' : ''}${Math.round(chVar).toLocaleString('en-US')}</td>
+                </tr>
+              `;
+            }).join('') : `<tr><td colspan="15" style="text-align:center;color:#64748b;padding:12px;">No actual spend recorded for ${escHomeHtml(yr)}</td></tr>`}
+            <tr class="total">
+              <td>Total Actual</td>
+              ${renderMonthCells(monthlyActual)}
+              <td class="num">${Math.round(totalActual).toLocaleString('en-US')}</td>
+              <td class="num ${variance > 0 ? 'bp-neg' : 'bp-pos'}">${varSign}${Math.round(variance).toLocaleString('en-US')}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function previewBudgetPdf() {
+  const modal = document.getElementById('budget-pdf-preview-modal');
+  const body = document.getElementById('budget-pdf-preview-body');
+  const badge = document.getElementById('budget-pdf-year-badge');
+  if (!modal || !body) return;
+  const yr = String(budgetYear || '2026');
+  if (badge) badge.textContent = yr;
+  body.innerHTML = buildBudgetPdfReportHtml(yr);
+  modal.classList.remove('hidden');
+}
+
+function closeBudgetPdfPreview() {
+  document.getElementById('budget-pdf-preview-modal')?.classList.add('hidden');
+}
+
+async function exportBudgetToPdf() {
+  const yr = String(budgetYear || '2026');
+  const filename = `marketing-budget-${yr}.pdf`;
+  const btn = document.getElementById('budget-pdf-download-btn');
+  const origLabel = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Generating PDF...';
+  }
+
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '0';
+  iframe.style.top = '0';
+  iframe.style.width = '1122px';
+  iframe.style.height = '794px';
+  iframe.style.zIndex = '-9999';
+  iframe.style.border = '0';
+  iframe.style.pointerEvents = 'none';
+  iframe.style.background = '#ffffff';
+  document.body.appendChild(iframe);
+
+  try {
+    const idoc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!idoc) throw new Error('PDF frame unavailable');
+    idoc.open();
+    idoc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#ffffff;color:#0f172a;}</style></head><body><div id="budget-pdf-root" style="width:1060px;padding:16px;background:#ffffff;">${buildBudgetPdfReportHtml(yr)}</div></body></html>`);
+    idoc.close();
+
+    const targetEl = idoc.getElementById('budget-pdf-root') || idoc.body;
+    const html2pdfFn = await ensureHtml2PdfLoaded();
+    if (typeof html2pdfFn !== 'function') throw new Error('PDF generator unavailable');
+    await html2pdfFn()
+      .set({
+        margin: [8, 8, 8, 8],
+        filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 1122 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+      })
+      .from(targetEl)
+      .save();
+    if (typeof showToast === 'function') showToast(`Downloaded ${filename}`, 'success');
+  } catch (err) {
+    console.warn('Budget PDF export failed:', err);
+    if (typeof showToast === 'function') showToast('Unable to download PDF right now', 'error');
+  } finally {
+    iframe.remove();
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origLabel || 'Download PDF';
+    }
+  }
+}
+
 function drawBudgetChart(monthlyPlanned, monthlyActual) {
   const cfg = universalChartConfigs['budget-compare'] || { period: 'full', view: 'bars' };
   if (cfg.period !== 'full' || cfg.view !== 'bars') {
