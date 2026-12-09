@@ -966,10 +966,18 @@ function syncAllYearSelects(yr = budgetYear) {
   const yearStr = String(yr || '2026');
   budgetYear = yearStr;
   reportsYear = yearStr;
-  ['home-year-select', 'channels-year', 'budget-year-select', 'reports-year-select'].forEach(id => {
+  if (typeof timelineState !== 'undefined' && timelineState) timelineState.year = yearStr;
+  if (typeof activeCampaignYear !== 'undefined') activeCampaignYear = yearStr;
+  ['global-year-select', 'home-year-select', 'channels-year', 'budget-year-select', 'reports-year-select', 'tl-year-select'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = yearStr;
   });
+}
+
+function setGlobalWorkspaceYear(nextYear) {
+  const targetYear = String(nextYear || '').trim();
+  if (!targetYear) return;
+  applyConfirmedWorkspaceYear(targetYear);
 }
 
 function closeYearConfirmModal() {
@@ -978,17 +986,33 @@ function closeYearConfirmModal() {
 }
 
 function applyConfirmedWorkspaceYear(nextYear) {
-  syncAllYearSelects(nextYear);
-  writeSavedWorkspaceYear(nextYear);
+  const yearStr = String(nextYear || '2026');
+  syncAllYearSelects(yearStr);
+  writeSavedWorkspaceYear(yearStr);
+
+  if (typeof calendarViewState !== 'undefined' && calendarViewState && calendarViewState.anchorDate) {
+    const parts = String(calendarViewState.anchorDate).split('-');
+    if (parts.length === 3) {
+      calendarViewState.anchorDate = `${yearStr}-${parts[1]}-${parts[2]}`;
+    } else {
+      calendarViewState.anchorDate = `${yearStr}-01-01`;
+    }
+  }
+
   const annualInput = document.getElementById('budget-annual-total');
   if (annualInput) {
     const saved = budgetTotalByYear[budgetYear];
     annualInput.value = saved > 0 ? saved : '';
   }
+
   if (!document.getElementById('view-home')?.classList.contains('hidden')) renderHomeView();
   if (!document.getElementById('view-channels')?.classList.contains('hidden')) renderChannelsView();
   if (!document.getElementById('view-budget')?.classList.contains('hidden')) renderBudgetView();
+  if (!document.getElementById('budget-pdf-preview-modal')?.classList.contains('hidden') && typeof previewBudgetPdf === 'function') previewBudgetPdf();
   if (!document.getElementById('view-marketing-reports')?.classList.contains('hidden')) renderMarketingReportsView();
+  if (!document.getElementById('view-timeline')?.classList.contains('hidden') && typeof renderTimelineView === 'function') renderTimelineView();
+  if (!document.getElementById('view-calendar')?.classList.contains('hidden') && typeof renderCalendarView === 'function') renderCalendarView();
+  if (!document.getElementById('view-events')?.classList.contains('hidden') && typeof renderEventsView === 'function') renderEventsView();
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
@@ -22898,16 +22922,9 @@ function renderTimelineView() {
   if (bdgLbl) bdgLbl.textContent = `${yr} Budget →`;
 
   root.innerHTML = `
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="space-y-1">
-        <h2 class="text-xl font-bold tracking-tight text-slate-900">Marketing Timeline</h2>
-        <p class="text-xs text-slate-500">All campaigns, events, content deliverables, and milestones across ${yr} — zoom by year, quarter, or month.</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <select id="tl-year-select" onchange="setTimelineYear(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
-          ${['2025', '2026', '2027', '2028'].map(y => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold tracking-tight text-slate-900">Marketing Timeline</h2>
+      <p class="text-xs text-slate-500">All campaigns, events, content deliverables, and milestones across ${yr} — zoom by year, quarter, or month.</p>
     </div>
 
     ${buildTimelineGanttHtml({ scope: 'global', yr })}

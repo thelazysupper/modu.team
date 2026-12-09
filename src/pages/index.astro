@@ -270,6 +270,21 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
     <!-- MAIN CONTENT -->
     <main id="app-main" class="flex-1 min-w-0 bg-[#f7f8fa] p-6 lg:p-8 md:ml-60 transition-all duration-200">
 
+      <!-- GLOBAL TOP-RIGHT YEAR SELECTOR -->
+      <div id="global-year-bar" class="sticky top-3 z-30 max-w-6xl mx-auto flex justify-end mb-2 pointer-events-none">
+        <div class="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-sm shadow-sm text-xs">
+          <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <select id="global-year-select" onchange="setGlobalWorkspaceYear(this.value)" aria-label="Workspace Year" title="Workspace Year" class="bg-transparent font-semibold text-slate-900 focus:outline-none cursor-pointer pr-1">
+            <option value="2025">2025</option>
+            <option value="2026" selected>2026</option>
+            <option value="2027">2027</option>
+            <option value="2028">2028</option>
+          </select>
+        </div>
+      </div>
+
       <div id="member-preview-banner" class="hidden max-w-6xl mx-auto mb-4 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/90 text-indigo-900 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
@@ -287,11 +302,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <select id="home-year-select" onchange="requestYearChange(this.value, this)" title="Year" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
-              <option value="2025">2025</option>
-              <option value="2026" selected>2026</option>
-              <option value="2027">2027</option>
-            </select>
 
             <button
               type="button"
@@ -531,16 +541,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <select
-              id="channels-year"
-              onchange="changeChannelsYear(this.value)"
-              class="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] text-xs font-medium text-slate-800 focus:outline-none focus:border-slate-400"
-            >
-              <option value="2025">2025</option>
-              <option value="2026" selected>2026</option>
-              <option value="2027">2027</option>
-            </select>
-
             <button
               id="ch-back-btn"
               onclick="closeChannelDetail()"
@@ -955,12 +955,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <select id="budget-year-select" onchange="handleBudgetYearChange()" title="Year" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
-              <option value="2025">2025</option>
-              <option value="2026" selected>2026</option>
-              <option value="2027">2027</option>
-            </select>
-
             <button
               id="budget-export-pdf-btn"
               type="button"
@@ -3957,14 +3951,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 bg-[#fbfcfd] border border-slate-200 rounded-lg px-2.5 h-8 text-xs">
-              <span class="text-slate-400">Year:</span>
-              <select id="reports-year-select" onchange="handleReportsYearChange()" class="bg-transparent text-slate-900 font-medium text-xs focus:outline-none cursor-pointer">
-                <option value="2025">2025</option>
-                <option value="2026" selected>2026</option>
-                <option value="2027">2027</option>
-              </select>
-            </div>
             <button id="mr-back-btn" onclick="closeReportChannelDetail()" class="hidden h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
               ← Back to Overview
             </button>
