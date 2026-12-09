@@ -26703,32 +26703,38 @@ function handleNoteEditorKeydown(e) {
   }
 }
 
-function buildNotePdfContentHtml(note) {
+function buildNotePdfContentHtml(note, opts = {}) {
+  const forPdf = !!opts.forPdf;
   const title = escHomeHtml(note.title || 'Untitled Note');
   const props = Array.isArray(note.properties) ? note.properties : [];
   const propsHtml = props.length
     ? `<div style="margin:10px 0 18px;display:flex;flex-wrap:wrap;gap:6px;">${props.map(p => `<span style="padding:3px 9px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-size:11px;color:#334155;"><strong>${escHomeHtml(p.type)}:</strong> ${escHomeHtml(p.label)}</span>`).join('')}</div>`
     : '';
-  const bodyHtml = note.contentHtml || '';
+  const bodyHtml = String(note.contentHtml || '').replace(/\scontenteditable="[^"]*"/gi, '');
   const dateStr = new Date(note.updatedAt || Date.now()).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   return `
-    <div class="note-pdf-doc" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;line-height:1.6;font-size:14px;">
+    <div class="note-pdf-doc" style="box-sizing:border-box;${forPdf ? 'width:733px;max-width:733px;padding:24px 28px;' : 'max-width:733px;margin:0 auto;'}font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;background:#ffffff;line-height:1.65;font-size:13.5px;">
       <style>
-        .note-pdf-doc h1{font-size:26px;font-weight:700;margin:0 0 6px;color:#0f172a;}
-        .note-pdf-doc .note-pdf-meta{font-size:12px;color:#64748b;margin-bottom:14px;}
-        .note-pdf-doc h2{font-size:18px;font-weight:600;margin:20px 0 8px;color:#0f172a;}
-        .note-pdf-doc h3{font-size:15px;font-weight:600;margin:16px 0 6px;color:#0f172a;}
+        .note-pdf-doc *{box-sizing:border-box;}
+        .note-pdf-doc h1{font-size:24px;font-weight:700;margin:0 0 6px;color:#0f172a;letter-spacing:-0.02em;}
+        .note-pdf-doc .note-pdf-meta{font-size:11.5px;color:#64748b;margin-bottom:14px;}
+        .note-pdf-doc h2{font-size:17px;font-weight:700;margin:20px 0 8px;color:#0f172a;}
+        .note-pdf-doc h3{font-size:14.5px;font-weight:600;margin:16px 0 6px;color:#0f172a;}
         .note-pdf-doc p{margin:8px 0;}
         .note-pdf-doc ul{list-style:disc;padding-left:20px;margin:8px 0;}
         .note-pdf-doc ol{list-style:decimal;padding-left:20px;margin:8px 0;}
         .note-pdf-doc blockquote{border-left:3px solid #6366f1;background:#f8fafc;padding:8px 14px;margin:12px 0;color:#334155;}
-        .note-pdf-doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}
+        .note-pdf-doc .note-callout{border-left:3px solid #3b82f6;background:#eff6ff;padding:10px 14px;border-radius:8px;margin:12px 0;color:#1e3a8a;}
+        .note-pdf-doc .note-todo-row{display:flex;align-items:flex-start;gap:8px;margin:5px 0;}
+        .note-pdf-doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11.5px;}
         .note-pdf-doc th,.note-pdf-doc td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left;}
         .note-pdf-doc th{background:#f8fafc;font-weight:600;}
-        .note-pdf-doc hr{border:none;border-top:1px solid #e2e8f0;margin:18px 0;}
+        .note-pdf-doc img{max-width:100%;height:auto;border-radius:8px;margin:10px 0;}
+        .note-pdf-doc pre,.note-pdf-doc code{background:#f1f5f9;border-radius:4px;padding:2px 5px;font-size:12px;}
+        .note-pdf-doc hr{border:none;border-top:1px solid #e2e8f0;margin:16px 0;}
       </style>
       <h1>${title}</h1>
-      <div class="note-pdf-meta">${dateStr}</div>
+      <div class="note-pdf-meta">${dateStr}${note.category ? ` · ${escHomeHtml(note.category)}` : ''}</div>
       ${propsHtml}
       <hr />
       <div>${bodyHtml}</div>
@@ -26737,12 +26743,13 @@ function buildNotePdfContentHtml(note) {
 }
 
 function previewNotePdf() {
+  if (typeof syncActiveNoteBody === 'function') syncActiveNoteBody();
   const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
   if (!note) return;
   const modal = document.getElementById('note-pdf-preview-modal');
   const body = document.getElementById('note-pdf-preview-body');
   if (!modal || !body) return;
-  body.innerHTML = buildNotePdfContentHtml(note);
+  body.innerHTML = buildNotePdfContentHtml(note, { forPdf: false });
   modal.classList.remove('hidden');
 }
 
@@ -26768,6 +26775,7 @@ function ensureHtml2PdfLoaded() {
 }
 
 async function exportNoteToPdf() {
+  if (typeof syncActiveNoteBody === 'function') syncActiveNoteBody();
   const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
   if (!note) return;
   const filename = `${slugifyRouteSegment(note.title || 'untitled-note') || 'note'}.pdf`;
@@ -26777,8 +26785,8 @@ async function exportNoteToPdf() {
   iframe.style.position = 'fixed';
   iframe.style.left = '0';
   iframe.style.top = '0';
-  iframe.style.width = '794px';
-  iframe.style.height = '1123px';
+  iframe.style.width = '733px';
+  iframe.style.height = '1064px';
   iframe.style.zIndex = '-9999';
   iframe.style.border = '0';
   iframe.style.pointerEvents = 'none';
@@ -26789,7 +26797,7 @@ async function exportNoteToPdf() {
     const idoc = iframe.contentDocument || iframe.contentWindow?.document;
     if (!idoc) throw new Error('PDF frame unavailable');
     idoc.open();
-    idoc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#ffffff;color:#0f172a;}</style></head><body><div id="pdf-root" style="width:746px;padding:24px;background:#ffffff;">${buildNotePdfContentHtml(note)}</div></body></html>`);
+    idoc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;width:733px;background:#ffffff;color:#0f172a;}</style></head><body><div id="pdf-root" style="width:733px;margin:0;padding:0;background:#ffffff;">${buildNotePdfContentHtml(note, { forPdf: true })}</div></body></html>`);
     idoc.close();
 
     const targetEl = idoc.getElementById('pdf-root') || idoc.body;
@@ -26797,20 +26805,25 @@ async function exportNoteToPdf() {
     if (typeof html2pdfFn !== 'function') throw new Error('PDF generator unavailable');
     await html2pdfFn()
       .set({
-        margin: [12, 12, 12, 12],
+        margin: [10, 10, 10, 10],
         filename,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 794 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 733, width: 733 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       })
       .from(targetEl)
       .save();
     if (typeof showToast === 'function') showToast(`Downloaded ${filename}`, 'success');
   } catch (err) {
-    console.warn('PDF export failed:', err);
-    if (typeof showToast === 'function') showToast('Unable to download PDF right now', 'error');
+    console.warn('PDF export failed, falling back to print:', err);
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } catch {
+      if (typeof showToast === 'function') showToast('Unable to download PDF right now', 'error');
+    }
   } finally {
-    iframe.remove();
+    setTimeout(() => iframe.remove(), 500);
   }
 }
 
