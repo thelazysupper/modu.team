@@ -3626,7 +3626,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
           <div id="notes-new-folder-bar" class="hidden rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap items-center gap-2 card-shadow">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-            <input id="notes-new-folder-input" type="text" placeholder="Folder name (e.g. Client Cases, Q2 Planning)..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewNoteFolder();}else if(event.key==='Escape'){toggleNewNoteFolderBar(false);}" class="flex-1 min-w-[200px] h-8 px-2.5 rounded-lg border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            <input id="notes-new-folder-input" type="text" placeholder="Folder name (e.g. Client Cases, Q2 Planning)..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewNoteFolder();}else if(event.key==='Escape'){toggleNewNoteFolderBar(false);}" class="flex-1 min-w-[180px] h-8 px-2.5 rounded-lg border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+            <select id="notes-new-folder-parent" aria-label="Parent folder" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:border-slate-400 max-w-[220px]">
+              <option value="">Top-level (No parent)</option>
+            </select>
             <button type="button" onclick="submitNewNoteFolder()" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Create Folder</button>
             <button type="button" onclick="toggleNewNoteFolderBar(false)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-600 transition-colors">Cancel</button>
           </div>

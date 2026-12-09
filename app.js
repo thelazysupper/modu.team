@@ -24531,25 +24531,111 @@ function setNotesCategoryFilter(category = 'All') {
   renderNotesView();
 }
 
-function toggleNewNoteFolderBar(show) {
+function getNoteFolderById(folderId) {
+  if (!folderId) return null;
+  const folders = Array.isArray(notesState?.folders) ? notesState.folders : [];
+  return folders.find(f => String(f.id) === String(folderId)) || null;
+}
+
+function getNoteFolderPath(folderId) {
+  const path = [];
+  const seen = new Set();
+  let cur = getNoteFolderById(folderId);
+  while (cur && !seen.has(String(cur.id))) {
+    seen.add(String(cur.id));
+    path.unshift(cur);
+    cur = cur.parentId ? getNoteFolderById(cur.parentId) : null;
+  }
+  return path;
+}
+
+function getNoteFolderDescendantIds(folderId) {
+  const folders = Array.isArray(notesState?.folders) ? notesState.folders : [];
+  const ids = new Set([String(folderId)]);
+  let added = true;
+  while (added) {
+    added = false;
+    folders.forEach(f => {
+      if (f.parentId && ids.has(String(f.parentId)) && !ids.has(String(f.id))) {
+        ids.add(String(f.id));
+        added = true;
+      }
+    });
+  }
+  return ids;
+}
+
+function getNoteFolderTreeOptions(excludeFolderId = null) {
+  const folders = Array.isArray(notesState?.folders) ? notesState.folders : [];
+  const excluded = excludeFolderId ? getNoteFolderDescendantIds(excludeFolderId) : new Set();
+  const folderIds = new Set(folders.map(f => String(f.id)));
+  const out = [];
+  const visited = new Set();
+
+  const walk = (parentId, depth, prefixParts) => {
+    const children = folders.filter(f => {
+      if (excluded.has(String(f.id))) return false;
+      const pid = f.parentId && folderIds.has(String(f.parentId)) ? String(f.parentId) : '';
+      return pid === String(parentId || '');
+    });
+    children.forEach(f => {
+      if (visited.has(String(f.id))) return;
+      visited.add(String(f.id));
+      const parts = [...prefixParts, f.name];
+      out.push({
+        folder: f,
+        depth,
+        pathLabel: parts.join(' / '),
+        indentedLabel: `${depth > 0 ? `${'  '.repeat(depth)}↳ ` : ''}${f.name}`
+      });
+      walk(f.id, depth + 1, parts);
+    });
+  };
+  walk('', 0, []);
+  return out;
+}
+
+function populateNewNoteFolderParentSelect(selectedParentId = '') {
+  const sel = document.getElementById('notes-new-folder-parent');
+  if (!sel) return;
+  const opts = getNoteFolderTreeOptions();
+  sel.innerHTML = `<option value="">Top-level (No parent)</option>` + opts.map(o =>
+    `<option value="${escHomeHtml(o.folder.id)}">${escHomeHtml(o.pathLabel)}</option>`
+  ).join('');
+  if (selectedParentId && opts.some(o => String(o.folder.id) === String(selectedParentId))) {
+    sel.value = String(selectedParentId);
+  } else {
+    sel.value = '';
+  }
+}
+
+function toggleNewNoteFolderBar(show, presetParentId = undefined) {
   const bar = document.getElementById('notes-new-folder-bar');
   const inp = document.getElementById('notes-new-folder-input');
   if (!bar) return;
   const open = typeof show === 'boolean' ? show : bar.classList.contains('hidden');
   bar.classList.toggle('hidden', !open);
-  if (open && inp) {
-    inp.value = '';
-    setTimeout(() => inp.focus(), 20);
+  if (open) {
+    const defaultParent = presetParentId !== undefined
+      ? (presetParentId || '')
+      : (activeNotesFolderId && activeNotesFolderId !== 'all' ? activeNotesFolderId : '');
+    populateNewNoteFolderParentSelect(defaultParent);
+    if (inp) {
+      inp.value = '';
+      setTimeout(() => inp.focus(), 20);
+    }
   }
 }
 
-function createNoteFolder(name) {
+function createNoteFolder(name, parentId = null) {
   const clean = String(name || '').trim();
   if (!clean) return null;
   notesState.folders = Array.isArray(notesState.folders) ? notesState.folders : [];
+  const validParent = parentId && getNoteFolderById(parentId) ? String(parentId) : null;
   const folder = {
     id: `fld_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     name: clean,
+    parentId: validParent,
     createdAt: new Date().toISOString()
   };
   notesState.folders.push(folder);
@@ -24559,20 +24645,43 @@ function createNoteFolder(name) {
 
 function submitNewNoteFolder() {
   const inp = document.getElementById('notes-new-folder-input');
+  const parentSel = document.getElementById('notes-new-folder-parent');
   const name = (inp?.value || '').trim();
   if (!name) return;
-  createNoteFolder(name);
+  const parentId = (parentSel?.value || '').trim() || null;
+  createNoteFolder(name, parentId);
   toggleNewNoteFolderBar(false);
-  activeNotesFolderId = 'all';
+  renderNotesView();
+}
+
+function updateNoteFolderParent(folderId, newParentId) {
+  const folder = getNoteFolderById(folderId);
+  if (!folder) return;
+  const targetParent = (newParentId || '').trim() || null;
+  if (targetParent) {
+    const descendants = getNoteFolderDescendantIds(folder.id);
+    if (descendants.has(String(targetParent))) return;
+  }
+  folder.parentId = targetParent && getNoteFolderById(targetParent) ? String(targetParent) : null;
+  persistNotesLocal();
   renderNotesView();
 }
 
 function deleteNoteFolder(folderId) {
+  const target = getNoteFolderById(folderId);
+  const fallbackParentId = target?.parentId && String(target.parentId) !== String(folderId) ? target.parentId : null;
   notesState.folders = (notesState.folders || []).filter(f => String(f.id) !== String(folderId));
-  (notesState.items || []).forEach(n => {
-    if (String(n.folderId || '') === String(folderId)) n.folderId = null;
+  notesState.folders.forEach(f => {
+    if (String(f.parentId || '') === String(folderId)) {
+      f.parentId = fallbackParentId;
+    }
   });
-  if (String(activeNotesFolderId) === String(folderId)) activeNotesFolderId = 'all';
+  (notesState.items || []).forEach(n => {
+    if (String(n.folderId || '') === String(folderId)) n.folderId = fallbackParentId;
+  });
+  if (String(activeNotesFolderId) === String(folderId)) {
+    activeNotesFolderId = fallbackParentId || 'all';
+  }
   persistNotesLocal();
   renderNotesView();
 }
@@ -25725,7 +25834,7 @@ function renderNoteDetailView() {
                     class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
                   >
                     <option value="" ${!note.folderId ? 'selected' : ''}>No folder</option>
-                    ${(notesState.folders || []).map(f => `<option value="${escHomeHtml(f.id)}" ${String(note.folderId || '') === String(f.id) ? 'selected' : ''}>${escHomeHtml(f.name)}</option>`).join('')}
+                    ${getNoteFolderTreeOptions().map(o => `<option value="${escHomeHtml(o.folder.id)}" ${String(note.folderId || '') === String(o.folder.id) ? 'selected' : ''}>${escHomeHtml(o.pathLabel)}</option>`).join('')}
                   </select>
                 </div>
                 <div id="note-properties-chips" class="flex flex-wrap items-center gap-1.5"></div>
@@ -25850,6 +25959,7 @@ function renderNotesView() {
   overviewWrap?.classList.remove('hidden');
 
   const folders = Array.isArray(notesState?.folders) ? notesState.folders : [];
+  const folderIdSet = new Set(folders.map(f => String(f.id)));
   const activeFolderObj = (activeNotesFolderId && activeNotesFolderId !== 'all')
     ? folders.find(f => String(f.id) === String(activeNotesFolderId))
     : null;
@@ -25858,63 +25968,113 @@ function renderNotesView() {
   }
 
   const q = (document.getElementById('notes-search-input')?.value || '').trim().toLowerCase();
-  const folderCounts = {};
+  const folderDirectCounts = {};
   items.forEach(n => {
-    if (n.folderId) folderCounts[n.folderId] = (folderCounts[n.folderId] || 0) + 1;
+    if (n.folderId) folderDirectCounts[n.folderId] = (folderDirectCounts[n.folderId] || 0) + 1;
   });
+
+  const getChildFolders = (parentId) => folders.filter(f => {
+    const pid = f.parentId && folderIdSet.has(String(f.parentId)) ? String(f.parentId) : '';
+    return pid === String(parentId || '');
+  });
+
+  const getFolderRecursiveNoteCount = (folderId) => {
+    const desc = getNoteFolderDescendantIds(folderId);
+    let total = 0;
+    desc.forEach(id => { total += (folderDirectCounts[id] || 0); });
+    return total;
+  };
+
+  const renderFolderCardsHtml = (list) => `
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      ${list.map(f => {
+        const noteCnt = getFolderRecursiveNoteCount(f.id);
+        const childCnt = getChildFolders(f.id).length;
+        const metaParts = [];
+        if (childCnt) metaParts.push(`${childCnt} folder${childCnt === 1 ? '' : 's'}`);
+        metaParts.push(`${noteCnt} note${noteCnt === 1 ? '' : 's'}`);
+        return `
+          <div onclick="setNotesFolderFilter('${escHomeHtml(f.id)}')" class="group rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 card-shadow hover:border-slate-300 transition-all cursor-pointer flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-slate-900 group-hover:underline underline-offset-2 truncate">${escHomeHtml(f.name)}</div>
+                <div class="text-[11px] text-slate-400 tabular-nums">${metaParts.join(' · ')}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="event.stopPropagation();deleteNoteFolder('${escHomeHtml(f.id)}')" title="Delete folder" class="w-6 h-6 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center text-xs transition-colors">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
 
   const foldersBar = document.getElementById('notes-folders-bar');
   if (foldersBar) {
     if (activeFolderObj) {
-      const cnt = folderCounts[activeFolderObj.id] || 0;
+      const path = getNoteFolderPath(activeFolderObj.id);
+      const childFolders = getChildFolders(activeFolderObj.id);
+      const cnt = folderDirectCounts[activeFolderObj.id] || 0;
+      const parentOpts = getNoteFolderTreeOptions(activeFolderObj.id);
+      const currentParentId = activeFolderObj.parentId && folderIdSet.has(String(activeFolderObj.parentId)) ? String(activeFolderObj.parentId) : '';
+      const breadcrumbHtml = path.map((pf, idx) => {
+        const isLast = idx === path.length - 1;
+        if (isLast) {
+          return `
+            <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+              <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+              <span>${escHomeHtml(pf.name)}</span>
+            </span>
+          `;
+        }
+        return `
+          <button type="button" onclick="setNotesFolderFilter('${escHomeHtml(pf.id)}')" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">${escHomeHtml(pf.name)}</button>
+          <span class="text-slate-300">/</span>
+        `;
+      }).join('');
+
       foldersBar.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-slate-200/80 bg-white card-shadow">
-          <div class="flex items-center gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
             <button type="button" onclick="setNotesFolderFilter('all')" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 font-medium transition-colors">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
               <span>All Folders</span>
             </button>
             <span class="text-slate-300">/</span>
-            <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
-              <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-              <span>${escHomeHtml(activeFolderObj.name)}</span>
-            </span>
+            ${breadcrumbHtml}
             <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium tabular-nums">${cnt} note${cnt === 1 ? '' : 's'}</span>
           </div>
-          <button type="button" onclick="deleteNoteFolder('${escHomeHtml(activeFolderObj.id)}')" class="text-[11px] text-slate-400 hover:text-rose-600 font-medium transition-colors">Delete folder</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <select aria-label="Parent folder" onchange="updateNoteFolderParent('${escHomeHtml(activeFolderObj.id)}', this.value)" class="h-7 px-2 rounded-lg border border-slate-200 bg-slate-50/70 text-[11px] text-slate-600 focus:outline-none focus:border-slate-400">
+              <option value="" ${!currentParentId ? 'selected' : ''}>Parent: Top-level</option>
+              ${parentOpts.map(o => `<option value="${escHomeHtml(o.folder.id)}" ${currentParentId === String(o.folder.id) ? 'selected' : ''}>Parent: ${escHomeHtml(o.pathLabel)}</option>`).join('')}
+            </select>
+            <button type="button" onclick="toggleNewNoteFolderBar(true, '${escHomeHtml(activeFolderObj.id)}')" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 transition-colors">+ Subfolder</button>
+            <button type="button" onclick="deleteNoteFolder('${escHomeHtml(activeFolderObj.id)}')" class="text-[11px] text-slate-400 hover:text-rose-600 font-medium transition-colors">Delete folder</button>
+          </div>
         </div>
-      `;
-    } else if (folders.length && !q) {
-      foldersBar.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          ${folders.map(f => {
-            const cnt = folderCounts[f.id] || 0;
-            return `
-              <div onclick="setNotesFolderFilter('${escHomeHtml(f.id)}')" class="group rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 card-shadow hover:border-slate-300 transition-all cursor-pointer flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                  <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                  </div>
-                  <div class="min-w-0">
-                    <div class="text-sm font-semibold text-slate-900 group-hover:underline underline-offset-2 truncate">${escHomeHtml(f.name)}</div>
-                    <div class="text-[11px] text-slate-400 tabular-nums">${cnt} note${cnt === 1 ? '' : 's'}</div>
-                  </div>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="event.stopPropagation();deleteNoteFolder('${escHomeHtml(f.id)}')" title="Delete folder" class="w-6 h-6 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center text-xs transition-colors">✕</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
+        ${(childFolders.length && !q) ? renderFolderCardsHtml(childFolders) : ''}
       `;
     } else {
-      foldersBar.innerHTML = '';
+      const rootFolders = getChildFolders('');
+      if (rootFolders.length && !q) {
+        foldersBar.innerHTML = renderFolderCardsHtml(rootFolders);
+      } else {
+        foldersBar.innerHTML = '';
+      }
     }
   }
 
+  const activeDescendants = activeFolderObj ? getNoteFolderDescendantIds(activeFolderObj.id) : null;
   const folderItems = items.filter(n => {
-    if (activeFolderObj) return String(n.folderId || '') === String(activeFolderObj.id);
+    if (activeFolderObj) {
+      if (q) return n.folderId && activeDescendants.has(String(n.folderId));
+      return String(n.folderId || '') === String(activeFolderObj.id);
+    }
     if (q) return true;
     return !n.folderId;
   });
@@ -25980,7 +26140,8 @@ function renderNotesView() {
     const preview = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
     const props = Array.isArray(n.properties) ? n.properties : [];
     const cat = n.category || 'General';
-    const folderObj = n.folderId ? folders.find(f => String(f.id) === String(n.folderId)) : null;
+    const folderPath = n.folderId ? getNoteFolderPath(n.folderId) : [];
+    const folderLabel = folderPath.length ? folderPath.map(f => f.name).join(' / ') : '';
     const dateLabel = n.updatedAt ? new Date(n.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
     return `
       <div onclick="openNoteDetail('${escHomeHtml(n.id)}')" class="group rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all cursor-pointer flex flex-col justify-between gap-4">
@@ -25989,7 +26150,7 @@ function renderNotesView() {
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5 mb-2">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">${escHomeHtml(cat)}</span>
-                ${folderObj ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 text-[10px] font-medium"><svg class="w-2.5 h-2.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>${escHomeHtml(folderObj.name)}</span>` : ''}
+                ${folderLabel ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 text-[10px] font-medium"><svg class="w-2.5 h-2.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>${escHomeHtml(folderLabel)}</span>` : ''}
               </div>
               <h3 class="text-sm font-bold text-slate-900 group-hover:underline underline-offset-2 line-clamp-1">${escHomeHtml(n.title || 'Untitled Note')}</h3>
             </div>
