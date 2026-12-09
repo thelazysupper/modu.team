@@ -3402,77 +3402,33 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
       </section>
 
-      <!-- VIEW: CAMPAIGNS -->
-      <section id="view-campaigns" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <!-- Campaigns Overview -->
-        <div id="campaigns-overview-wrap" class="space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-            <div class="flex items-center gap-2 text-xs">
-              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                </svg>
-                <span>Apps</span>
-              </button>
-              <span class="text-slate-300">/</span>
-              <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-              <span class="text-slate-300">/</span>
-              <span class="font-semibold text-slate-900">Campaigns</span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="campaigns-year-select" onchange="setCampaignYear(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer focus:outline-none focus:border-slate-400">
-                <option value="2025">2025</option>
-                <option value="2026" selected>2026</option>
-                <option value="2027">2027</option>
-                <option value="2028">2028</option>
-              </select>
-              <button type="button" id="campaigns-budget-shortcut-btn" onclick="openCampaignYearBudget()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
-                <span id="campaigns-budget-shortcut-label">2026 Budget →</span>
-              </button>
-              <button type="button" onclick="openCampaignFormModal()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
-                <span>+ New Campaign</span>
-              </button>
-            </div>
+      <!-- VIEW: CALENDAR (MARKETING) -->
+      <section id="view-calendar" class="hidden max-w-6xl mx-auto space-y-5 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+              </svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Calendar</span>
           </div>
 
-          <div class="space-y-1">
-            <h2 class="text-xl font-bold tracking-tight text-slate-900">Campaigns</h2>
-            <p class="text-xs text-slate-500">Overview of all marketing campaigns. Open any campaign to manage channels, upload creative assets, and preview formats.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openApp('timeline')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
+              Timeline
+            </button>
+            <button type="button" onclick="openCalendarEventModal()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+              <span>+ Add Event</span>
+            </button>
           </div>
-
-          <div id="campaigns-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
-
-          <div id="campaigns-overview-grid" class="space-y-5"></div>
         </div>
 
-        <!-- Individual Campaign Under-page -->
-        <div id="campaign-detail-view" class="hidden space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-            <div class="flex items-center gap-2 text-xs">
-              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                </svg>
-                <span>Apps</span>
-              </button>
-              <span class="text-slate-300">/</span>
-              <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-              <span class="text-slate-300">/</span>
-              <button onclick="closeCampaignDetail()" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Campaigns</button>
-              <span class="text-slate-300">/</span>
-              <span id="camp-detail-crumb-name" class="font-semibold text-slate-900 truncate max-w-[200px]">Campaign</span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2.5">
-              <button type="button" onclick="closeCampaignDetail()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
-                ← All Campaigns
-              </button>
-            </div>
-          </div>
-
-          <div id="campaigns-detail-root" class="space-y-5"></div>
-        </div>
+        <div id="calendar-root" class="space-y-4"></div>
       </section>
 
       <!-- VIEW: TIMELINE (MARKETING) -->
@@ -3492,8 +3448,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openApp('campaigns')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
-              Campaigns
+            <button type="button" onclick="openApp('calendar')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
+              Calendar
             </button>
             <button type="button" onclick="openCampaignYearBudget(timelineState.year)" class="h-8 px-3 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition-colors">
               <span id="tl-budget-shortcut-label">2026 Budget →</span>
@@ -4962,87 +4918,69 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
     </div>
   </div>
 
-  <!-- CREATE / EDIT CAMPAIGN MODAL -->
-  <div id="campaign-form-modal" onclick="if(event.target===this) closeCampaignFormModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
-    <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+  <!-- CREATE / EDIT CALENDAR EVENT MODAL -->
+  <div id="calendar-event-modal" onclick="if(event.target===this) closeCalendarEventModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#fbfcfd]">
         <div>
-          <h3 id="camp-modal-title" class="text-sm font-bold text-slate-900">New Campaign</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">Set up campaign details and ad copy for format previews.</p>
+          <h3 id="cal-modal-title" class="text-sm font-bold text-slate-900">Add Calendar Event</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Schedule a Campaign, Event, or Content item on the marketing calendar.</p>
         </div>
-        <button type="button" onclick="closeCampaignFormModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+        <button type="button" onclick="closeCalendarEventModal()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
       </div>
       <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs">
-        <input type="hidden" id="camp-edit-id" value="" />
+        <input type="hidden" id="cal-edit-id" value="" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="sm:col-span-2">
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Campaign Name</label>
-            <input id="camp-input-name" type="text" placeholder="e.g. Q1 WMS Lead Gen" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-          </div>
-          <div class="sm:col-span-2">
-            <label class="block text-[11px] font-medium text-slate-600 mb-1.5">Channels (select one or more)</label>
-            <div id="camp-input-channels-picker" class="flex flex-wrap gap-2"></div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Title</label>
+            <input id="cal-input-title" type="text" placeholder="e.g. Q1 Product Launch, Logistics Expo, LinkedIn Case Study..." class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400" />
           </div>
           <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Objective</label>
-            <select id="camp-input-objective" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
-              <option value="Leads">Leads</option>
-              <option value="Traffic">Traffic</option>
-              <option value="Conversions">Conversions</option>
-              <option value="Awareness">Awareness</option>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Category</label>
+            <select id="cal-input-category" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="Campaign">Campaign</option>
+              <option value="Event">Event</option>
+              <option value="Content">Content</option>
             </select>
           </div>
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Status</label>
-            <select id="camp-input-status" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
-              <option value="Draft">Draft</option>
+            <select id="cal-input-status" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="Planned">Planned</option>
               <option value="Active">Active</option>
-              <option value="Paused">Paused</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Budget (NOK)</label>
-            <input id="camp-input-budget" type="number" min="0" placeholder="25000" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 tabular-nums" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Year</label>
-            <select id="camp-input-year" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
-              <option value="2025">2025</option>
-              <option value="2026" selected>2026</option>
-              <option value="2027">2027</option>
-              <option value="2028">2028</option>
+              <option value="Completed">Completed</option>
             </select>
           </div>
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Start Date</label>
-            <input id="camp-input-start-date" type="date" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            <input id="cal-input-start-date" type="date" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400" />
           </div>
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">End Date</label>
-            <input id="camp-input-end-date" type="date" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
+            <input id="cal-input-end-date" type="date" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400" />
+          </div>
+          <div class="sm:col-span-2 flex items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer">
+              <input id="cal-input-all-day" type="checkbox" onchange="toggleCalendarTimeInputs()" class="rounded border-slate-300 text-slate-900 focus:ring-0" />
+              <span>All-day event</span>
+            </label>
+            <div id="cal-time-inputs-wrap" class="flex items-center gap-2">
+              <input id="cal-input-start-time" type="time" value="09:00" class="h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+              <span class="text-slate-400">to</span>
+              <input id="cal-input-end-time" type="time" value="10:00" class="h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-900" />
+            </div>
           </div>
           <div class="sm:col-span-2">
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary Ad Text</label>
-            <textarea id="camp-input-primary-text" rows="2" placeholder="Automate warehouse workflows with BX Logistics..." class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900"></textarea>
-          </div>
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Headline</label>
-            <input id="camp-input-headline" type="text" placeholder="Smarter WMS for Nordic Warehouses" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">CTA Button</label>
-            <select id="camp-input-cta" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900">
-              <option value="Learn More">Learn More</option>
-              <option value="Book Demo">Book Demo</option>
-              <option value="Sign Up">Sign Up</option>
-              <option value="Get Quote">Get Quote</option>
-              <option value="Download">Download</option>
-            </select>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Notes</label>
+            <textarea id="cal-input-notes" rows="2" placeholder="Optional details, channels, owner, or links..." class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400"></textarea>
           </div>
         </div>
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" onclick="closeCampaignFormModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">Cancel</button>
-          <button type="button" onclick="saveCampaignFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Campaign</button>
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <button id="cal-delete-btn" type="button" onclick="deleteCalendarEventFromModal()" class="hidden h-8 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700 transition-colors">Delete</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeCalendarEventModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-600">Cancel</button>
+            <button type="button" onclick="saveCalendarEventFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Event</button>
+          </div>
         </div>
       </div>
     </div>

@@ -339,11 +339,11 @@ const apps = [
     hideInAppsList: true
   },
   {
-    id: 'campaigns',
+    id: 'calendar',
     groupId: 1,
-    title: 'Campaigns',
+    title: 'Calendar',
     status: 'Active',
-    description: 'Create campaigns, upload ad creatives, preview Meta & social formats, and toggle ad safe guards.',
+    description: 'Interactive marketing calendar across Year, Month, Week, and Day views for Campaigns, Events, and Content.',
     illustration: illustrations.channels,
     actionType: 'open'
   },
@@ -896,7 +896,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-campaigns', 'view-timeline', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1088,12 +1088,8 @@ function navigateToRoute(rawPath, { push = false } = {}) {
       }
       return;
     }
-    if (head === 'campaigns') {
-      openApp('campaigns');
-      if (sub) {
-        const camp = (campaignsList || []).find(c => String(c.id) === sub || slugifyRouteSegment(c.name) === sub || String(c.name || '').toLowerCase() === sub.toLowerCase());
-        if (camp && typeof openCampaignDetail === 'function') openCampaignDetail(camp.id);
-      }
+    if (head === 'calendar' || head === 'campaigns') {
+      openApp('calendar');
       return;
     }
     if (head === 'events') {
@@ -3956,11 +3952,11 @@ function openApp(appId) {
     document.getElementById('view-intent')?.classList.remove('hidden');
     if (typeof renderIntentView === 'function') renderIntentView();
     syncRouteUrl('/intent');
-  } else if (appId === 'campaigns') {
-    document.getElementById('view-campaigns')?.classList.remove('hidden');
-    if (typeof closeCampaignDetail === 'function') closeCampaignDetail(true);
-    else if (typeof renderCampaignsView === 'function') renderCampaignsView();
-    syncRouteUrl('/campaigns');
+  } else if (appId === 'calendar' || appId === 'campaigns') {
+    navHighlightId = 'side-app-calendar';
+    document.getElementById('view-calendar')?.classList.remove('hidden');
+    if (typeof renderCalendarView === 'function') renderCalendarView();
+    syncRouteUrl('/calendar');
   } else if (appId === 'timeline') {
     document.getElementById('view-timeline')?.classList.remove('hidden');
     if (typeof renderTimelineView === 'function') renderTimelineView();
@@ -22434,6 +22430,593 @@ function renderTimelineView() {
 
     ${buildTimelineGanttHtml({ scope: 'global', yr })}
   `;
+}
+
+// === MARKETING CALENDAR APP ===
+const CALENDAR_EVENTS_STORAGE_KEY = 'modu_calendar_events_v1';
+const CALENDAR_CATEGORIES = ['Campaign', 'Event', 'Content'];
+
+function calFormatDateIso(d) {
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const dy = String(d.getDate()).padStart(2, '0');
+  return `${yr}-${mo}-${dy}`;
+}
+
+function calParseDateIso(str) {
+  const m = String(str || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return new Date();
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+let calendarEventsState = (() => {
+  const today = new Date();
+  const y = today.getFullYear();
+  const m = String(today.getMonth() + 1).padStart(2, '0');
+  const d1 = `${y}-${m}-04`;
+  const d2 = `${y}-${m}-10`;
+  const d3 = `${y}-${m}-12`;
+  const d4 = `${y}-${m}-18`;
+  const defaults = {
+    items: [
+      { id: 'cal_1', title: 'Q4 Warehouse Automation Push', category: 'Campaign', startDate: d1, endDate: d2, allDay: true, startTime: '09:00', endTime: '17:00', status: 'Active', notes: 'Paid LinkedIn + Meta lead gen campaign.' },
+      { id: 'cal_2', title: 'Nordic Logistics Summit', category: 'Event', startDate: d3, endDate: d3, allDay: false, startTime: '09:00', endTime: '16:00', status: 'Planned', notes: 'Booth & customer roundtable.' },
+      { id: 'cal_3', title: 'Customer Case Study Video', category: 'Content', startDate: d4, endDate: d4, allDay: false, startTime: '11:00', endTime: '12:30', status: 'Planned', notes: 'Publish across LinkedIn & YouTube.' }
+    ]
+  };
+  try {
+    const raw = window.localStorage.getItem(CALENDAR_EVENTS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return { items: Array.isArray(parsed?.items) ? parsed.items : defaults.items };
+  } catch {
+    return defaults;
+  }
+})();
+
+let calendarViewState = {
+  mode: 'month',
+  anchorDate: calFormatDateIso(new Date()),
+  categoryFilter: 'All',
+  searchQuery: ''
+};
+
+function persistCalendarEventsLocal() {
+  try {
+    window.localStorage.setItem(CALENDAR_EVENTS_STORAGE_KEY, JSON.stringify(calendarEventsState));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function getCalendarCategoryStyle(cat) {
+  if (cat === 'Campaign') {
+    return {
+      pill: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100',
+      solid: 'bg-indigo-600 text-white',
+      dot: 'bg-indigo-500',
+      badge: 'bg-indigo-50 text-indigo-700'
+    };
+  }
+  if (cat === 'Event') {
+    return {
+      pill: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
+      solid: 'bg-amber-500 text-white',
+      dot: 'bg-amber-500',
+      badge: 'bg-amber-50 text-amber-800'
+    };
+  }
+  return {
+    pill: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
+    solid: 'bg-emerald-600 text-white',
+    dot: 'bg-emerald-500',
+    badge: 'bg-emerald-50 text-emerald-700'
+  };
+}
+
+function setCalendarViewMode(mode) {
+  calendarViewState.mode = ['year', 'month', 'week', 'day'].includes(mode) ? mode : 'month';
+  renderCalendarView();
+}
+
+function setCalendarCategoryFilter(cat) {
+  calendarViewState.categoryFilter = cat || 'All';
+  renderCalendarView();
+}
+
+function setCalendarSearch(q) {
+  calendarViewState.searchQuery = String(q || '');
+  renderCalendarView();
+}
+
+function goCalendarToday() {
+  calendarViewState.anchorDate = calFormatDateIso(new Date());
+  renderCalendarView();
+}
+
+function drillCalendarToMonth(year, monthIdx) {
+  calendarViewState.anchorDate = calFormatDateIso(new Date(year, monthIdx, 1));
+  calendarViewState.mode = 'month';
+  renderCalendarView();
+}
+
+function drillCalendarToDay(dateIso) {
+  calendarViewState.anchorDate = dateIso;
+  calendarViewState.mode = 'day';
+  renderCalendarView();
+}
+
+function stepCalendarPeriod(delta) {
+  const d = calParseDateIso(calendarViewState.anchorDate);
+  const mode = calendarViewState.mode || 'month';
+  if (mode === 'year') {
+    d.setFullYear(d.getFullYear() + delta);
+  } else if (mode === 'month') {
+    d.setMonth(d.getMonth() + delta);
+  } else if (mode === 'week') {
+    d.setDate(d.getDate() + (delta * 7));
+  } else {
+    d.setDate(d.getDate() + delta);
+  }
+  calendarViewState.anchorDate = calFormatDateIso(d);
+  renderCalendarView();
+}
+
+function toggleCalendarTimeInputs() {
+  const cb = document.getElementById('cal-input-all-day');
+  const wrap = document.getElementById('cal-time-inputs-wrap');
+  if (!cb || !wrap) return;
+  wrap.classList.toggle('opacity-40', cb.checked);
+  wrap.classList.toggle('pointer-events-none', cb.checked);
+}
+
+function openCalendarEventModal(editId = null, presetDate = null, presetHour = null) {
+  const modal = document.getElementById('calendar-event-modal');
+  if (!modal) return;
+  const item = editId ? (calendarEventsState.items || []).find(ev => String(ev.id) === String(editId)) : null;
+  const defaultDate = presetDate || calendarViewState.anchorDate || calFormatDateIso(new Date());
+
+  document.getElementById('cal-modal-title').textContent = item ? 'Edit Calendar Event' : 'Add Calendar Event';
+  document.getElementById('cal-edit-id').value = item ? item.id : '';
+  document.getElementById('cal-input-title').value = item ? (item.title || '') : '';
+  document.getElementById('cal-input-category').value = item ? (item.category || 'Campaign') : 'Campaign';
+  document.getElementById('cal-input-status').value = item ? (item.status || 'Planned') : 'Planned';
+  document.getElementById('cal-input-start-date').value = item ? (item.startDate || defaultDate) : defaultDate;
+  document.getElementById('cal-input-end-date').value = item ? (item.endDate || item.startDate || defaultDate) : defaultDate;
+  const allDay = item ? !!item.allDay : (presetHour === null);
+  document.getElementById('cal-input-all-day').checked = allDay;
+  const startHr = presetHour !== null ? `${String(presetHour).padStart(2, '0')}:00` : (item?.startTime || '09:00');
+  const endHr = presetHour !== null ? `${String(Math.min(23, Number(presetHour) + 1)).padStart(2, '0')}:00` : (item?.endTime || '10:00');
+  document.getElementById('cal-input-start-time').value = startHr;
+  document.getElementById('cal-input-end-time').value = endHr;
+  document.getElementById('cal-input-notes').value = item ? (item.notes || '') : '';
+  document.getElementById('cal-delete-btn')?.classList.toggle('hidden', !item);
+
+  toggleCalendarTimeInputs();
+  modal.classList.remove('hidden');
+  setTimeout(() => document.getElementById('cal-input-title')?.focus(), 20);
+}
+
+function closeCalendarEventModal() {
+  document.getElementById('calendar-event-modal')?.classList.add('hidden');
+}
+
+function saveCalendarEventFromModal() {
+  const editId = (document.getElementById('cal-edit-id')?.value || '').trim();
+  const title = (document.getElementById('cal-input-title')?.value || '').trim();
+  if (!title) {
+    document.getElementById('cal-input-title')?.focus();
+    return;
+  }
+  const category = document.getElementById('cal-input-category')?.value || 'Campaign';
+  const status = document.getElementById('cal-input-status')?.value || 'Planned';
+  const startDate = document.getElementById('cal-input-start-date')?.value || calFormatDateIso(new Date());
+  const rawEnd = document.getElementById('cal-input-end-date')?.value || startDate;
+  const endDate = rawEnd < startDate ? startDate : rawEnd;
+  const allDay = !!document.getElementById('cal-input-all-day')?.checked;
+  const startTime = document.getElementById('cal-input-start-time')?.value || '09:00';
+  const endTime = document.getElementById('cal-input-end-time')?.value || '10:00';
+  const notes = (document.getElementById('cal-input-notes')?.value || '').trim();
+
+  calendarEventsState.items = Array.isArray(calendarEventsState.items) ? calendarEventsState.items : [];
+  if (editId) {
+    const existing = calendarEventsState.items.find(ev => String(ev.id) === String(editId));
+    if (existing) {
+      Object.assign(existing, { title, category, status, startDate, endDate, allDay, startTime, endTime, notes });
+    }
+  } else {
+    calendarEventsState.items.push({
+      id: `cal_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      title,
+      category,
+      status,
+      startDate,
+      endDate,
+      allDay,
+      startTime,
+      endTime,
+      notes
+    });
+  }
+  persistCalendarEventsLocal();
+  closeCalendarEventModal();
+  renderCalendarView();
+}
+
+function deleteCalendarEventFromModal() {
+  const editId = (document.getElementById('cal-edit-id')?.value || '').trim();
+  if (!editId) return;
+  calendarEventsState.items = (calendarEventsState.items || []).filter(ev => String(ev.id) !== String(editId));
+  persistCalendarEventsLocal();
+  closeCalendarEventModal();
+  renderCalendarView();
+}
+
+function getFilteredCalendarEvents() {
+  const items = Array.isArray(calendarEventsState?.items) ? calendarEventsState.items : [];
+  const cat = calendarViewState.categoryFilter || 'All';
+  const q = (calendarViewState.searchQuery || '').trim().toLowerCase();
+  return items.filter(ev => {
+    if (cat !== 'All' && ev.category !== cat) return false;
+    if (!q) return true;
+    return String(ev.title || '').toLowerCase().includes(q) || String(ev.notes || '').toLowerCase().includes(q) || String(ev.category || '').toLowerCase().includes(q);
+  });
+}
+
+function getCalendarEventsOnDate(events, dateIso) {
+  return events.filter(ev => {
+    const s = ev.startDate || '';
+    const e = ev.endDate || s;
+    return s && dateIso >= s && dateIso <= e;
+  }).sort((a, b) => {
+    if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
+    return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+  });
+}
+
+function getMondayOfWeek(d) {
+  const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = copy.getDay();
+  const diff = (day === 0 ? -6 : 1 - day);
+  copy.setDate(copy.getDate() + diff);
+  return copy;
+}
+
+function renderCalendarView() {
+  const root = document.getElementById('calendar-root');
+  if (!root) return;
+
+  const mode = calendarViewState.mode || 'month';
+  const anchor = calParseDateIso(calendarViewState.anchorDate);
+  const todayIso = calFormatDateIso(new Date());
+  const allItems = Array.isArray(calendarEventsState?.items) ? calendarEventsState.items : [];
+  const filtered = getFilteredCalendarEvents();
+
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const weekDaysShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  let periodLabel = '';
+  if (mode === 'year') {
+    periodLabel = String(anchor.getFullYear());
+  } else if (mode === 'month') {
+    periodLabel = `${monthNames[anchor.getMonth()]} ${anchor.getFullYear()}`;
+  } else if (mode === 'week') {
+    const mon = getMondayOfWeek(anchor);
+    const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+    if (mon.getMonth() === sun.getMonth()) {
+      periodLabel = `${shortMonths[mon.getMonth()]} ${mon.getDate()} – ${sun.getDate()}, ${sun.getFullYear()}`;
+    } else {
+      periodLabel = `${shortMonths[mon.getMonth()]} ${mon.getDate()} – ${shortMonths[sun.getMonth()]} ${sun.getDate()}, ${sun.getFullYear()}`;
+    }
+  } else {
+    periodLabel = anchor.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  const countsByCat = { All: allItems.length, Campaign: 0, Event: 0, Content: 0 };
+  allItems.forEach(ev => {
+    if (countsByCat[ev.category] !== undefined) countsByCat[ev.category] += 1;
+  });
+
+  const toolbarHtml = `
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 card-shadow space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/70 p-0.5">
+            <button type="button" onclick="stepCalendarPeriod(-1)" title="Previous" class="w-7 h-7 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" onclick="goCalendarToday()" class="px-2.5 h-7 rounded-lg hover:bg-white text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors">Today</button>
+            <button type="button" onclick="stepCalendarPeriod(1)" title="Next" class="w-7 h-7 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <h2 id="cal-period-label" class="text-base sm:text-lg font-bold tracking-tight text-slate-900 pl-1">${escHomeHtml(periodLabel)}</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+            <input id="cal-search-input" type="text" value="${escHomeHtml(calendarViewState.searchQuery || '')}" oninput="setCalendarSearch(this.value)" placeholder="Filter events..." class="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-40 sm:w-48" />
+          </div>
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium">
+            ${[
+              ['year', 'Year'],
+              ['month', 'Month'],
+              ['week', 'Week'],
+              ['day', 'Day']
+            ].map(([id, lbl]) => `
+              <button id="cal-mode-${id}" type="button" onclick="setCalendarViewMode('${id}')" class="px-2.5 h-7 rounded-lg transition-all ${mode === id ? 'bg-white text-slate-900 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'}">${lbl}</button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${['All', ...CALENDAR_CATEGORIES].map(cat => {
+            const isActive = (calendarViewState.categoryFilter || 'All') === cat;
+            const st = cat === 'All' ? null : getCalendarCategoryStyle(cat);
+            return `
+              <button
+                id="cal-filter-${cat.toLowerCase()}"
+                type="button"
+                onclick="setCalendarCategoryFilter('${cat}')"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${isActive ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'}"
+              >
+                ${st ? `<span class="w-2 h-2 rounded-full ${isActive ? 'bg-white' : st.dot}"></span>` : ''}
+                <span>${cat}</span>
+                <span class="tabular-nums ${isActive ? 'text-slate-300' : 'text-slate-400'}">${countsByCat[cat] || 0}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <div class="text-[11px] text-slate-400">Click any day or time slot to add an event</div>
+      </div>
+    </div>
+  `;
+
+  let bodyHtml = '';
+
+  if (mode === 'year') {
+    const yr = anchor.getFullYear();
+    bodyHtml = `
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        ${monthNames.map((mName, mIdx) => {
+          const firstDay = new Date(yr, mIdx, 1);
+          const daysInMonth = new Date(yr, mIdx + 1, 0).getDate();
+          const startPad = (firstDay.getDay() + 6) % 7;
+          let monthEventCount = 0;
+          const cells = [];
+          for (let i = 0; i < startPad; i++) cells.push('<div></div>');
+          for (let day = 1; day <= daysInMonth; day++) {
+            const iso = calFormatDateIso(new Date(yr, mIdx, day));
+            const dayEvs = getCalendarEventsOnDate(filtered, iso);
+            monthEventCount += dayEvs.length;
+            const isToday = iso === todayIso;
+            const cats = Array.from(new Set(dayEvs.map(e => e.category))).slice(0, 3);
+            cells.push(`
+              <button type="button" onclick="drillCalendarToDay('${iso}')" class="group h-8 rounded-lg flex flex-col items-center justify-center relative hover:bg-slate-100 transition-colors ${isToday ? 'bg-[#0f172a] text-white hover:bg-slate-800 font-bold' : 'text-slate-700'}">
+                <span class="text-[11px] leading-none tabular-nums">${day}</span>
+                ${cats.length ? `
+                  <span class="flex items-center gap-0.5 mt-0.5">
+                    ${cats.map(c => `<span class="w-1 h-1 rounded-full ${isToday ? 'bg-white' : getCalendarCategoryStyle(c).dot}"></span>`).join('')}
+                  </span>
+                ` : '<span class="h-1.5"></span>'}
+              </button>
+            `);
+          }
+          return `
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 card-shadow hover:border-slate-300 transition-colors">
+              <div class="flex items-center justify-between mb-2.5">
+                <button type="button" onclick="drillCalendarToMonth(${yr}, ${mIdx})" class="text-xs font-bold text-slate-900 hover:underline underline-offset-2">${mName}</button>
+                <span class="text-[10px] text-slate-400 tabular-nums">${monthEventCount ? `${monthEventCount} item${monthEventCount === 1 ? '' : 's'}` : ''}</span>
+              </div>
+              <div class="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-slate-400 mb-1">
+                ${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(w => `<div>${w}</div>`).join('')}
+              </div>
+              <div class="grid grid-cols-7 gap-0.5">
+                ${cells.join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } else if (mode === 'month') {
+    const yr = anchor.getFullYear();
+    const mIdx = anchor.getMonth();
+    const firstOfMonth = new Date(yr, mIdx, 1);
+    const startPad = (firstOfMonth.getDay() + 6) % 7;
+    const gridStart = new Date(yr, mIdx, 1 - startPad);
+    const totalCells = 42;
+    const cellsHtml = [];
+
+    for (let i = 0; i < totalCells; i++) {
+      const cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+      const iso = calFormatDateIso(cellDate);
+      const inMonth = cellDate.getMonth() === mIdx;
+      const isToday = iso === todayIso;
+      const dayEvs = getCalendarEventsOnDate(filtered, iso);
+      const visibleEvs = dayEvs.slice(0, 3);
+      const overflow = dayEvs.length - visibleEvs.length;
+
+      cellsHtml.push(`
+        <div onclick="openCalendarEventModal(null, '${iso}')" class="group min-h-[112px] p-2 border-b border-r border-slate-100 transition-colors cursor-pointer ${inMonth ? 'bg-white hover:bg-slate-50/70' : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/50'}">
+          <div class="flex items-center justify-between mb-1.5">
+            <button type="button" onclick="event.stopPropagation();drillCalendarToDay('${iso}')" class="w-6 h-6 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums transition-colors ${isToday ? 'bg-[#0f172a] text-white' : (inMonth ? 'text-slate-700 hover:bg-slate-200/70' : 'text-slate-400 hover:bg-slate-200/50')}">
+              ${cellDate.getDate()}
+            </button>
+            <span class="opacity-0 group-hover:opacity-100 text-[10px] font-medium text-slate-400 hover:text-slate-700 px-1 transition-opacity">+</span>
+          </div>
+          <div class="space-y-1">
+            ${visibleEvs.map(ev => {
+              const st = getCalendarCategoryStyle(ev.category);
+              return `
+                <button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-2 py-1 rounded-md border text-[11px] font-medium truncate flex items-center gap-1.5 transition-colors ${st.pill}">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}"></span>
+                  <span class="truncate">${!ev.allDay && ev.startTime ? `<span class="opacity-70 mr-1">${escHomeHtml(ev.startTime)}</span>` : ''}${escHomeHtml(ev.title)}</span>
+                </button>
+              `;
+            }).join('')}
+            ${overflow > 0 ? `<button type="button" onclick="event.stopPropagation();drillCalendarToDay('${iso}')" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900 px-1">+${overflow} more</button>` : ''}
+          </div>
+        </div>
+      `);
+    }
+
+    bodyHtml = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+        <div class="grid grid-cols-7 border-b border-slate-200/80 bg-[#fbfcfd]">
+          ${weekDaysShort.map(d => `<div class="py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">${d}</div>`).join('')}
+        </div>
+        <div class="grid grid-cols-7 border-l border-t border-transparent">
+          ${cellsHtml.join('')}
+        </div>
+      </div>
+    `;
+  } else if (mode === 'week') {
+    const mon = getMondayOfWeek(anchor);
+    const days = Array.from({ length: 7 }, (_, i) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i));
+    const hours = Array.from({ length: 14 }, (_, i) => i + 7);
+
+    bodyHtml = `
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-x-auto">
+        <div class="min-w-[760px]">
+          <div class="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-slate-200/80 bg-[#fbfcfd]">
+            <div class="p-2.5 text-[10px] font-medium text-slate-400 text-right">Time</div>
+            ${days.map(d => {
+              const iso = calFormatDateIso(d);
+              const isToday = iso === todayIso;
+              return `
+                <button type="button" onclick="drillCalendarToDay('${iso}')" class="p-2.5 text-center border-l border-slate-100 hover:bg-slate-100/60 transition-colors">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider ${isToday ? 'text-indigo-600' : 'text-slate-400'}">${weekDaysShort[(d.getDay() + 6) % 7]}</div>
+                  <div class="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold tabular-nums ${isToday ? 'bg-[#0f172a] text-white' : 'text-slate-900'}">${d.getDate()}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-slate-200/80 bg-slate-50/40">
+            <div class="p-2 text-[10px] font-medium text-slate-400 text-right">All day</div>
+            ${days.map(d => {
+              const iso = calFormatDateIso(d);
+              const allDayEvs = getCalendarEventsOnDate(filtered, iso).filter(e => e.allDay);
+              return `
+                <div onclick="openCalendarEventModal(null, '${iso}')" class="p-1.5 border-l border-slate-100 min-h-[38px] space-y-1 cursor-pointer hover:bg-slate-100/50">
+                  ${allDayEvs.map(ev => {
+                    const st = getCalendarCategoryStyle(ev.category);
+                    return `<button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-1.5 py-0.5 rounded border text-[10px] font-medium truncate ${st.pill}">${escHomeHtml(ev.title)}</button>`;
+                  }).join('')}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="divide-y divide-slate-100">
+            ${hours.map(hr => {
+              const hrLabel = `${String(hr).padStart(2, '0')}:00`;
+              return `
+                <div class="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] min-h-[48px]">
+                  <div class="px-2 py-1 text-[10px] text-slate-400 text-right tabular-nums">${hrLabel}</div>
+                  ${days.map(d => {
+                    const iso = calFormatDateIso(d);
+                    const slotEvs = getCalendarEventsOnDate(filtered, iso).filter(e => !e.allDay && Number(String(e.startTime || '09:00').split(':')[0]) === hr);
+                    return `
+                      <div onclick="openCalendarEventModal(null, '${iso}', ${hr})" class="p-1 border-l border-slate-100 hover:bg-slate-50/80 cursor-pointer space-y-1">
+                        ${slotEvs.map(ev => {
+                          const st = getCalendarCategoryStyle(ev.category);
+                          return `<button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-2 py-1 rounded-md border text-[10px] font-medium truncate ${st.pill}"><span class="opacity-75 mr-1">${escHomeHtml(ev.startTime || '')}</span>${escHomeHtml(ev.title)}</button>`;
+                        }).join('')}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    const iso = calFormatDateIso(anchor);
+    const dayEvs = getCalendarEventsOnDate(filtered, iso);
+    const allDayEvs = dayEvs.filter(e => e.allDay);
+    const hours = Array.from({ length: 14 }, (_, i) => i + 7);
+
+    bodyHtml = `
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 bg-[#fbfcfd] flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-800">Schedule for ${escHomeHtml(iso)}</span>
+            <button type="button" onclick="openCalendarEventModal(null, '${iso}')" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">+ Add to this day</button>
+          </div>
+          <div class="p-3 border-b border-slate-100 bg-slate-50/40 flex flex-wrap items-center gap-2">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">All-day:</span>
+            ${allDayEvs.length ? allDayEvs.map(ev => {
+              const st = getCalendarCategoryStyle(ev.category);
+              return `<button type="button" onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="px-2.5 py-1 rounded-lg border text-xs font-medium ${st.pill}">${escHomeHtml(ev.title)}</button>`;
+            }).join('') : '<span class="text-[11px] text-slate-400">No all-day events</span>'}
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${hours.map(hr => {
+              const hrLabel = `${String(hr).padStart(2, '0')}:00`;
+              const slotEvs = dayEvs.filter(e => !e.allDay && Number(String(e.startTime || '09:00').split(':')[0]) === hr);
+              return `
+                <div onclick="openCalendarEventModal(null, '${iso}', ${hr})" class="grid grid-cols-[72px_1fr] min-h-[48px] hover:bg-slate-50/70 cursor-pointer transition-colors">
+                  <div class="px-3 py-2 text-[11px] text-slate-400 text-right tabular-nums border-r border-slate-100">${hrLabel}</div>
+                  <div class="p-1.5 space-y-1">
+                    ${slotEvs.map(ev => {
+                      const st = getCalendarCategoryStyle(ev.category);
+                      return `
+                        <button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center justify-between gap-2 ${st.pill}">
+                          <span class="truncate">${escHomeHtml(ev.title)}</span>
+                          <span class="text-[10px] opacity-75 shrink-0 tabular-nums">${escHomeHtml(ev.startTime || '')} – ${escHomeHtml(ev.endTime || '')}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3 h-fit">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Day Agenda</h3>
+            <span class="text-[11px] text-slate-400 tabular-nums">${dayEvs.length} item${dayEvs.length === 1 ? '' : 's'}</span>
+          </div>
+          ${dayEvs.length ? `
+            <div class="space-y-2">
+              ${dayEvs.map(ev => {
+                const st = getCalendarCategoryStyle(ev.category);
+                return `
+                  <div onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="p-3 rounded-xl border border-slate-200/80 hover:border-slate-300 bg-[#fbfcfd] cursor-pointer space-y-1.5 transition-colors">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.badge}">
+                        <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                        ${escHomeHtml(ev.category)}
+                      </span>
+                      <span class="text-[10px] text-slate-400 tabular-nums">${ev.allDay ? 'All day' : `${escHomeHtml(ev.startTime || '')}–${escHomeHtml(ev.endTime || '')}`}</span>
+                    </div>
+                    <div class="text-xs font-semibold text-slate-900">${escHomeHtml(ev.title)}</div>
+                    ${ev.notes ? `<p class="text-[11px] text-slate-500 line-clamp-2">${escHomeHtml(ev.notes)}</p>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="py-8 text-center space-y-2">
+              <div class="text-xs text-slate-500">Nothing scheduled for this day.</div>
+              <button type="button" onclick="openCalendarEventModal(null, '${iso}')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Event</button>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
+  root.innerHTML = `${toolbarHtml}${bodyHtml}`;
 }
 
 function buildCampaignTimelineHtml(activeCamp, yr) {
