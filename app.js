@@ -393,6 +393,17 @@ let currency = 'kr';
 let sidebarCollapsed = false;
 let currentNavId = 'nav-hub';
 
+function toggleMobileSidebar(forceOpen) {
+  const aside = document.getElementById('app-sidebar');
+  const backdrop = document.getElementById('mobile-sidebar-backdrop');
+  if (!aside) return;
+  const isCurrentlyOpen = !aside.classList.contains('-translate-x-full');
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !isCurrentlyOpen;
+  aside.classList.toggle('-translate-x-full', !open);
+  aside.classList.toggle('translate-x-0', open);
+  if (backdrop) backdrop.classList.toggle('hidden', !open);
+}
+
 function toggleSidebar() {
   sidebarCollapsed = !sidebarCollapsed;
   const aside = document.getElementById('app-sidebar');
@@ -896,6 +907,7 @@ function setActiveNavHighlight(activeId) {
 }
 
 function hideAllViews() {
+  if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
   ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
@@ -4774,10 +4786,14 @@ function persistWorkspaceApis() {
 
 function applyWorkspaceBranding() {
   const logoWrap = document.getElementById('sidebar-brand-logo-wrap');
+  const mobileLogoWrap = document.getElementById('mobile-brand-logo-wrap');
   const nameEl = document.getElementById('sidebar-brand-name');
+  const mobileNameEl = document.getElementById('mobile-brand-name');
   const userEl = document.getElementById('sidebar-user-name');
   const avatarEl = document.getElementById('sidebar-user-avatar');
-  if (nameEl) nameEl.textContent = workspaceSettings.name || 'Modu';
+  const brandTitle = workspaceSettings.name || 'Modu';
+  if (nameEl) nameEl.textContent = brandTitle;
+  if (mobileNameEl) mobileNameEl.textContent = brandTitle;
   const resolvedName = getResolvedUserDisplayName();
   if (userEl) userEl.textContent = resolvedName;
   if (avatarEl) {
@@ -4788,13 +4804,11 @@ function applyWorkspaceBranding() {
       avatarEl.textContent = initials;
     }
   }
-  if (logoWrap) {
-    if (workspaceSettings.logoUrl) {
-      logoWrap.innerHTML = `<img src="${workspaceSettings.logoUrl}" alt="${workspaceSettings.name || 'Logo'}" class="w-full h-full object-cover" onerror="this.style.display='none'" />`;
-    } else {
-      logoWrap.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/><rect x="2" y="9" width="5" height="5" rx="1" opacity="0.5"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>`;
-    }
-  }
+  const logoHtml = workspaceSettings.logoUrl
+    ? `<img src="${workspaceSettings.logoUrl}" alt="${workspaceSettings.name || 'Logo'}" class="w-full h-full object-cover" onerror="this.style.display='none'" />`
+    : `<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/><rect x="2" y="9" width="5" height="5" rx="1" opacity="0.5"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>`;
+  if (logoWrap) logoWrap.innerHTML = logoHtml;
+  if (mobileLogoWrap) mobileLogoWrap.innerHTML = logoHtml;
 }
 
 if (typeof document !== 'undefined') {

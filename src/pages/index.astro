@@ -129,8 +129,33 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
   <div id="app-shell" class="hidden flex w-full min-h-screen flex-col md:flex-row">
 
+    <!-- MOBILE TOP BAR -->
+    <header id="mobile-topbar" class="md:hidden sticky top-0 z-30 h-14 px-4 bg-white/95 backdrop-blur-sm border-b border-slate-200/80 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="mobile-menu-btn" type="button" onclick="toggleMobileSidebar(true)" aria-label="Open navigation menu" class="w-9 h-9 -ml-1.5 rounded-lg text-slate-700 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center justify-center transition-colors shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <button type="button" onclick="openHub()" class="flex items-center gap-2 text-left focus:outline-none min-w-0">
+          <div id="mobile-brand-logo-wrap" class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 overflow-hidden">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
+              <rect x="2" y="2" width="5" height="5" rx="1"/>
+              <rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/>
+              <rect x="2" y="9" width="5" height="5" rx="1" opacity="0.5"/>
+              <rect x="9" y="9" width="5" height="5" rx="1"/>
+            </svg>
+          </div>
+          <span id="mobile-brand-name" class="text-sm font-semibold tracking-tight text-slate-900 truncate">Modu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[2px] md:hidden"></div>
+
     <!-- LEFT SIDEBAR -->
-    <aside id="app-sidebar" class="w-full md:w-60 shrink-0 bg-white border-b md:border-b-0 md:border-r border-slate-200/70 flex flex-col justify-between md:fixed md:top-0 md:left-0 md:h-screen md:z-30 md:overflow-y-auto transition-all duration-200">
+    <aside id="app-sidebar" class="fixed top-0 left-0 h-screen w-72 max-w-[82vw] md:w-60 z-50 md:z-30 -translate-x-full md:translate-x-0 shrink-0 bg-white border-r border-slate-200/70 flex flex-col justify-between overflow-y-auto transition-all duration-200">
       <div>
         <div id="sidebar-brand-header" class="h-14 px-4 border-b border-slate-200/70 flex items-center justify-between gap-2">
           <button onclick="openHub()" id="sidebar-brand-btn" class="flex items-center gap-2.5 text-left focus:outline-none min-w-0">
@@ -146,10 +171,22 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </button>
           <div class="flex items-center gap-1.5 shrink-0">
             <button
+              id="mobile-sidebar-close-btn"
+              type="button"
+              onclick="toggleMobileSidebar(false)"
+              title="Close menu"
+              aria-label="Close navigation menu"
+              class="md:hidden w-7 h-7 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+            <button
               id="sidebar-toggle-btn"
               onclick="toggleSidebar()"
               title="Collapse sidebar"
-              class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors"
+              class="hidden md:flex w-7 h-7 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 items-center justify-center transition-colors"
             >
               <svg id="sidebar-toggle-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
