@@ -8964,7 +8964,7 @@ function buildBudgetPdfReportHtml(yrInput) {
   const monthlyCapSum = caps.reduce((a, b) => a + b, 0);
   const annualBudget = budgetTotalByYear[yr] || monthlyCapSum || 0;
   const shortM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const palette = ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#0ea5e9', '#8b5cf6', '#14b8a6'];
+  const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6', '#14b8a6'];
 
   const monthlyPlanned = Array(12).fill(0);
   const monthlyActual = Array(12).fill(0);
@@ -8993,49 +8993,60 @@ function buildBudgetPdfReportHtml(yrInput) {
     return String(n);
   };
 
-  // 1. SVG Monthly Planned vs Actual Bar Chart (600x210)
-  const maxVal = Math.max(100, ...monthlyPlanned, ...monthlyActual, ...caps);
+  // 1. SVG Monthly Planned vs Actual Bar Chart
+  const hasAnyActual = monthlyActual.some(v => v > 0);
+  const maxVal = Math.max(100, ...monthlyPlanned, ...monthlyActual);
   const svgW = 600;
-  const svgH = 200;
-  const padL = 46;
-  const padR = 12;
-  const padT = 16;
-  const padB = 28;
+  const svgH = 190;
+  const padL = 42;
+  const padR = 10;
+  const padT = 14;
+  const padB = 26;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
   const groupW = plotW / 12;
-  const barW = Math.min(14, (groupW - 10) / 2);
+  const singleBarW = hasAnyActual ? Math.min(13, (groupW - 12) / 2) : Math.min(20, groupW - 14);
 
   const gridLines = [0, 0.25, 0.5, 0.75, 1].map(frac => {
     const yPos = padT + plotH * (1 - frac);
     const val = maxVal * frac;
     return `
-      <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${svgW - padR}" y2="${yPos.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="${frac === 0 ? '0' : '3,3'}" />
-      <text x="${padL - 6}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" font-size="9" fill="#64748b" font-family="Inter,system-ui,sans-serif">${fmtCompact(val)}</text>
+      <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${svgW - padR}" y2="${yPos.toFixed(1)}" stroke="${frac === 0 ? '#cbd5e1' : '#f1f5f9'}" stroke-width="1" />
+      <text x="${padL - 8}" y="${(yPos + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#94a3b8" font-family="Inter,system-ui,sans-serif">${fmtCompact(val)}</text>
     `;
   }).join('');
 
   const barsSvg = shortM.map((mLbl, i) => {
     const cx = padL + i * groupW + groupW / 2;
-    const pH = (monthlyPlanned[i] / maxVal) * plotH;
-    const aH = (monthlyActual[i] / maxVal) * plotH;
+    const pVal = monthlyPlanned[i];
+    const aVal = monthlyActual[i];
+    const pH = pVal > 0 ? Math.max(2, (pVal / maxVal) * plotH) : 0;
+    const aH = aVal > 0 ? Math.max(2, (aVal / maxVal) * plotH) : 0;
     const pY = padT + plotH - pH;
     const aY = padT + plotH - aH;
+
+    let rects = '';
+    if (hasAnyActual) {
+      if (pH > 0) rects += `<rect x="${(cx - singleBarW - 1.5).toFixed(1)}" y="${pY.toFixed(1)}" width="${singleBarW.toFixed(1)}" height="${pH.toFixed(1)}" rx="3" fill="#4f46e5" />`;
+      if (aH > 0) rects += `<rect x="${(cx + 1.5).toFixed(1)}" y="${aY.toFixed(1)}" width="${singleBarW.toFixed(1)}" height="${aH.toFixed(1)}" rx="3" fill="#10b981" />`;
+    } else if (pH > 0) {
+      rects += `<rect x="${(cx - singleBarW / 2).toFixed(1)}" y="${pY.toFixed(1)}" width="${singleBarW.toFixed(1)}" height="${pH.toFixed(1)}" rx="3" fill="#4f46e5" />`;
+    }
+
     return `
-      <rect x="${(cx - barW - 1).toFixed(1)}" y="${pY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pH).toFixed(1)}" rx="2.5" fill="#4f46e5" />
-      <rect x="${(cx + 1).toFixed(1)}" y="${aY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, aH).toFixed(1)}" rx="2.5" fill="#10b981" />
-      <text x="${cx.toFixed(1)}" y="${svgH - 8}" text-anchor="middle" font-size="9.5" fill="#475569" font-weight="600" font-family="Inter,system-ui,sans-serif">${mLbl}</text>
+      ${rects}
+      <text x="${cx.toFixed(1)}" y="${svgH - 7}" text-anchor="middle" font-size="9.5" fill="#64748b" font-weight="500" font-family="Inter,system-ui,sans-serif">${mLbl}</text>
     `;
   }).join('');
 
   const monthlyBarChartSvg = `
-    <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="190" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="180" xmlns="http://www.w3.org/2000/svg">
       ${gridLines}
       ${barsSvg}
     </svg>
   `;
 
-  // 2. Channel Breakdown Donut + Legend
+  // 2. Channel Breakdown Donut + Clean Horizontal Bars
   const channelRows = channels.map((ch, idx) => {
     const pSum = yearObj[ch].planned.reduce((a, b) => a + b, 0);
     const aSum = yearObj[ch].actual.reduce((a, b) => a + b, 0);
@@ -9045,29 +9056,32 @@ function buildBudgetPdfReportHtml(yrInput) {
 
   let donutPaths = '';
   if (totalPlanned > 0) {
-    const r = 48;
-    const cx = 64;
-    const cy = 64;
+    const r = 45;
+    const cx = 60;
+    const cy = 60;
     const circ = 2 * Math.PI * r;
     let offset = 0;
     channelRows.filter(c => c.pSum > 0).forEach(c => {
       const len = (c.pSum / totalPlanned) * circ;
-      donutPaths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" />`;
+      donutPaths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.color}" stroke-width="14" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" />`;
       offset += len;
     });
   } else {
-    donutPaths = `<circle cx="64" cy="64" r="48" fill="none" stroke="#e2e8f0" stroke-width="18" />`;
+    donutPaths = `<circle cx="60" cy="60" r="45" fill="none" stroke="#e2e8f0" stroke-width="14" />`;
   }
 
   const donutSvg = `
-    <svg viewBox="0 0 128 128" width="124" height="124" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 120 120" width="112" height="112" xmlns="http://www.w3.org/2000/svg">
       ${donutPaths}
-      <text x="64" y="61" text-anchor="middle" font-size="9" fill="#64748b" font-family="Inter,system-ui,sans-serif">Planned</text>
-      <text x="64" y="75" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="Inter,system-ui,sans-serif">${fmtCompact(totalPlanned)}</text>
+      <text x="60" y="56" text-anchor="middle" font-size="8.5" fill="#94a3b8" font-weight="500" font-family="Inter,system-ui,sans-serif">PLANNED</text>
+      <text x="60" y="70" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a" font-family="Inter,system-ui,sans-serif">${fmtCompact(totalPlanned)}</text>
     </svg>
   `;
 
-  const companyName = (typeof companyProfile !== 'undefined' && companyProfile?.name) ? companyProfile.name : 'Modu Marketing';
+  const rawBrand = (typeof workspaceSettings !== 'undefined' && workspaceSettings?.name)
+    ? String(workspaceSettings.name).trim()
+    : ((typeof companyProfile !== 'undefined' && companyProfile?.name) ? String(companyProfile.name).trim() : '');
+  const companyName = (rawBrand && rawBrand.toLowerCase() !== 'modu') ? rawBrand : 'Marketing';
   const generatedStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
   const renderMonthCells = (arr) => arr.map(v => `<td class="num">${Math.round(v).toLocaleString('en-US')}</td>`).join('');
@@ -9075,32 +9089,33 @@ function buildBudgetPdfReportHtml(yrInput) {
   return `
     <div class="bp-doc">
       <style>
-        .bp-doc{font-family:Inter,system-ui,-apple-system,sans-serif;color:#0f172a;background:#ffffff;padding:24px 28px;border-radius:14px;border:1px solid #e2e8f0;max-width:1040px;margin:0 auto;}
-        .bp-header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:16px;}
-        .bp-eyebrow{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4f46e5;margin-bottom:3px;}
-        .bp-title{font-size:22px;font-weight:800;letter-spacing:-0.02em;margin:0;color:#0f172a;}
-        .bp-meta{font-size:11px;color:#64748b;text-align:right;line-height:1.5;}
-        .bp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
-        .bp-kpi{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#f8fafc;}
-        .bp-kpi-lbl{font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;}
-        .bp-kpi-val{font-size:17px;font-weight:800;color:#0f172a;margin-top:3px;font-variant-numeric:tabular-nums;}
-        .bp-kpi-sub{font-size:10px;color:#64748b;margin-top:2px;}
-        .bp-charts{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;margin-bottom:18px;page-break-inside:avoid;}
-        .bp-card{border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#ffffff;page-break-inside:avoid;}
-        .bp-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
-        .bp-card-title{font-size:12px;font-weight:700;color:#0f172a;}
-        .bp-legend{display:flex;gap:10px;font-size:10px;color:#475569;align-items:center;}
-        .bp-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:4px;}
-        .bp-sec-title{font-size:12px;font-weight:700;color:#0f172a;margin:14px 0 6px;}
-        .bp-table{width:100%;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums;margin-bottom:12px;}
-        .bp-table th{background:#f8fafc;color:#475569;font-weight:700;text-align:right;padding:6px 6px;border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;}
-        .bp-table th:first-child{text-align:left;padding-left:8px;}
-        .bp-table td{padding:5px 6px;border-bottom:1px solid #f1f5f9;color:#334155;}
-        .bp-table td:first-child{font-weight:600;color:#0f172a;padding-left:8px;}
+        .bp-doc{font-family:Inter,system-ui,-apple-system,sans-serif;color:#0f172a;background:#ffffff;padding:34px 38px;border-radius:10px;box-shadow:0 1px 3px rgba(15,23,42,0.06);max-width:1040px;margin:0 auto;}
+        .bp-header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid #e2e8f0;padding-bottom:16px;margin-bottom:22px;}
+        .bp-eyebrow{font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;margin-bottom:4px;}
+        .bp-title{font-size:23px;font-weight:700;letter-spacing:-0.025em;margin:0;color:#0f172a;}
+        .bp-meta{font-size:11px;color:#64748b;text-align:right;line-height:1.55;}
+        .bp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding-bottom:20px;margin-bottom:22px;border-bottom:1px solid #f1f5f9;}
+        .bp-kpi{padding-left:12px;border-left:2px solid #e2e8f0;}
+        .bp-kpi:first-child{padding-left:0;border-left:none;}
+        .bp-kpi-lbl{font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;}
+        .bp-kpi-val{font-size:19px;font-weight:700;color:#0f172a;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-0.015em;}
+        .bp-kpi-sub{font-size:10.5px;color:#64748b;margin-top:3px;}
+        .bp-charts{display:grid;grid-template-columns:1.55fr 1fr;gap:28px;padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid #f1f5f9;page-break-inside:avoid;}
+        .bp-section{margin-bottom:22px;page-break-inside:avoid;}
+        .bp-section:last-child{margin-bottom:0;}
+        .bp-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+        .bp-card-title{font-size:12px;font-weight:700;color:#0f172a;letter-spacing:-0.01em;}
+        .bp-legend{display:flex;gap:12px;font-size:10px;color:#64748b;align-items:center;}
+        .bp-dot{display:inline-block;width:7px;height:7px;border-radius:999px;margin-right:5px;}
+        .bp-table{width:100%;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums;}
+        .bp-table th{color:#64748b;font-size:9px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;text-align:right;padding:7px 6px;border-bottom:1.5px solid #cbd5e1;}
+        .bp-table th:first-child{text-align:left;padding-left:2px;}
+        .bp-table td{padding:7px 6px;border-bottom:1px solid #f1f5f9;color:#334155;}
+        .bp-table td:first-child{font-weight:600;color:#0f172a;padding-left:2px;}
         .bp-table td.num{text-align:right;}
-        .bp-table tr.total td{background:#f8fafc;font-weight:700;color:#0f172a;border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;}
-        .bp-pos{color:#059669;font-weight:700;}
-        .bp-neg{color:#e11d48;font-weight:700;}
+        .bp-table tr.total td{background:#f8fafc;font-weight:700;color:#0f172a;border-top:1.5px solid #cbd5e1;border-bottom:1px solid #cbd5e1;}
+        .bp-pos{color:#059669;font-weight:600;}
+        .bp-neg{color:#e11d48;font-weight:600;}
       </style>
 
       <div class="bp-header">
@@ -9110,68 +9125,75 @@ function buildBudgetPdfReportHtml(yrInput) {
         </div>
         <div class="bp-meta">
           <div>Generated ${escHomeHtml(generatedStr)}</div>
-          <div>Currency: NOK (kr) · ${channels.length} Active Channel${channels.length === 1 ? '' : 's'}</div>
+          <div>NOK (kr) · ${channels.length} Active Channel${channels.length === 1 ? '' : 's'}</div>
         </div>
       </div>
 
       <div class="bp-kpis">
         <div class="bp-kpi">
-          <div class="bp-kpi-lbl">Annual Budget Target</div>
+          <div class="bp-kpi-lbl">Annual Target</div>
           <div class="bp-kpi-val">${fmtKr(annualBudget)}</div>
           <div class="bp-kpi-sub">${annualBudget > 0 ? (annualBudget - totalPlanned >= 0 ? `${fmtKr(annualBudget - totalPlanned)} unallocated` : `${fmtKr(Math.abs(annualBudget - totalPlanned))} over target`) : 'No annual cap set'}</div>
         </div>
         <div class="bp-kpi">
-          <div class="bp-kpi-lbl">Total Planned (${escHomeHtml(yr)})</div>
+          <div class="bp-kpi-lbl">Total Planned</div>
           <div class="bp-kpi-val">${fmtKr(totalPlanned)}</div>
           <div class="bp-kpi-sub">${annualBudget > 0 ? `${((totalPlanned / annualBudget) * 100).toFixed(1)}% of annual target` : `${channels.length} channels`}</div>
         </div>
         <div class="bp-kpi">
-          <div class="bp-kpi-lbl">Total Actual Spend</div>
+          <div class="bp-kpi-lbl">Total Actual</div>
           <div class="bp-kpi-val">${fmtKr(totalActual)}</div>
           <div class="bp-kpi-sub">${totalPlanned > 0 ? `${((totalActual / totalPlanned) * 100).toFixed(1)}% of planned` : 'Recorded actuals'}</div>
         </div>
         <div class="bp-kpi">
-          <div class="bp-kpi-lbl">Full-Year Variance</div>
+          <div class="bp-kpi-lbl">Variance</div>
           <div class="bp-kpi-val ${variance > 0 ? 'bp-neg' : 'bp-pos'}">${varSign}${fmtKr(variance)}</div>
-          <div class="bp-kpi-sub">${variance > 0 ? 'Over planned spend' : 'Under / on planned spend'}</div>
+          <div class="bp-kpi-sub">${variance > 0 ? 'Over planned spend' : 'Under planned spend'}</div>
         </div>
       </div>
 
       <div class="bp-charts">
-        <div class="bp-card">
+        <div>
           <div class="bp-card-head">
-            <span class="bp-card-title">Monthly Planned vs. Actual (${escHomeHtml(yr)})</span>
+            <span class="bp-card-title">Monthly Planned${hasAnyActual ? ' vs. Actual' : ''} (${escHomeHtml(yr)})</span>
             <div class="bp-legend">
               <span><span class="bp-dot" style="background:#4f46e5;"></span>Planned</span>
-              <span><span class="bp-dot" style="background:#10b981;"></span>Actual</span>
+              ${hasAnyActual ? `<span><span class="bp-dot" style="background:#10b981;"></span>Actual</span>` : ''}
             </div>
           </div>
           ${monthlyBarChartSvg}
         </div>
 
-        <div class="bp-card">
+        <div>
           <div class="bp-card-head">
-            <span class="bp-card-title">Channel Allocation Share</span>
+            <span class="bp-card-title">Channel Allocation</span>
           </div>
-          <div style="display:flex;align-items:center;gap:14px;">
+          <div style="display:flex;align-items:center;gap:18px;padding-top:6px;">
             <div style="flex-shrink:0;">${donutSvg}</div>
-            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;">
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:9px;">
               ${channelRows.length ? channelRows.slice(0, 7).map(c => `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;">
-                  <span style="display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                    <span class="bp-dot" style="background:${c.color};margin-right:0;flex-shrink:0;"></span>
-                    <span style="font-weight:600;color:#0f172a;overflow:hidden;text-overflow:ellipsis;">${escHomeHtml(c.ch)}</span>
-                  </span>
-                  <span style="color:#475569;font-variant-numeric:tabular-nums;flex-shrink:0;">${c.pct.toFixed(1)}%</span>
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10.5px;margin-bottom:3px;">
+                    <span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                      <span class="bp-dot" style="background:${c.color};margin-right:0;flex-shrink:0;"></span>
+                      <span style="font-weight:600;color:#0f172a;overflow:hidden;text-overflow:ellipsis;">${escHomeHtml(c.ch)}</span>
+                    </span>
+                    <span style="color:#475569;font-variant-numeric:tabular-nums;flex-shrink:0;">${fmtCompact(c.pSum)} kr · <strong>${c.pct.toFixed(1)}%</strong></span>
+                  </div>
+                  <div style="height:4px;border-radius:999px;background:#f1f5f9;overflow:hidden;">
+                    <div style="height:100%;width:${Math.max(2, c.pct).toFixed(1)}%;background:${c.color};border-radius:999px;"></div>
+                  </div>
                 </div>
-              `).join('') : '<div style="font-size:10px;color:#64748b;">No channel allocations yet.</div>'}
+              `).join('') : '<div style="font-size:10.5px;color:#64748b;">No channel allocations yet.</div>'}
             </div>
           </div>
         </div>
       </div>
 
-      <div class="bp-card" style="margin-bottom:12px;">
-        <div class="bp-sec-title" style="margin-top:0;">Full-Year Monthly Totals (Jan – Dec ${escHomeHtml(yr)})</div>
+      <div class="bp-section">
+        <div class="bp-card-head" style="margin-bottom:6px;">
+          <span class="bp-card-title">Full-Year Monthly Summary (Jan – Dec ${escHomeHtml(yr)})</span>
+        </div>
         <table class="bp-table">
           <thead>
             <tr>
@@ -9197,7 +9219,7 @@ function buildBudgetPdfReportHtml(yrInput) {
               <td class="num" style="font-weight:700;">${Math.round(totalActual).toLocaleString('en-US')}</td>
             </tr>
             <tr class="total">
-              <td>Variance (Act - Plan)</td>
+              <td>Variance</td>
               ${monthlyActual.map((a, i) => {
                 const d = a - monthlyPlanned[i];
                 return `<td class="num ${d > 0 ? 'bp-neg' : 'bp-pos'}">${d > 0 ? '+' : ''}${Math.round(d).toLocaleString('en-US')}</td>`;
@@ -9208,8 +9230,10 @@ function buildBudgetPdfReportHtml(yrInput) {
         </table>
       </div>
 
-      <div class="bp-card" style="margin-bottom:12px;">
-        <div class="bp-sec-title" style="margin-top:0;">Planned Budget by Channel (Jan – Dec ${escHomeHtml(yr)})</div>
+      <div class="bp-section">
+        <div class="bp-card-head" style="margin-bottom:6px;">
+          <span class="bp-card-title">Planned Budget by Channel (Jan – Dec ${escHomeHtml(yr)})</span>
+        </div>
         <table class="bp-table">
           <thead>
             <tr>
@@ -9238,8 +9262,10 @@ function buildBudgetPdfReportHtml(yrInput) {
         </table>
       </div>
 
-      <div class="bp-card">
-        <div class="bp-sec-title" style="margin-top:0;">Actual Spend by Channel (Jan – Dec ${escHomeHtml(yr)})</div>
+      <div class="bp-section">
+        <div class="bp-card-head" style="margin-bottom:6px;">
+          <span class="bp-card-title">Actual Spend by Channel (Jan – Dec ${escHomeHtml(yr)})</span>
+        </div>
         <table class="bp-table">
           <thead>
             <tr>
