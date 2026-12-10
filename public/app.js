@@ -986,10 +986,10 @@ function syncAllYearSelects(yr = budgetYear) {
   });
 }
 
-function setGlobalWorkspaceYear(nextYear) {
+function setGlobalWorkspaceYear(nextYear, sourceSelectEl) {
   const targetYear = String(nextYear || '').trim();
   if (!targetYear) return;
-  applyConfirmedWorkspaceYear(targetYear);
+  requestYearChange(targetYear, sourceSelectEl || document.getElementById('global-year-select'));
 }
 
 function closeYearConfirmModal() {
@@ -1038,7 +1038,9 @@ function requestYearChange(nextYear, sourceSelectEl) {
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'modu-year-confirm-modal';
-    modal.className = 'hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-4';
+    modal.style.width = '100vw';
+    modal.style.height = '100vh';
+    modal.className = 'hidden fixed inset-0 z-[70] w-screen h-screen bg-slate-900/35 backdrop-blur-[2px] flex items-center justify-center p-4';
     modal.innerHTML = `
       <div class="w-full max-w-xs rounded-2xl border border-slate-200 bg-white card-shadow p-5 space-y-4 animate-fade" onclick="event.stopPropagation()">
         <div class="space-y-1">
