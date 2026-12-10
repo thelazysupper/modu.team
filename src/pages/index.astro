@@ -1041,6 +1041,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </button>
         </div>
 
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-budget-tab="summary" onclick="setBudgetSubView('summary')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#0f172a] text-white">Summary</button>
+          <button type="button" data-budget-tab="total" onclick="setBudgetSubView('total')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Total Budget</button>
+          <button type="button" data-budget-tab="allocated" onclick="setBudgetSubView('allocated')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Allocated</button>
+          <button type="button" data-budget-tab="actual" onclick="setBudgetSubView('actual')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Actual</button>
+          <button type="button" data-budget-tab="variance" onclick="setBudgetSubView('variance')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Variance</button>
+          <button type="button" data-budget-tab="hypothesis" onclick="setBudgetSubView('hypothesis')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Hypothesis</button>
+        </div>
+
         <div id="budget-form-panel" class="hidden rounded-2xl border border-slate-200 bg-[#fbfcfd] p-5 space-y-4 animate-fade">
           <div class="flex items-center justify-between pb-3 border-b border-slate-200/80">
             <h3 class="text-sm font-semibold text-slate-900">Add Channel Budget</h3>
@@ -1411,6 +1420,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </div>
           </div>
         </div>
+
+        <div id="budget-sub-hypothesis" class="hidden space-y-5"></div>
       </section>
 
       <!-- VIEW 2C: CONTACTS APP -->

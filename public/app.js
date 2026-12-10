@@ -8009,7 +8009,7 @@ function isAnnualBudgetLocked(year) {
 
 function setBudgetSubView(sv) {
   budgetSubView = sv;
-  const views = ['summary', 'total', 'allocated', 'actual', 'variance'];
+  const views = ['summary', 'total', 'allocated', 'actual', 'variance', 'hypothesis'];
   views.forEach(v => {
     document.getElementById('budget-sub-' + v)?.classList.toggle('hidden', v !== sv);
   });
@@ -8046,6 +8046,11 @@ function setBudgetSubView(sv) {
       crumb: 'Net Variance',
       title: 'Net Variance',
       desc: 'Compare allocated budget vs. actual spend per channel in NOK.'
+    },
+    hypothesis: {
+      crumb: 'Hypothesis',
+      title: 'Budget Hypothesis & Forecasting',
+      desc: 'Test spend scenarios, adjust funnel conversion assumptions, and forecast leads, CAC, revenue, and ROI.'
     }
   };
 
@@ -8460,6 +8465,7 @@ function renderBudgetView() {
   if (budgetSubView === 'allocated') renderBudgetAllocated(channels, yearObj);
   if (budgetSubView === 'actual') renderBudgetActual(channels, yearObj);
   if (budgetSubView === 'variance') renderBudgetVariance(channels, yearObj);
+  if (budgetSubView === 'hypothesis') renderBudgetHypothesis(channels, yearObj, totalPlanned, annualBudget);
 }
 
 function drawBudgetChannelPie(segments) {
@@ -8994,6 +9000,419 @@ function renderBudgetVariance(channels, yearObj) {
       </tr>
     `;
   }).join('');
+}
+
+// === BUDGET HYPOTHESIS & FORECASTING ===
+const BUDGET_HYPOTHESES_STORAGE_KEY = 'modu_budget_hypotheses_v1';
+
+let budgetHypothesesState = (() => {
+  const defaults = {
+    activeId: 'hyp_base',
+    scenarios: [
+      {
+        id: 'hyp_base',
+        name: 'Baseline Forecast',
+        spendScalePct: 100,
+        convUpliftPct: 0,
+        rows: [
+          { id: 'hr_1', channel: 'Google Ads', spend: 360000, cpc: 18, leadConvPct: 4.5, closePct: 18, dealValue: 45000 },
+          { id: 'hr_2', channel: 'Meta Ads', spend: 240000, cpc: 11, leadConvPct: 3.2, closePct: 12, dealValue: 35000 },
+          { id: 'hr_3', channel: 'LinkedIn Ads', spend: 180000, cpc: 42, leadConvPct: 5.5, closePct: 22, dealValue: 65000 }
+        ]
+      }
+    ]
+  };
+  try {
+    const raw = window.localStorage.getItem(BUDGET_HYPOTHESES_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed?.scenarios) || !parsed.scenarios.length) return defaults;
+    return {
+      activeId: parsed.activeId || parsed.scenarios[0].id,
+      scenarios: parsed.scenarios
+    };
+  } catch {
+    return defaults;
+  }
+})();
+
+function persistBudgetHypotheses() {
+  try {
+    window.localStorage.setItem(BUDGET_HYPOTHESES_STORAGE_KEY, JSON.stringify(budgetHypothesesState));
+  } catch {}
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function getActiveBudgetHypothesis() {
+  const list = Array.isArray(budgetHypothesesState?.scenarios) ? budgetHypothesesState.scenarios : [];
+  let found = list.find(s => String(s.id) === String(budgetHypothesesState.activeId));
+  if (!found && list.length) {
+    found = list[0];
+    budgetHypothesesState.activeId = found.id;
+  }
+  return found || null;
+}
+
+function selectBudgetHypothesis(id) {
+  budgetHypothesesState.activeId = id;
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+}
+
+function addBudgetHypothesisScenario() {
+  const cur = getActiveBudgetHypothesis();
+  const count = (budgetHypothesesState.scenarios || []).length + 1;
+  const newSc = {
+    id: `hyp_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    name: `Scenario ${count}`,
+    spendScalePct: cur ? Number(cur.spendScalePct || 100) : 100,
+    convUpliftPct: cur ? Number(cur.convUpliftPct || 0) : 0,
+    rows: cur ? cur.rows.map((r, i) => ({ ...r, id: `hr_${Date.now()}_${i}` })) : []
+  };
+  budgetHypothesesState.scenarios.push(newSc);
+  budgetHypothesesState.activeId = newSc.id;
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+}
+
+function renameActiveBudgetHypothesis(name) {
+  const sc = getActiveBudgetHypothesis();
+  if (!sc) return;
+  sc.name = String(name || '').trim() || 'Untitled Scenario';
+  persistBudgetHypotheses();
+  const sel = document.getElementById('hyp-scenario-select');
+  if (sel) {
+    const opt = sel.querySelector(`option[value="${sc.id}"]`);
+    if (opt) opt.textContent = sc.name;
+  }
+}
+
+function deleteActiveBudgetHypothesis() {
+  if ((budgetHypothesesState.scenarios || []).length <= 1) return;
+  const cur = getActiveBudgetHypothesis();
+  if (!cur) return;
+  budgetHypothesesState.scenarios = budgetHypothesesState.scenarios.filter(s => String(s.id) !== String(cur.id));
+  budgetHypothesesState.activeId = budgetHypothesesState.scenarios[0]?.id || null;
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+}
+
+function syncBudgetHypothesisFromCurrentYear() {
+  const sc = getActiveBudgetHypothesis();
+  if (!sc) return;
+  const yr = String(budgetYear || '2026');
+  const yearObj = budgetData[yr] || {};
+  const channels = Object.keys(yearObj);
+  if (!channels.length) {
+    if (typeof showToast === 'function') showToast(`No channel budgets found for ${yr}`, 'info');
+    return;
+  }
+  const existingByName = {};
+  (sc.rows || []).forEach(r => { existingByName[String(r.channel).toLowerCase()] = r; });
+  sc.rows = channels.map((ch, idx) => {
+    const plannedSum = (yearObj[ch].planned || []).reduce((a, b) => a + Number(b || 0), 0);
+    const prev = existingByName[ch.toLowerCase()];
+    return {
+      id: prev?.id || `hr_${Date.now()}_${idx}`,
+      channel: ch,
+      spend: Math.round(plannedSum),
+      cpc: prev ? prev.cpc : 18,
+      leadConvPct: prev ? prev.leadConvPct : 4.0,
+      closePct: prev ? prev.closePct : 15,
+      dealValue: prev ? prev.dealValue : 40000
+    };
+  });
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+  if (typeof showToast === 'function') showToast(`Synced ${channels.length} channels from ${yr} budget`, 'success');
+}
+
+function addBudgetHypothesisRow() {
+  const sc = getActiveBudgetHypothesis();
+  if (!sc) return;
+  sc.rows = Array.isArray(sc.rows) ? sc.rows : [];
+  sc.rows.push({
+    id: `hr_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    channel: 'New Channel',
+    spend: 100000,
+    cpc: 15,
+    leadConvPct: 4.0,
+    closePct: 15,
+    dealValue: 40000
+  });
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+}
+
+function updateBudgetHypothesisRow(rowId, field, value) {
+  const sc = getActiveBudgetHypothesis();
+  if (!sc) return;
+  const row = (sc.rows || []).find(r => String(r.id) === String(rowId));
+  if (!row) return;
+  if (field === 'channel') {
+    row.channel = String(value || 'Channel');
+  } else {
+    const num = Number(value);
+    row[field] = Number.isFinite(num) && num >= 0 ? num : 0;
+  }
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+}
+
+function removeBudgetHypothesisRow(rowId) {
+  const sc = getActiveBudgetHypothesis();
+  if (!sc) return;
+  sc.rows = (sc.rows || []).filter(r => String(r.id) !== String(rowId));
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+}
+
+function updateBudgetHypothesisSensitivity(field, value) {
+  const sc = getActiveBudgetHypothesis();
+  if (!sc) return;
+  sc[field] = Number(value);
+  persistBudgetHypotheses();
+  renderBudgetHypothesis();
+}
+
+function computeHypothesisMetrics(sc) {
+  const spendMult = Math.max(0.1, Number(sc?.spendScalePct ?? 100) / 100);
+  const convMult = Math.max(0.1, 1 + (Number(sc?.convUpliftPct ?? 0) / 100));
+  const rows = (sc?.rows || []).map(r => {
+    const spend = Number(r.spend || 0) * spendMult;
+    const cpc = Math.max(0.1, Number(r.cpc || 1));
+    const leadConv = Math.min(100, Math.max(0, Number(r.leadConvPct || 0) * convMult));
+    const closePct = Math.min(100, Math.max(0, Number(r.closePct || 0) * convMult));
+    const dealValue = Math.max(0, Number(r.dealValue || 0));
+
+    const clicks = spend / cpc;
+    const leads = clicks * (leadConv / 100);
+    const deals = leads * (closePct / 100);
+    const revenue = deals * dealValue;
+    const cpl = leads > 0 ? spend / leads : 0;
+    const cac = deals > 0 ? spend / deals : 0;
+    const roiPct = spend > 0 ? ((revenue - spend) / spend) * 100 : 0;
+    const roas = spend > 0 ? revenue / spend : 0;
+    return { ...r, effSpend: spend, clicks, leads, deals, revenue, cpl, cac, roiPct, roas };
+  });
+
+  const totals = rows.reduce((acc, r) => {
+    acc.spend += r.effSpend;
+    acc.clicks += r.clicks;
+    acc.leads += r.leads;
+    acc.deals += r.deals;
+    acc.revenue += r.revenue;
+    return acc;
+  }, { spend: 0, clicks: 0, leads: 0, deals: 0, revenue: 0 });
+
+  totals.cpl = totals.leads > 0 ? totals.spend / totals.leads : 0;
+  totals.cac = totals.deals > 0 ? totals.spend / totals.deals : 0;
+  totals.netReturn = totals.revenue - totals.spend;
+  totals.roiPct = totals.spend > 0 ? (totals.netReturn / totals.spend) * 100 : 0;
+  totals.roas = totals.spend > 0 ? totals.revenue / totals.spend : 0;
+  return { rows, totals };
+}
+
+function renderBudgetHypothesis(channelsArg, yearObjArg, totalPlannedArg, annualBudgetArg) {
+  const root = document.getElementById('budget-sub-hypothesis');
+  if (!root) return;
+  const sc = getActiveBudgetHypothesis();
+  if (!sc) return;
+
+  const yr = String(budgetYear || '2026');
+  const yearObj = yearObjArg || budgetData[yr] || {};
+  const caps = ensureMonthlyCaps(yr);
+  const annualTarget = typeof annualBudgetArg === 'number' ? annualBudgetArg : (budgetTotalByYear[yr] || caps.reduce((a, b) => a + b, 0) || 0);
+  const { rows, totals } = computeHypothesisMetrics(sc);
+
+  const fmtKr = (v) => `${Math.round(Number(v || 0)).toLocaleString('en-US')} kr`;
+  const fmtNum = (v) => Math.round(Number(v || 0)).toLocaleString('en-US');
+  const scenarios = budgetHypothesesState.scenarios || [];
+
+  // SVG Spend vs Forecasted Revenue Bar Chart
+  const maxBar = Math.max(1000, ...rows.map(r => Math.max(r.effSpend, r.revenue)));
+  const chartSvg = rows.length ? `
+    <div class="space-y-2.5">
+      ${rows.map(r => {
+        const spendW = Math.min(100, (r.effSpend / maxBar) * 100);
+        const revW = Math.min(100, (r.revenue / maxBar) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-semibold text-slate-800">${escHomeHtml(r.channel)}</span>
+              <span class="text-slate-500 tabular-nums">Spend ${fmtKr(r.effSpend)} → Est. Rev <strong class="text-slate-900">${fmtKr(r.revenue)}</strong> (${r.roas.toFixed(1)}x)</span>
+            </div>
+            <div class="space-y-1">
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full bg-indigo-500 transition-all" style="width:${spendW.toFixed(1)}%"></div>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${revW.toFixed(1)}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+      <div class="flex items-center gap-4 pt-1 text-[10px] text-slate-500">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Forecast Spend</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Projected Revenue</span>
+      </div>
+    </div>
+  ` : '<div class="text-xs text-slate-400 py-6 text-center">Add a channel row below to forecast spend & results.</div>';
+
+  const budgetDelta = annualTarget > 0 ? (totals.spend - annualTarget) : 0;
+
+  root.innerHTML = `
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="hyp-scenario-select" onchange="selectBudgetHypothesis(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#fbfcfd] text-xs font-semibold text-slate-900 focus:outline-none">
+          ${scenarios.map(s => `<option value="${escHomeHtml(s.id)}" ${String(s.id) === String(sc.id) ? 'selected' : ''}>${escHomeHtml(s.name)}</option>`).join('')}
+        </select>
+        <input type="text" value="${escHomeHtml(sc.name)}" onchange="renameActiveBudgetHypothesis(this.value)" aria-label="Scenario name" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 w-44 focus:outline-none focus:border-slate-400" />
+        <button type="button" onclick="addBudgetHypothesisScenario()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">+ New Scenario</button>
+        ${scenarios.length > 1 ? `<button type="button" onclick="deleteActiveBudgetHypothesis()" class="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700">Delete</button>` : ''}
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="syncBudgetHypothesisFromCurrentYear()" class="h-8 px-3 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition-colors">Sync from ${escHomeHtml(yr)} Budget</button>
+        <button type="button" onclick="addBudgetHypothesisRow()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Channel Row</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="p-4 rounded-xl border border-slate-200/80 bg-white card-shadow space-y-1">
+        <div class="text-[11px] font-medium text-slate-500">Forecasted Spend</div>
+        <div id="hyp-kpi-spend" class="text-lg font-bold tabular-nums text-slate-900">${fmtKr(totals.spend)}</div>
+        <div class="text-[11px] ${budgetDelta > 0 ? 'text-rose-600' : 'text-slate-400'}">${annualTarget > 0 ? `${budgetDelta > 0 ? '+' : ''}${fmtKr(budgetDelta)} vs ${yr} target` : `${rows.length} channel${rows.length === 1 ? '' : 's'} modeled`}</div>
+      </div>
+
+      <div class="p-4 rounded-xl border border-slate-200/80 bg-white card-shadow space-y-1">
+        <div class="text-[11px] font-medium text-slate-500">Forecasted Leads</div>
+        <div id="hyp-kpi-leads" class="text-lg font-bold tabular-nums text-slate-900">${fmtNum(totals.leads)}</div>
+        <div class="text-[11px] text-slate-400 tabular-nums">Blended CPL: ${fmtKr(totals.cpl)} · ${fmtNum(totals.clicks)} clicks</div>
+      </div>
+
+      <div class="p-4 rounded-xl border border-slate-200/80 bg-white card-shadow space-y-1">
+        <div class="text-[11px] font-medium text-slate-500">Projected Revenue</div>
+        <div id="hyp-kpi-revenue" class="text-lg font-bold tabular-nums text-slate-900">${fmtKr(totals.revenue)}</div>
+        <div class="text-[11px] text-slate-400 tabular-nums">${totals.deals.toFixed(1)} est. deals · CAC ${fmtKr(totals.cac)}</div>
+      </div>
+
+      <div class="p-4 rounded-xl border border-slate-200/80 bg-white card-shadow space-y-1">
+        <div class="text-[11px] font-medium text-slate-500">Projected ROI</div>
+        <div id="hyp-kpi-roi" class="text-lg font-bold tabular-nums ${totals.roiPct >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${totals.roiPct >= 0 ? '+' : ''}${Math.round(totals.roiPct)}% (${totals.roas.toFixed(1)}x)</div>
+        <div class="text-[11px] text-slate-400 tabular-nums">Net return: ${totals.netReturn >= 0 ? '+' : ''}${fmtKr(totals.netReturn)}</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">What-If Sensitivity</h3>
+          <p class="text-[11px] text-slate-500">Stress-test budget scale and conversion uplift across all channels.</p>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-medium text-slate-700">Spend Scale</span>
+              <span id="hyp-spend-scale-lbl" class="font-semibold text-indigo-600 tabular-nums">${Number(sc.spendScalePct ?? 100)}%</span>
+            </div>
+            <input id="hyp-spend-scale" type="range" min="50" max="200" step="5" value="${Number(sc.spendScalePct ?? 100)}" oninput="updateBudgetHypothesisSensitivity('spendScalePct', this.value)" class="w-full accent-slate-900 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>50%</span><span>100%</span><span>200%</span></div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-medium text-slate-700">Conversion Uplift</span>
+              <span id="hyp-conv-uplift-lbl" class="font-semibold text-emerald-600 tabular-nums">${Number(sc.convUpliftPct ?? 0) >= 0 ? '+' : ''}${Number(sc.convUpliftPct ?? 0)}%</span>
+            </div>
+            <input id="hyp-conv-uplift" type="range" min="-50" max="100" step="5" value="${Number(sc.convUpliftPct ?? 0)}" oninput="updateBudgetHypothesisSensitivity('convUpliftPct', this.value)" class="w-full accent-slate-900 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>-50%</span><span>0%</span><span>+100%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Spend vs. Projected Revenue by Channel</h3>
+          <p class="text-[11px] text-slate-500">Live comparison based on your funnel assumptions and sensitivity sliders.</p>
+        </div>
+        ${chartSvg}
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden card-shadow">
+      <div class="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Channel Assumptions & Forecast Model</h3>
+          <p class="text-[11px] text-slate-500">Edit cost and conversion assumptions per channel to forecast leads, CAC, and revenue.</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
+              <th class="py-2.5 px-3 font-medium">Channel</th>
+              <th class="py-2.5 px-2 font-medium text-right">Base Spend (kr)</th>
+              <th class="py-2.5 px-2 font-medium text-right">CPC (kr)</th>
+              <th class="py-2.5 px-2 font-medium text-right">Lead Conv %</th>
+              <th class="py-2.5 px-2 font-medium text-right">Close %</th>
+              <th class="py-2.5 px-2 font-medium text-right">Deal Value (kr)</th>
+              <th class="py-2.5 px-2 font-medium text-right">Est. Leads</th>
+              <th class="py-2.5 px-2 font-medium text-right">CPL</th>
+              <th class="py-2.5 px-2 font-medium text-right">Est. Rev (kr)</th>
+              <th class="py-2.5 px-2 font-medium text-right">ROI</th>
+              <th class="py-2.5 px-2 w-8"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200/70">
+            ${rows.map(r => `
+              <tr class="hover:bg-slate-50/60">
+                <td class="py-2 px-3">
+                  <input type="text" value="${escHomeHtml(r.channel)}" onchange="updateBudgetHypothesisRow('${escHomeHtml(r.id)}', 'channel', this.value)" class="h-7 px-2 rounded border border-slate-200 bg-white text-xs font-semibold text-slate-900 w-32" />
+                </td>
+                <td class="py-2 px-2 text-right">
+                  <input type="number" min="0" step="5000" value="${Math.round(r.spend)}" onchange="updateBudgetHypothesisRow('${escHomeHtml(r.id)}', 'spend', this.value)" class="h-7 px-2 rounded border border-slate-200 bg-white text-xs text-right tabular-nums w-24" />
+                </td>
+                <td class="py-2 px-2 text-right">
+                  <input type="number" min="0.5" step="1" value="${r.cpc}" onchange="updateBudgetHypothesisRow('${escHomeHtml(r.id)}', 'cpc', this.value)" class="h-7 px-2 rounded border border-slate-200 bg-white text-xs text-right tabular-nums w-16" />
+                </td>
+                <td class="py-2 px-2 text-right">
+                  <input type="number" min="0" max="100" step="0.5" value="${r.leadConvPct}" onchange="updateBudgetHypothesisRow('${escHomeHtml(r.id)}', 'leadConvPct', this.value)" class="h-7 px-2 rounded border border-slate-200 bg-white text-xs text-right tabular-nums w-16" />
+                </td>
+                <td class="py-2 px-2 text-right">
+                  <input type="number" min="0" max="100" step="1" value="${r.closePct}" onchange="updateBudgetHypothesisRow('${escHomeHtml(r.id)}', 'closePct', this.value)" class="h-7 px-2 rounded border border-slate-200 bg-white text-xs text-right tabular-nums w-16" />
+                </td>
+                <td class="py-2 px-2 text-right">
+                  <input type="number" min="0" step="1000" value="${Math.round(r.dealValue)}" onchange="updateBudgetHypothesisRow('${escHomeHtml(r.id)}', 'dealValue', this.value)" class="h-7 px-2 rounded border border-slate-200 bg-white text-xs text-right tabular-nums w-24" />
+                </td>
+                <td class="py-2 px-2 text-right font-semibold tabular-nums text-slate-900">${fmtNum(r.leads)}</td>
+                <td class="py-2 px-2 text-right tabular-nums text-slate-600">${fmtKr(r.cpl)}</td>
+                <td class="py-2 px-2 text-right font-semibold tabular-nums text-slate-900">${fmtKr(r.revenue)}</td>
+                <td class="py-2 px-2 text-right tabular-nums font-semibold ${r.roiPct >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${r.roiPct >= 0 ? '+' : ''}${Math.round(r.roiPct)}%</td>
+                <td class="py-2 px-2 text-right">
+                  <button type="button" onclick="removeBudgetHypothesisRow('${escHomeHtml(r.id)}')" title="Remove row" class="text-slate-400 hover:text-rose-600 text-xs px-1">✕</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot>
+            <tr class="bg-[#fbfcfd] border-t border-slate-200 font-semibold text-slate-900">
+              <td class="py-2.5 px-3">Total Forecast</td>
+              <td class="py-2.5 px-2 text-right tabular-nums">${fmtKr(totals.spend)}</td>
+              <td class="py-2.5 px-2 text-right text-slate-400">—</td>
+              <td class="py-2.5 px-2 text-right text-slate-400">—</td>
+              <td class="py-2.5 px-2 text-right text-slate-400">—</td>
+              <td class="py-2.5 px-2 text-right text-slate-400">—</td>
+              <td class="py-2.5 px-2 text-right tabular-nums">${fmtNum(totals.leads)}</td>
+              <td class="py-2.5 px-2 text-right tabular-nums">${fmtKr(totals.cpl)}</td>
+              <td class="py-2.5 px-2 text-right tabular-nums">${fmtKr(totals.revenue)}</td>
+              <td class="py-2.5 px-2 text-right tabular-nums ${totals.roiPct >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${totals.roiPct >= 0 ? '+' : ''}${Math.round(totals.roiPct)}%</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  `;
 }
 
 let budgetPdfOptions = {
