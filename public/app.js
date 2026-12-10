@@ -25972,14 +25972,66 @@ function updateNoteCategory(noteId, category) {
   persistNotesLocal();
 }
 
-function syncActiveNoteBody() {
+let notePersistTimer = null;
+
+function flushNotePersist() {
+  if (notePersistTimer) {
+    clearTimeout(notePersistTimer);
+    notePersistTimer = null;
+  }
+  persistNotesLocal();
+  const statusEl = document.getElementById('note-save-status');
+  if (statusEl) {
+    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Saved</span>';
+  }
+}
+
+function updateNoteEmptyPlaceholder() {
+  const editor = document.getElementById('note-editor-body');
+  const ph = document.getElementById('note-empty-placeholder');
+  if (!editor || !ph) return;
+  const hasText = (editor.innerText || '').trim().length > 0;
+  const hasRich = Boolean(editor.querySelector('img, table, hr, .note-callout, .note-todo-row, blockquote, ul, ol, h1, h2, h3'));
+  ph.classList.toggle('hidden', hasText || hasRich);
+}
+
+function focusNoteEditorStart() {
+  const editor = document.getElementById('note-editor-body');
+  if (!editor) return;
+  editor.focus();
+  const first = editor.firstElementChild || editor;
+  try {
+    const sel = window.getSelection();
+    const r = document.createRange();
+    r.setStart(first, 0);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  } catch {}
+}
+
+function syncActiveNoteBody(immediate = false) {
   const note = (notesState.items || []).find(n => String(n.id) === String(activeNoteId));
   const editor = document.getElementById('note-editor-body');
   if (!note || !editor) return;
   note.contentHtml = editor.innerHTML;
   note.updatedAt = new Date().toISOString();
-  persistNotesLocal();
   if (typeof updateNoteWordCount === 'function') updateNoteWordCount();
+  updateNoteEmptyPlaceholder();
+
+  if (immediate) {
+    flushNotePersist();
+    return;
+  }
+
+  const statusEl = document.getElementById('note-save-status');
+  if (statusEl) {
+    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>Saving…</span>';
+  }
+  if (notePersistTimer) clearTimeout(notePersistTimer);
+  notePersistTimer = setTimeout(() => {
+    flushNotePersist();
+  }, 350);
 }
 
 function connectPropertyToNote(noteId, propJsonEncoded) {
@@ -26512,8 +26564,9 @@ function updateNoteSelectionToolbar() {
   const rect = range.getBoundingClientRect();
   const edRect = editor.getBoundingClientRect();
   if (rect && (rect.width || rect.height)) {
-    const top = Math.max(4, rect.top - edRect.top - 46);
-    const left = Math.min(Math.max(8, rect.left - edRect.left), Math.max(8, edRect.width - 420));
+    const aboveTop = rect.top - edRect.top - 46;
+    const top = aboveTop < 4 ? (rect.bottom - edRect.top + 8) : aboveTop;
+    const left = Math.min(Math.max(4, rect.left - edRect.left), Math.max(4, edRect.width - 420));
     toolbar.style.top = `${top}px`;
     toolbar.style.left = `${left}px`;
   }
@@ -26588,6 +26641,21 @@ function tryApplyNoteMarkdownShortcut() {
 }
 
 function handleNoteEditorInput() {
+  const editor = document.getElementById('note-editor-body');
+  if (editor && (editor.innerHTML === '' || editor.innerHTML === '<br>')) {
+    editor.innerHTML = '<p><br></p>';
+    try {
+      const sel = window.getSelection();
+      const p = editor.firstElementChild;
+      if (sel && p) {
+        const r = document.createRange();
+        r.setStart(p, 0);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    } catch {}
+  }
   syncActiveNoteBody();
   syncNoteToolbarActiveState();
   const ctx = getSlashContextBeforeCaret();
@@ -26667,6 +26735,43 @@ function handleNoteEditorKeydown(e) {
     }
   }
 
+  if (e.key === 'Backspace') {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      const anchor = sel.anchorNode;
+      const el = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+      const todoRow = el?.closest?.('.note-todo-row');
+      if (todoRow && range.startOffset === 0 && !(todoRow.innerText || '').trim()) {
+        e.preventDefault();
+        const p = document.createElement('p');
+        p.innerHTML = '<br>';
+        todoRow.replaceWith(p);
+        const r = document.createRange();
+        r.setStart(p, 0);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        syncActiveNoteBody();
+        return;
+      }
+      const bq = el?.closest?.('blockquote');
+      if (bq && range.startOffset === 0 && !(bq.innerText || '').trim()) {
+        e.preventDefault();
+        const p = document.createElement('p');
+        p.innerHTML = '<br>';
+        bq.replaceWith(p);
+        const r = document.createRange();
+        r.setStart(p, 0);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        syncActiveNoteBody();
+        return;
+      }
+    }
+  }
+
   if (e.key === 'Enter' && !e.shiftKey) {
     const sel = window.getSelection();
     const anchor = sel?.anchorNode;
@@ -26687,7 +26792,7 @@ function handleNoteEditorKeydown(e) {
       } else {
         const nextRow = document.createElement('div');
         nextRow.className = 'note-todo-row flex items-start gap-2 my-1';
-        nextRow.innerHTML = '<span contenteditable="false" class="select-none mt-1 shrink-0"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');syncActiveNoteBody()" class="rounded border-slate-300 cursor-pointer" /></span><span class="flex-1"><br></span>';
+        nextRow.innerHTML = '<span contenteditable="false" class="select-none mt-1 shrink-0"><input type="checkbox" onchange="this.checked?this.setAttribute(\'checked\',\'checked\'):this.removeAttribute(\'checked\');this.closest(\'.note-todo-row\')?.querySelector(\'span.flex-1\')?.classList.toggle(\'line-through\',this.checked);this.closest(\'.note-todo-row\')?.querySelector(\'span.flex-1\')?.classList.toggle(\'text-slate-400\',this.checked);syncActiveNoteBody()" class="rounded border-slate-300 cursor-pointer" /></span><span class="flex-1"><br></span>';
         todoRow.after(nextRow);
         const span = nextRow.querySelector('span.flex-1');
         if (span) {
@@ -26698,6 +26803,37 @@ function handleNoteEditorKeydown(e) {
           sel.addRange(r);
         }
       }
+      syncActiveNoteBody();
+      return;
+    }
+
+    const bq = el?.closest?.('blockquote');
+    if (bq && !(bq.innerText || '').trim()) {
+      e.preventDefault();
+      const p = document.createElement('p');
+      p.innerHTML = '<br>';
+      bq.replaceWith(p);
+      const r = document.createRange();
+      r.setStart(p, 0);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      syncActiveNoteBody();
+      return;
+    }
+
+    const callout = el?.closest?.('.note-callout');
+    if (callout && !(el?.innerText || '').trim() && el !== callout) {
+      e.preventDefault();
+      el.remove();
+      const p = document.createElement('p');
+      p.innerHTML = '<br>';
+      callout.after(p);
+      const r = document.createRange();
+      r.setStart(p, 0);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
       syncActiveNoteBody();
     }
   }
@@ -26842,7 +26978,7 @@ function renderNoteDetailView() {
 
   root.innerHTML = `
     <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-visible">
-      <div class="sticky top-0 z-20 px-4 sm:px-6 py-2 bg-[#fbfcfd]/95 backdrop-blur-xs border-b border-slate-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="sticky top-12 z-20 px-4 sm:px-6 py-2 bg-[#fbfcfd]/95 backdrop-blur-xs border-b border-slate-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-0.5">
           <div class="relative mr-1">
             <button
@@ -26920,6 +27056,7 @@ function renderNoteDetailView() {
               value="${escHomeHtml(note.title || '')}"
               placeholder="Untitled page"
               oninput="updateNoteTitle('${escHomeHtml(note.id)}', this.value)"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();focusNoteEditorStart();}"
               class="w-full text-[30px] leading-tight font-bold tracking-tight text-slate-900 bg-transparent border border-transparent hover:border-slate-200/70 focus:border-slate-300 rounded-lg px-2 py-1 -mx-2 focus:outline-none transition-colors"
             />
 
@@ -26969,7 +27106,7 @@ function renderNoteDetailView() {
               </div>
 
               <div class="flex items-center gap-2 text-[11px] text-slate-400">
-                <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Saved</span></span>
+                <span id="note-save-status" class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Saved</span></span>
                 <span>·</span>
                 <span id="note-word-count" class="tabular-nums">0 words</span>
               </div>
@@ -26977,6 +27114,7 @@ function renderNoteDetailView() {
           </div>
 
           <div class="relative">
+            <div id="note-empty-placeholder" class="hidden pointer-events-none absolute top-0 left-0 text-[15px] text-slate-400 leading-[1.75] select-none">Type <span class="font-mono text-xs px-1 py-0.5 rounded bg-slate-100 text-slate-500">/</span> for commands, or start writing…</div>
             <div
               id="note-editor-body"
               contenteditable="true"
@@ -26985,6 +27123,7 @@ function renderNoteDetailView() {
               onmouseup="updateNoteSelectionToolbar();syncNoteToolbarActiveState()"
               onkeyup="updateNoteSelectionToolbar();syncNoteToolbarActiveState()"
               onfocus="syncNoteToolbarActiveState()"
+              onblur="syncActiveNoteBody(true)"
               onpaste="handleNoteEditorPaste(event)"
               ondragover="event.preventDefault()"
               ondrop="handleNoteEditorDrop(event)"
@@ -27051,6 +27190,7 @@ function renderNoteDetailView() {
 
   renderNotePropertiesBar(note);
   updateNoteWordCount();
+  updateNoteEmptyPlaceholder();
 }
 
 function renderNotesView() {
