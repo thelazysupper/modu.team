@@ -15613,24 +15613,41 @@ async function fetchTrafficForActiveDomain(opts = {}) {
           return resSb;
         };
 
-        const [pvRes0, behRes] = await Promise.all([
-          runQuery(['pageview', 'duration'], 0, 999),
-          runQuery(['click', 'rage_click', 'dead_click', 'scroll'], 0, 999)
+        const fetchAllClientWaves = async (types, maxPages = 60, waveSize = 6) => {
+          const out = [];
+          for (let startPage = 0; startPage < maxPages; startPage += waveSize) {
+            const pageIndices = [];
+            for (let i = 0; i < waveSize && startPage + i < maxPages; i++) {
+              pageIndices.push(startPage + i);
+            }
+            const results = await Promise.all(
+              pageIndices.map(idx => runQuery(types, idx * 1000, idx * 1000 + 999))
+            );
+            const firstErr = results.find(r => r?.error)?.error;
+            if (firstErr && startPage === 0) return { error: firstErr, data: [] };
+            let done = false;
+            for (const r of results) {
+              const rows = Array.isArray(r?.data) ? r.data : [];
+              out.push(...rows);
+              if (rows.length < 1000) done = true;
+            }
+            if (done) break;
+          }
+          return { error: null, data: out };
+        };
+
+        const [pvRes, behRes] = await Promise.all([
+          fetchAllClientWaves(['pageview', 'duration'], 60, 6),
+          fetchAllClientWaves(['click', 'rage_click', 'dead_click', 'scroll'], 15, 3)
         ]);
 
-        if (pvRes0.error) {
-          console.warn('Supabase traffic_events select error:', pvRes0.error);
+        if (pvRes.error) {
+          console.warn('Supabase traffic_events select error:', pvRes.error);
           if (opts.manual && typeof showToast === 'function') {
-            showToast(`Supabase error: ${pvRes0.error.message}`, 'error');
+            showToast(`Supabase error: ${pvRes.error.message}`, 'error');
           }
         } else {
-          const pvRows = Array.isArray(pvRes0.data) ? [...pvRes0.data] : [];
-          if (pvRows.length === 1000) {
-            const extra = await Promise.all(
-              [[1000, 1999], [2000, 2999], [3000, 3999], [4000, 4999]].map(([f, t]) => runQuery(['pageview', 'duration'], f, t))
-            );
-            extra.forEach(r => { if (Array.isArray(r?.data)) pvRows.push(...r.data); });
-          }
+          const pvRows = pvRes.data || [];
           const behRows = Array.isArray(behRes?.data) ? behRes.data : [];
           const ordered = [...pvRows, ...behRows].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
           resolvedData = aggregateTrafficRowsClient(ordered, range);

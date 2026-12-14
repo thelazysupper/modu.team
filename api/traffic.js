@@ -413,25 +413,33 @@ async function fetchAllTrafficRows(url, key, domain, prevSinceIso, includeMeta =
   const sinceEnc = encodeURIComponent(prevSinceIso);
 
   try {
-    // Fetch pageviews & durations (up to 5,000 rows in parallel) + latest 1,000 behavior events
-    // so noisy scroll/click events never crowd out pageviews or cause serverless timeouts.
     const pvFilter = `domain=eq.${domEnc}&created_at=gte.${sinceEnc}&event_type=in.(pageview,duration)&select=${selectCols}&order=created_at.desc`;
-    const behFilter = `domain=eq.${domEnc}&created_at=gte.${sinceEnc}&event_type=in.(click,rage_click,dead_click,scroll)&select=${selectCols}&order=created_at.desc&limit=1000&offset=0`;
+    const behFilter = `domain=eq.${domEnc}&created_at=gte.${sinceEnc}&event_type=in.(click,rage_click,dead_click,scroll)&select=${selectCols}&order=created_at.desc`;
 
-    const [pvPage0, behRows] = await Promise.all([
-      fetchSupabaseBatch(url, key, `${pvFilter}&limit=1000&offset=0`),
-      fetchSupabaseBatch(url, key, behFilter).catch(() => [])
+    const fetchAllWaves = async (baseFilter, maxPages = 60, waveSize = 5) => {
+      const out = [];
+      for (let startPage = 0; startPage < maxPages; startPage += waveSize) {
+        const offsets = [];
+        for (let i = 0; i < waveSize && startPage + i < maxPages; i++) {
+          offsets.push((startPage + i) * 1000);
+        }
+        const batches = await Promise.all(
+          offsets.map(off => fetchSupabaseBatch(url, key, `${baseFilter}&limit=1000&offset=${off}`).catch(() => []))
+        );
+        let done = false;
+        for (const b of batches) {
+          out.push(...b);
+          if (b.length < 1000) done = true;
+        }
+        if (done) break;
+      }
+      return out;
+    };
+
+    const [pvRows, behRows] = await Promise.all([
+      fetchAllWaves(pvFilter, 60, 6),
+      fetchAllWaves(behFilter, 15, 3)
     ]);
-
-    const pvRows = [...pvPage0];
-    if (pvPage0.length === 1000) {
-      const morePages = await Promise.all(
-        [1000, 2000, 3000, 4000].map(off =>
-          fetchSupabaseBatch(url, key, `${pvFilter}&limit=1000&offset=${off}`).catch(() => [])
-        )
-      );
-      morePages.forEach(b => pvRows.push(...b));
-    }
 
     const combined = [...pvRows, ...behRows];
     combined.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
