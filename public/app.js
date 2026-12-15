@@ -908,7 +908,7 @@ function setActiveNavHighlight(activeId) {
 
 function hideAllViews() {
   if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1232,6 +1232,7 @@ const HOME_WIDGET_CATALOG = [
 function openHome() {
   activeGroupViewId = null;
   hideAllViews();
+  document.getElementById('global-year-bar')?.classList.remove('hidden');
   document.getElementById('view-home').classList.remove('hidden');
   setActiveNavHighlight('nav-home');
   syncRouteUrl('/');
@@ -3856,6 +3857,7 @@ function openApp(appId) {
   }
   if (appId === 'channels') {
     hideAllViews();
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
     syncChannelsHubBar('channels');
     syncAllYearSelects(budgetYear);
     activeChannelDetailName = null;
@@ -3868,6 +3870,7 @@ function openApp(appId) {
   }
   if (appId === 'budget') {
     hideAllViews();
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
     syncChannelsHubBar('budget');
     syncAllYearSelects(budgetYear);
     document.getElementById('view-budget')?.classList.remove('hidden');
@@ -3879,6 +3882,7 @@ function openApp(appId) {
   }
   if (appId === 'marketing-reports') {
     hideAllViews();
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
     syncChannelsHubBar('reports');
     syncAllYearSelects(budgetYear);
     activeReportChannel = null;
@@ -3991,15 +3995,18 @@ function openApp(appId) {
     if (typeof renderIntentView === 'function') renderIntentView();
     syncRouteUrl('/intent');
   } else if (appId === 'calendar' || appId === 'campaigns') {
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
     navHighlightId = 'side-app-calendar';
     document.getElementById('view-calendar')?.classList.remove('hidden');
     if (typeof renderCalendarView === 'function') renderCalendarView();
     syncRouteUrl('/calendar');
   } else if (appId === 'timeline') {
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
     document.getElementById('view-timeline')?.classList.remove('hidden');
     if (typeof renderTimelineView === 'function') renderTimelineView();
     syncRouteUrl('/timeline');
   } else if (appId === 'events') {
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
     document.getElementById('view-events')?.classList.remove('hidden');
     if (typeof renderEventsView === 'function') renderEventsView();
     syncRouteUrl('/events');
@@ -18843,6 +18850,8 @@ function getWorkspaceSnapshot() {
     appGroupMap,
     customApps: typeof getCustomAppsList === 'function' ? getCustomAppsList() : [],
     campaignsList: typeof campaignsList !== 'undefined' ? campaignsList : [],
+    calendarEventsState: typeof calendarEventsState !== 'undefined' ? calendarEventsState : null,
+    budgetHypothesesState: typeof budgetHypothesesState !== 'undefined' ? budgetHypothesesState : null,
     eventsState: typeof eventsState !== 'undefined' ? eventsState : null,
     notesState: typeof notesState !== 'undefined' ? notesState : null,
     uxImprovementsState: typeof uxImprovementsState !== 'undefined' ? uxImprovementsState : null,
@@ -18955,6 +18964,19 @@ function applyWorkspaceSnapshot(snap) {
       });
     }
     if (Array.isArray(snap.campaignsList)) campaignsList = snap.campaignsList;
+    if (snap.calendarEventsState && typeof snap.calendarEventsState === 'object' && typeof calendarEventsState !== 'undefined') {
+      calendarEventsState = {
+        items: Array.isArray(snap.calendarEventsState.items) ? snap.calendarEventsState.items : (calendarEventsState.items || [])
+      };
+    }
+    if (snap.budgetHypothesesState && typeof snap.budgetHypothesesState === 'object' && typeof budgetHypothesesState !== 'undefined') {
+      budgetHypothesesState = {
+        activeId: snap.budgetHypothesesState.activeId || budgetHypothesesState.activeId,
+        scenarios: Array.isArray(snap.budgetHypothesesState.scenarios) && snap.budgetHypothesesState.scenarios.length
+          ? snap.budgetHypothesesState.scenarios
+          : budgetHypothesesState.scenarios
+      };
+    }
     if (snap.eventsState && typeof snap.eventsState === 'object' && typeof eventsState !== 'undefined') {
       eventsState = {
         columns: Array.isArray(snap.eventsState.columns) && snap.eventsState.columns.length ? snap.eventsState.columns : eventsState.columns,
@@ -22952,6 +22974,34 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
     });
   });
 
+  const calItems = (typeof calendarEventsState !== 'undefined' && Array.isArray(calendarEventsState?.items)) ? calendarEventsState.items : [];
+  calItems.forEach(ce => {
+    const sInfo = parseCampaignDateInfo(ce.startDate, yr);
+    const eInfo = parseCampaignDateInfo(ce.endDate || ce.startDate, yr);
+    if (!sInfo || String(sInfo.year) !== String(yr)) return;
+    const startM = sInfo.monthIdx;
+    const startD = sInfo.day;
+    const endM = eInfo && String(eInfo.year) === String(yr) ? Math.max(startM, eInfo.monthIdx) : startM;
+    const endD = eInfo && String(eInfo.year) === String(yr) ? eInfo.day : startD;
+    const cat = ce.category || 'Event';
+    const kind = cat === 'Campaign' ? 'campaigns' : (cat === 'Content' ? 'content' : 'events');
+    allEntries.push({
+      id: `tl_cal_${ce.id}`,
+      kind,
+      kindLabel: cat,
+      title: ce.title || 'Untitled',
+      status: ce.status || 'Planned',
+      startMonth: startM,
+      startDay: startD,
+      endMonth: endM,
+      endDay: endD,
+      dateLabel: ce.endDate && ce.endDate !== ce.startDate ? `${ce.startDate} → ${ce.endDate}` : ce.startDate,
+      meta: ce.notes || `${cat} · Calendar`,
+      actionLabel: 'Open in Calendar →',
+      actionOnclick: `openApp('calendar')`
+    });
+  });
+
   const evtRows = (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows)) ? eventsState.rows : [];
   evtRows.forEach(ev => {
     const info = parseCampaignDateInfo(ev.time || ev.date, yr);
@@ -26891,12 +26941,45 @@ function applyNoteSelectionStyle(style) {
     const isHighlighted = cur && cur !== 'rgba(0, 0, 0, 0)' && cur !== 'transparent';
     document.execCommand('hiliteColor', false, isHighlighted ? 'transparent' : '#fef08a');
   } else if (style === 'link') {
-    const url = window.prompt('Enter URL:', 'https://');
-    if (url && url.trim()) document.execCommand('createLink', false, url.trim());
+    openNoteLinkPopover();
+    return;
   }
   const sel = window.getSelection();
   if (sel && sel.rangeCount) savedNoteSelectionRange = sel.getRangeAt(0).cloneRange();
   syncActiveNoteBody();
+  setTimeout(updateNoteSelectionToolbar, 10);
+}
+
+function openNoteLinkPopover() {
+  const pop = document.getElementById('note-link-popover');
+  const inp = document.getElementById('note-link-url-input');
+  const tb = document.getElementById('note-selection-toolbar');
+  if (!pop || !inp) return;
+  if (tb && tb.classList.contains('hidden')) {
+    tb.style.top = '8px';
+    tb.style.left = '8px';
+    tb.classList.remove('hidden');
+  }
+  document.getElementById('note-block-type-menu')?.classList.add('hidden');
+  document.getElementById('note-sel-gemini-menu')?.classList.add('hidden');
+  pop.classList.remove('hidden');
+  inp.value = 'https://';
+  setTimeout(() => { inp.focus(); inp.select(); }, 15);
+}
+
+function closeNoteLinkPopover() {
+  document.getElementById('note-link-popover')?.classList.add('hidden');
+}
+
+function applyNoteLinkFromPopover() {
+  const inp = document.getElementById('note-link-url-input');
+  const url = (inp?.value || '').trim();
+  closeNoteLinkPopover();
+  restoreNoteSelectionRange();
+  if (url && url !== 'https://') {
+    document.execCommand('createLink', false, url);
+    syncActiveNoteBody();
+  }
   setTimeout(updateNoteSelectionToolbar, 10);
 }
 
@@ -27416,7 +27499,7 @@ function renderNoteDetailView() {
 
   root.innerHTML = `
     <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-visible">
-      <div class="sticky top-12 z-20 px-4 sm:px-6 py-2 bg-[#fbfcfd]/95 backdrop-blur-xs border-b border-slate-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="sticky top-14 md:top-0 z-20 px-4 sm:px-6 py-2 bg-[#fbfcfd]/95 backdrop-blur-xs border-b border-slate-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-0.5">
           <div class="relative mr-1">
             <button
@@ -27595,7 +27678,13 @@ function renderNoteDetailView() {
               <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('strike')" class="h-7 px-2 rounded-md hover:bg-slate-100 line-through text-slate-700" title="Strikethrough">S</button>
               <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('code')" class="h-7 px-2 rounded-md hover:bg-slate-100 font-mono text-[11px] text-slate-700" title="Inline Code">&lt;/&gt;</button>
               <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('highlight')" class="h-7 px-2 rounded-md hover:bg-amber-100 text-amber-700 font-medium inline-flex items-center justify-center" title="Highlight"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg></button>
-              <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="h-7 px-2 rounded-md hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center" title="Add Link"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></button>
+              <div class="relative">
+                <button type="button" onmousedown="event.preventDefault();applyNoteSelectionStyle('link')" class="h-7 px-2 rounded-md hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center" title="Add Link"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></button>
+                <div id="note-link-popover" class="hidden absolute left-0 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-2 flex items-center gap-1.5">
+                  <input id="note-link-url-input" type="url" placeholder="https://..." onkeydown="if(event.key==='Enter'){event.preventDefault();applyNoteLinkFromPopover();}else if(event.key==='Escape'){event.preventDefault();closeNoteLinkPopover();}" class="flex-1 min-w-0 h-7 px-2 rounded-lg border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-slate-400" />
+                  <button type="button" onmousedown="event.preventDefault();applyNoteLinkFromPopover()" class="h-7 px-2.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium shrink-0">Apply</button>
+                </div>
+              </div>
               <span class="w-px h-4 bg-slate-200 mx-1"></span>
               <div class="relative">
                 <button
