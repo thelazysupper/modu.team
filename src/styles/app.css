@@ -203,7 +203,21 @@ a.card-shadow:hover {
   border: none !important;
 }
 
+:root {
+  --social-bar-primary: #1e3a5f;
+  --social-bar-secondary: #93c5fd;
+  --social-bar-muted: #cbd5e1;
+  --social-bar-topic-alt: #3b6ea5;
+}
+
 /* DARK MODE */
+html.dark {
+  --social-bar-primary: #3b82f6;
+  --social-bar-secondary: #93c5fd;
+  --social-bar-muted: #334155;
+  --social-bar-topic-alt: #60a5fa;
+}
+
 html.dark body {
   background-color: #090d16;
   color: #f1f5f9;
@@ -225,6 +239,7 @@ html.dark .bg-white,
 html.dark .bg-white\/95,
 html.dark .bg-white\/90,
 html.dark .bg-white\/80,
+html.dark .bg-white\/70,
 html.dark [class*="bg-[#fbfcfd]"],
 html.dark [class*="bg-[#f8fafc]"] {
   background-color: #111827 !important;
@@ -238,6 +253,7 @@ html.dark [class*="bg-[#f5f7fa]"] {
 
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/80,
 html.dark .bg-slate-50\/90,

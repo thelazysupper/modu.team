@@ -29634,6 +29634,33 @@ function extractSocialDailyFromMatrix(matrix) {
   return daily;
 }
 
+function normalizeSocialFormat(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return 'Image/Text';
+  const low = s.toLowerCase();
+  if (low.includes('video')) return 'Video';
+  if (low.includes('doc') || low.includes('pdf') || low.includes('carousel')) return 'Document';
+  if (low.includes('poll')) return 'Poll';
+  if (low.includes('article') || low.includes('newsletter')) return 'Article';
+  if (low.includes('image') || low.includes('photo') || low.includes('text')) return 'Image/Text';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function classifySocialPostTopic(title) {
+  const t = String(title || '').toLowerCase();
+  if (!t) return 'Tips & Other';
+  if (/(messe|seminar|summit|konferanse|event|cloud con|gardermoen|rigger|webinar|stand|på plass|conference|expo|meetup)/i.test(t)) {
+    return 'Event / Conference';
+  }
+  if (/(kunde|leveranse|partner|case|samarbeid|amesto|visma|xledger|rofa|lageret|kontroll|customer|client|story|success|gratulerer)/i.test(t)) {
+    return 'Customer Story';
+  }
+  if (/(nyhet|lansering|oppdatering|versjon|funksjon|produkt|feature|release|launch|update|news|skjermen|spalte|modul|integrasjon)/i.test(t)) {
+    return 'Product / News';
+  }
+  return 'Tips & Other';
+}
+
 function extractSocialPostsFromMatrix(matrix) {
   if (!Array.isArray(matrix) || matrix.length < 2) return [];
   let headerIdx = -1;
@@ -29649,40 +29676,63 @@ function extractSocialPostsFromMatrix(matrix) {
   const idxOf = (fn) => headers.findIndex(fn);
   const cTitle = idxOf(h => h.includes('post title') || h === 'title' || h === 'caption');
   const cLink = idxOf(h => h.includes('post link') || h === 'link' || h === 'url');
-  const cType = idxOf(h => h.includes('post type') || h === 'content type' || h === 'type');
+  const cPostType = idxOf(h => h === 'post type' || h.includes('post type'));
+  const cContentType = idxOf(h => h === 'content type' || h.includes('content type') || h === 'media type' || h === 'format');
+  const cAuthor = idxOf(h => h === 'posted by' || h === 'author' || h.includes('posted by'));
   const cDate = idxOf(h => h.includes('created date') || h === 'date' || h.includes('published'));
   const cImp = idxOf(h => h === 'impressions' || h.includes('impression'));
   const cClicks = idxOf(h => h === 'clicks' || h.includes('click'));
   const cLikes = idxOf(h => h === 'likes' || h === 'reactions');
   const cComm = idxOf(h => h === 'comments');
   const cRep = idxOf(h => h === 'reposts' || h === 'shares');
+  const cFollows = idxOf(h => h === 'follows' || h.includes('follower'));
   const cRate = idxOf(h => h.includes('engagement rate'));
 
   const posts = [];
   for (let r = headerIdx + 1; r < matrix.length; r++) {
     const row = matrix[r];
     if (!Array.isArray(row) || !row.length) continue;
+
+    const rawPostType = cPostType !== -1 ? String(row[cPostType] ?? '').trim() : '';
+    const postTypeLow = rawPostType.toLowerCase();
+    // Skip LinkedIn "Total" summary rows to avoid double-counting Organic + Sponsored
+    if (postTypeLow === 'total') continue;
+    const distribution = postTypeLow.includes('sponsor') || postTypeLow.includes('paid') ? 'Sponsored' : 'Organic';
+
     const title = cTitle !== -1 ? String(row[cTitle] ?? '').trim() : '';
     const link = cLink !== -1 ? String(row[cLink] ?? '').trim() : '';
     const impressions = cImp !== -1 ? parseSocialNum(row[cImp]) : 0;
     if (!title && !link && impressions === 0) continue;
+
+    const rawContentType = cContentType !== -1 ? String(row[cContentType] ?? '').trim() : '';
+    const format = normalizeSocialFormat(rawContentType);
+    const topic = classifySocialPostTopic(title);
+    const author = cAuthor !== -1 ? String(row[cAuthor] ?? '').trim() : '';
+
     const clicks = cClicks !== -1 ? parseSocialNum(row[cClicks]) : 0;
     const reactions = cLikes !== -1 ? parseSocialNum(row[cLikes]) : 0;
     const comments = cComm !== -1 ? parseSocialNum(row[cComm]) : 0;
     const reposts = cRep !== -1 ? parseSocialNum(row[cRep]) : 0;
+    const follows = cFollows !== -1 ? parseSocialNum(row[cFollows]) : 0;
     const parsedRate = cRate !== -1 ? parseSocialRate(row[cRate]) : null;
     const engRate = parsedRate !== null ? parsedRate : (impressions > 0 ? Number((((clicks + reactions + comments + reposts) / impressions) * 100).toFixed(2)) : 0);
+
     posts.push({
       id: `post_${r}_${Date.now()}`,
       title: title || link || `Post #${posts.length + 1}`,
       link,
-      type: cType !== -1 ? String(row[cType] ?? '').trim() : 'Post',
+      distribution,
+      type: format,
+      format,
+      topic,
+      author,
       date: cDate !== -1 ? parseSocialDateIso(row[cDate]) : '',
       impressions,
       clicks,
       reactions,
       comments,
       reposts,
+      follows,
       engRate
     });
   }
@@ -29743,8 +29793,8 @@ async function ingestSocialFile(file) {
   }
   if (parsedPosts.length) {
     const byKey = new Map();
-    (profile.posts || []).forEach(p => byKey.set(p.link || `${p.date}|${p.title}`, p));
-    parsedPosts.forEach(p => byKey.set(p.link || `${p.date}|${p.title}`, p));
+    (profile.posts || []).forEach(p => byKey.set(`${p.distribution || 'Organic'}|${p.link || `${p.date}|${p.title}`}`, p));
+    parsedPosts.forEach(p => byKey.set(`${p.distribution || 'Organic'}|${p.link || `${p.date}|${p.title}`}`, p));
     profile.posts = Array.from(byKey.values()).sort((a, b) => (b.impressions || 0) - (a.impressions || 0));
   }
 
@@ -29755,6 +29805,7 @@ async function ingestSocialFile(file) {
   // Auto-select sensible granularity & range for uploaded dataset
   socialViewUi.range = 'all';
   socialViewUi.granularity = (profile.daily || []).length > 95 ? 'weekly' : 'daily';
+  if (parsedPosts.length) socialViewUi.tableTab = 'posts';
 
   persistSocialProfilesLocal();
   renderSocialView();
@@ -29794,48 +29845,100 @@ function loadSampleLinkedInSocialData() {
   const profile = getActiveSocialProfile();
   if (!profile) return;
   const yr = String(budgetYear || '2026');
-  const seedRows = [
-    ['01-01', 167, 99, 14, 1, 0, 0], ['01-02', 122, 61, 34, 4, 1, 0], ['01-03', 40, 30, 5, 1, 0, 0],
-    ['01-04', 121, 66, 32, 2, 0, 0], ['01-05', 152, 70, 35, 2, 1, 0], ['01-06', 116, 46, 36, 0, 0, 0],
-    ['01-07', 76, 38, 5, 2, 0, 0], ['01-08', 97, 45, 22, 2, 0, 1], ['01-09', 342, 208, 218, 12, 3, 2],
-    ['01-10', 106, 79, 52, 3, 1, 0], ['01-11', 82, 58, 34, 2, 0, 0], ['01-12', 86, 55, 19, 2, 0, 0],
-    ['01-13', 58, 30, 5, 4, 0, 0], ['01-14', 28, 20, 20, 1, 0, 0], ['01-15', 58, 27, 16, 2, 0, 0],
-    ['01-18', 24, 11, 41, 0, 0, 0], ['01-22', 40, 22, 38, 4, 1, 0], ['01-29', 268, 149, 28, 6, 1, 1],
-    ['01-30', 272, 148, 23, 12, 2, 1], ['01-31', 120, 54, 25, 1, 0, 0], ['02-02', 112, 57, 3, 1, 0, 0],
-    ['02-04', 451, 237, 38, 18, 4, 2], ['02-05', 241, 110, 29, 6, 1, 1], ['02-09', 109, 49, 13, 3, 0, 0],
-    ['02-10', 317, 146, 167, 8, 2, 1], ['02-11', 141, 71, 21, 2, 0, 0], ['02-13', 196, 98, 29, 7, 1, 1],
-    ['02-16', 207, 109, 21, 6, 1, 0], ['02-17', 629, 382, 13, 26, 5, 4], ['02-18', 1423, 139, 16, 4, 1, 1],
-    ['02-23', 105, 58, 2, 1, 0, 0], ['02-26', 690, 445, 55, 21, 4, 3], ['02-27', 225, 154, 11, 4, 1, 0],
-    ['03-02', 102, 70, 0, 0, 0, 0], ['03-04', 563, 365, 49, 34, 6, 4], ['03-05', 464, 306, 37, 15, 3, 2],
-    ['03-06', 156, 121, 9, 3, 0, 0], ['03-09', 63, 40, 7, 2, 0, 0], ['03-10', 50, 33, 9, 1, 0, 0]
+  // Full-year representative LinkedIn daily data (organic + boosted months)
+  const monthlySeeds = [
+    // [month, organicImp, sponsoredImp, uniqueImp, clicks, reactions, comments, reposts]
+    [1, 2575, 0, 1480, 680, 118, 12, 3],
+    [2, 5986, 0, 3290, 480, 162, 14, 3],
+    [3, 2671, 0, 1520, 290, 82, 7, 1],
+    [4, 3249, 9000, 1890, 250, 105, 8, 2],
+    [5, 3370, 2600, 1980, 265, 92, 6, 1],
+    [6, 2505, 0, 1490, 115, 42, 4, 1],
+    [7, 259, 0, 165, 9, 4, 0, 0],
+    [8, 2088, 4000, 1210, 210, 74, 5, 1],
+    [9, 4220, 5905, 2510, 415, 125, 9, 2],
+    [10, 4122, 0, 2410, 295, 102, 8, 1],
+    [11, 6078, 0, 3690, 215, 98, 6, 1],
+    [12, 800, 0, 539, 60, 27, 2, 0]
   ];
-  profile.daily = seedRows.map(([md, imp, uniq, clicks, react, comm, rep]) => {
-    const totalEng = clicks + react + comm + rep;
-    return {
-      date: `${yr}-${md}`,
-      impressionsOrganic: imp,
-      impressionsSponsored: 0,
-      impressions: imp,
-      uniqueImpressions: uniq,
-      clicksOrganic: clicks,
-      clicksSponsored: 0,
-      clicks,
-      reactionsOrganic: react,
-      reactionsSponsored: 0,
-      reactions: react,
-      comments: comm,
-      reposts: rep,
-      engRate: imp > 0 ? Number(((totalEng / imp) * 100).toFixed(2)) : 0,
-      followers: 0
-    };
+  const daily = [];
+  monthlySeeds.forEach(([m, orgM, sponM, uniqM, clkM, reactM, commM, repM]) => {
+    const mm = String(m).padStart(2, '0');
+    const days = [2, 5, 9, 12, 16, 19, 23, 26];
+    const weights = [0.09, 0.14, 0.17, 0.16, 0.13, 0.11, 0.08, 0.12];
+    days.forEach((d, idx) => {
+      const w = weights[idx];
+      const impOrg = Math.round(orgM * w);
+      const impSpon = Math.round(sponM * w);
+      const imp = impOrg + impSpon;
+      const uniq = Math.round(uniqM * w);
+      const clkOrg = Math.round(clkM * w);
+      const clkSpon = sponM > 0 && idx === 2 ? 1 : 0;
+      const clk = clkOrg + clkSpon;
+      const react = Math.round(reactM * w);
+      const comm = Math.round(commM * w);
+      const rep = Math.round(repM * w);
+      const eng = clk + react + comm + rep;
+      daily.push({
+        date: `${yr}-${mm}-${String(d).padStart(2, '0')}`,
+        impressionsOrganic: impOrg,
+        impressionsSponsored: impSpon,
+        impressions: imp,
+        uniqueImpressions: uniq,
+        clicksOrganic: clkOrg,
+        clicksSponsored: clkSpon,
+        clicks: clk,
+        reactionsOrganic: react,
+        reactionsSponsored: 0,
+        reactions: react,
+        comments: comm,
+        reposts: rep,
+        engRate: imp > 0 ? Number(((eng / imp) * 100).toFixed(2)) : 0,
+        followers: 0
+      });
+    });
   });
+
+  const samplePosts = [
+    { date: `${yr}-02-17`, title: 'Gratulerer til vår partner Amesto Sverige med god leveranse til ROFA DESIGN AB', format: 'Video', distribution: 'Organic', impressions: 1992, clicks: 41, reactions: 36, comments: 5, reposts: 2, author: 'Team Admin' },
+    { date: `${yr}-11-09`, title: 'Det var utrolig gøy å se Øyvind Larsen fylle skjermen forrige uke med nyheten om lagerstyring', format: 'Image/Text', distribution: 'Organic', impressions: 1682, clicks: 11, reactions: 18, comments: 2, reposts: 0, author: 'Team Admin' },
+    { date: `${yr}-03-04`, title: 'Manuell tasting og kjedelige mellomledd stjeler tid fra lageret ditt. Med BxLogistics får du kontroll', format: 'Video', distribution: 'Organic', impressions: 1346, clicks: 68, reactions: 56, comments: 6, reposts: 3, author: 'Team Admin' },
+    { date: `${yr}-02-26`, title: 'Sitter du fast i 90-tallet mens resten av verden løper fra deg? Effektiviser plukk og pakk', format: 'Video', distribution: 'Organic', impressions: 1242, clicks: 76, reactions: 27, comments: 3, reposts: 1, author: 'Team Admin' },
+    { date: `${yr}-11-12`, title: 'Du trodde kanskje vi var ferdige for i år, men vi er heldigvis på plass på Xledger-konferansen', format: 'Image/Text', distribution: 'Organic', impressions: 1060, clicks: 57, reactions: 28, comments: 4, reposts: 2, author: 'Team Admin' },
+    { date: `${yr}-02-04`, title: 'Full kontroll fra A til Å med BxLogistics + Visma Net Norge! Slik sparer kundene tid', format: 'Video', distribution: 'Organic', impressions: 1008, clicks: 64, reactions: 26, comments: 5, reposts: 2, author: 'Team Admin' },
+    { date: `${yr}-10-29`, title: 'Er du på Cloud Connection AS sitt Cloud Con? Kom innom standen vår for en demo', format: 'Image/Text', distribution: 'Organic', impressions: 955, clicks: 24, reactions: 25, comments: 2, reposts: 1, author: 'Team Admin' },
+    { date: `${yr}-09-16`, title: 'Noen dager har gått og vi ser tilbake på et fantastisk Tech Summit 2026! Takk til alle', format: 'Video', distribution: 'Organic', impressions: 926, clicks: 42, reactions: 30, comments: 3, reposts: 1, author: 'Team Admin' },
+    { date: `${yr}-02-13`, title: 'De siste to dagene har vi vært på PENGVIN AS sitt seminar på Gardermoen', format: 'Video', distribution: 'Organic', impressions: 891, clicks: 38, reactions: 19, comments: 2, reposts: 1, author: 'Team Admin' },
+    { date: `${yr}-04-17`, title: 'Vi teller ned dagene til 29. april! Sammen med Visma Software Nordic NO rigger vi stand', format: 'Image/Text', distribution: 'Organic', impressions: 842, clicks: 14, reactions: 27, comments: 2, reposts: 0, author: 'Team Admin' },
+    { date: `${yr}-01-09`, title: 'Vi starter det nye året med en helt ny spalte med tips og nyheter for lagerledere', format: 'Image/Text', distribution: 'Organic', impressions: 685, clicks: 429, reactions: 14, comments: 3, reposts: 1, author: 'Team Admin' },
+    { date: `${yr}-05-14`, title: 'Slik kutter du feilplukk med mobil strekkodeskanning på 3 uker', format: 'Image/Text', distribution: 'Organic', impressions: 540, clicks: 48, reactions: 15, comments: 2, reposts: 0, author: 'Team Admin' },
+    { date: `${yr}-06-11`, title: 'Kundehistorie: Raskere varemottak og full sporbarhet i sanntid', format: 'Image/Text', distribution: 'Organic', impressions: 515, clicks: 39, reactions: 14, comments: 1, reposts: 1, author: 'Team Admin' },
+    { date: `${yr}-08-20`, title: 'Tilbake etter sommeren — 3 raske tips til bedre lagerflyt i høst', format: 'Image/Text', distribution: 'Organic', impressions: 410, clicks: 26, reactions: 11, comments: 1, reposts: 0, author: 'Team Admin' },
+    { date: `${yr}-10-08`, title: 'Ny oppdatering i BxMobile: Raskere skanning og enklere varetelling', format: 'Image/Text', distribution: 'Organic', impressions: 390, clicks: 31, reactions: 9, comments: 1, reposts: 0, author: 'Team Admin' },
+    { date: `${yr}-04-20`, title: 'Boost post video views: Produktvideo BxLogistics', format: 'Video', distribution: 'Sponsored', impressions: 1420, clicks: 1, reactions: 4, comments: 0, reposts: 0, author: 'Team Admin' },
+    { date: `${yr}-08-22`, title: 'Boost post video views: Automatiser lageret ditt', format: 'Video', distribution: 'Sponsored', impressions: 1180, clicks: 1, reactions: 3, comments: 0, reposts: 0, author: 'Team Admin' },
+    { date: `${yr}-09-18`, title: 'Boost post video views: Tech Summit highlights', format: 'Video', distribution: 'Sponsored', impressions: 1107, clicks: 0, reactions: 2, comments: 0, reposts: 0, author: 'Team Admin' }
+  ].map((p, idx) => ({
+    id: `sample_post_${idx + 1}`,
+    ...p,
+    link: '',
+    type: p.format,
+    topic: classifySocialPostTopic(p.title),
+    follows: 0,
+    engRate: p.impressions > 0 ? Number((((p.clicks + p.reactions + p.comments + p.reposts) / p.impressions) * 100).toFixed(2)) : 0
+  }));
+
+  profile.daily = daily;
+  profile.posts = samplePosts;
+  profile.aiFindings = [];
   profile.lastFileName = `linkedin_content_${yr}_sample.xls`;
   profile.lastImportedAt = new Date().toISOString();
   socialViewUi.range = 'all';
-  socialViewUi.granularity = 'daily';
+  socialViewUi.granularity = 'monthly';
+  socialViewUi.tableTab = 'posts';
   persistSocialProfilesLocal();
   renderSocialView();
-  if (typeof showToast === 'function') showToast('Loaded sample LinkedIn analytics', 'success');
+  if (typeof showToast === 'function') showToast('Loaded full-year sample LinkedIn analytics', 'success');
 }
 
 function exportActiveSocialCsv() {
@@ -30163,20 +30266,27 @@ function renderSocialView() {
     return;
   }
 
-  // Filter daily rows by range
+  // Filter daily rows and posts by range
   const activeYr = String(budgetYear || '2026');
   const latestDateStr = allDaily.length ? allDaily[allDaily.length - 1].date : `${activeYr}-12-31`;
   const latestDate = new Date(`${latestDateStr}T00:00:00`);
   let filteredDaily = allDaily;
+  let filteredPosts = allPosts;
   if (socialViewUi.range === '30d') {
     const cutoff = new Date(latestDate.getTime() - 29 * 86400000);
     filteredDaily = allDaily.filter(r => new Date(`${r.date}T00:00:00`) >= cutoff);
+    filteredPosts = allPosts.filter(p => !p.date || new Date(`${p.date}T00:00:00`) >= cutoff);
   } else if (socialViewUi.range === '90d') {
     const cutoff = new Date(latestDate.getTime() - 89 * 86400000);
     filteredDaily = allDaily.filter(r => new Date(`${r.date}T00:00:00`) >= cutoff);
+    filteredPosts = allPosts.filter(p => !p.date || new Date(`${p.date}T00:00:00`) >= cutoff);
   } else if (socialViewUi.range === 'year') {
     filteredDaily = allDaily.filter(r => r.date.startsWith(`${activeYr}-`));
+    filteredPosts = allPosts.filter(p => !p.date || p.date.startsWith(`${activeYr}-`));
   }
+
+  const organicPosts = filteredPosts.filter(p => (p.distribution || 'Organic') !== 'Sponsored');
+  const sponsoredPosts = filteredPosts.filter(p => p.distribution === 'Sponsored');
 
   // Totals
   const totals = filteredDaily.reduce((acc, r) => {
@@ -30185,17 +30295,23 @@ function renderSocialView() {
     acc.impressionsSponsored += r.impressionsSponsored || 0;
     acc.uniqueImpressions += r.uniqueImpressions || 0;
     acc.clicks += r.clicks || 0;
+    acc.clicksOrganic += r.clicksOrganic || 0;
+    acc.clicksSponsored += r.clicksSponsored || 0;
     acc.reactions += r.reactions || 0;
+    acc.reactionsOrganic += r.reactionsOrganic || 0;
     acc.comments += r.comments || 0;
     acc.reposts += r.reposts || 0;
     return acc;
-  }, { impressions: 0, impressionsOrganic: 0, impressionsSponsored: 0, uniqueImpressions: 0, clicks: 0, reactions: 0, comments: 0, reposts: 0 });
+  }, { impressions: 0, impressionsOrganic: 0, impressionsSponsored: 0, uniqueImpressions: 0, clicks: 0, clicksOrganic: 0, clicksSponsored: 0, reactions: 0, reactionsOrganic: 0, comments: 0, reposts: 0 });
 
   const totalEngagements = totals.clicks + totals.reactions + totals.comments + totals.reposts;
+  const organicEngagements = totals.clicksOrganic + totals.reactionsOrganic + totals.comments + totals.reposts;
   const ctrPct = totals.impressions > 0 ? (totals.clicks / totals.impressions) * 100 : 0;
   const engRatePct = totals.impressions > 0 ? (totalEngagements / totals.impressions) * 100 : 0;
+  const orgEngRatePct = totals.impressionsOrganic > 0 ? (organicEngagements / totals.impressionsOrganic) * 100 : engRatePct;
   const uniqueRatio = totals.impressions > 0 && totals.uniqueImpressions > 0 ? (totals.uniqueImpressions / totals.impressions) * 100 : 0;
-  const avgDailyImp = filteredDaily.length ? Math.round(totals.impressions / filteredDaily.length) : 0;
+  const paidSharePct = totals.impressions > 0 ? (totals.impressionsSponsored / totals.impressions) * 100 : 0;
+  const avgViewsPerPost = organicPosts.length ? Math.round(organicPosts.reduce((a, p) => a + (p.impressions || 0), 0) / organicPosts.length) : 0;
 
   const peakDay = filteredDaily.length
     ? filteredDaily.reduce((best, r) => (r.impressions > best.impressions ? r : best), filteredDaily[0])
@@ -30203,23 +30319,139 @@ function renderSocialView() {
 
   const series = aggregateSocialSeries(filteredDaily, socialViewUi.granularity);
 
-  // Day-of-week average impressions (Mon..Sun)
+  // Monthly aggregates (for Stacked Organic/Sponsored Reach, Posts vs Avg Views, Monthly Eng Rate)
+  const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthMap = new Map();
+  filteredDaily.forEach(r => {
+    const ym = r.date.slice(0, 7);
+    if (!monthMap.has(ym)) {
+      const mIdx = Number(ym.slice(5, 7)) - 1;
+      monthMap.set(ym, {
+        ym,
+        label: monthsShort[mIdx] || ym,
+        orgImp: 0, sponImp: 0, totImp: 0, clicks: 0, reactions: 0, comments: 0, reposts: 0,
+        postCount: 0, postImpSum: 0
+      });
+    }
+    const mb = monthMap.get(ym);
+    mb.orgImp += r.impressionsOrganic || 0;
+    mb.sponImp += r.impressionsSponsored || 0;
+    mb.totImp += r.impressions || 0;
+    mb.clicks += r.clicks || 0;
+    mb.reactions += r.reactions || 0;
+    mb.comments += r.comments || 0;
+    mb.reposts += r.reposts || 0;
+  });
+  organicPosts.forEach(p => {
+    if (!p.date) return;
+    const ym = p.date.slice(0, 7);
+    if (!monthMap.has(ym)) {
+      const mIdx = Number(ym.slice(5, 7)) - 1;
+      monthMap.set(ym, {
+        ym, label: monthsShort[mIdx] || ym,
+        orgImp: 0, sponImp: 0, totImp: 0, clicks: 0, reactions: 0, comments: 0, reposts: 0,
+        postCount: 0, postImpSum: 0
+      });
+    }
+    const mb = monthMap.get(ym);
+    mb.postCount += 1;
+    mb.postImpSum += p.impressions || 0;
+  });
+  const monthlyStats = Array.from(monthMap.values())
+    .sort((a, b) => a.ym.localeCompare(b.ym))
+    .map(m => {
+      const eng = m.clicks + m.reactions + m.comments + m.reposts;
+      return {
+        ...m,
+        avgPerPost: m.postCount > 0 ? Math.round(m.postImpSum / m.postCount) : 0,
+        engRate: m.totImp > 0 ? Number(((eng / m.totImp) * 100).toFixed(1)) : 0,
+        hasSponsored: m.sponImp > 0
+      };
+    });
+
+  // Day-of-week average organic impressions (Mon..Sun)
   const dowLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const dowBuckets = dowLabels.map(lbl => ({ lbl, sumImp: 0, sumEng: 0, count: 0 }));
+  const dowBuckets = dowLabels.map(lbl => ({ lbl, sumImp: 0, sumOrgImp: 0, sumEng: 0, count: 0 }));
   filteredDaily.forEach(r => {
     const dt = new Date(`${r.date}T00:00:00`);
     const idx = (dt.getDay() + 6) % 7;
     dowBuckets[idx].sumImp += r.impressions || 0;
+    dowBuckets[idx].sumOrgImp += (r.impressionsOrganic || 0);
     dowBuckets[idx].sumEng += (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0);
     dowBuckets[idx].count += 1;
   });
-  const dowStats = dowBuckets.map(b => ({
+  const dowStats = dowBuckets.map((b, idx) => ({
     lbl: b.lbl,
-    avgImp: b.count > 0 ? Math.round(b.sumImp / b.count) : 0,
+    isWeekend: idx >= 5,
+    avgImp: b.count > 0 ? Math.round((b.sumOrgImp > 0 ? b.sumOrgImp : b.sumImp) / b.count) : 0,
     avgRate: b.sumImp > 0 ? Number(((b.sumEng / b.sumImp) * 100).toFixed(1)) : 0
   }));
   const maxDowImp = Math.max(...dowStats.map(d => d.avgImp), 1);
   const bestDow = dowStats.reduce((best, d) => (d.avgImp > best.avgImp ? d : best), dowStats[0]);
+
+  // Format & Topic analytics (from Organic Posts)
+  const formatMap = new Map();
+  const topicMap = new Map();
+  organicPosts.forEach(p => {
+    const fmtName = normalizeSocialFormat(p.format || p.type || '');
+    const topName = p.topic || classifySocialPostTopic(p.title);
+    if (!formatMap.has(fmtName)) formatMap.set(fmtName, { name: fmtName, count: 0, imp: 0, clicks: 0, likes: 0, eng: 0 });
+    const fg = formatMap.get(fmtName);
+    fg.count += 1;
+    fg.imp += p.impressions || 0;
+    fg.clicks += p.clicks || 0;
+    fg.likes += p.reactions || 0;
+    fg.eng += (p.clicks || 0) + (p.reactions || 0) + (p.comments || 0) + (p.reposts || 0);
+
+    if (!topicMap.has(topName)) topicMap.set(topName, { name: topName, count: 0, imp: 0, clicks: 0, likes: 0 });
+    const tg = topicMap.get(topName);
+    tg.count += 1;
+    tg.imp += p.impressions || 0;
+    tg.clicks += p.clicks || 0;
+    tg.likes += p.reactions || 0;
+  });
+  const formatStats = Array.from(formatMap.values())
+    .map(f => ({
+      ...f,
+      avgImp: f.count > 0 ? Math.round(f.imp / f.count) : 0,
+      avgClicks: f.count > 0 ? Number((f.clicks / f.count).toFixed(1)) : 0,
+      avgLikes: f.count > 0 ? Number((f.likes / f.count).toFixed(1)) : 0,
+      engRate: f.imp > 0 ? Number(((f.eng / f.imp) * 100).toFixed(1)) : 0
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const topicStats = Array.from(topicMap.values())
+    .map(t => ({
+      ...t,
+      avgImp: t.count > 0 ? Math.round(t.imp / t.count) : 0,
+      avgClicks: t.count > 0 ? Number((t.clicks / t.count).toFixed(1)) : 0
+    }))
+    .sort((a, b) => b.avgImp - a.avgImp);
+
+  // H1 vs H2 comparison (uses Organic Posts if available across both halves, otherwise Daily Rows)
+  const calcHalfStats = (rows, isPosts) => {
+    if (!rows.length) return { count: 0, avgImp: 0, avgClicks: 0, avgLikes: 0, engRate: 0 };
+    const imp = rows.reduce((a, r) => a + (isPosts ? (r.impressions || 0) : (r.impressionsOrganic || r.impressions || 0)), 0);
+    const clk = rows.reduce((a, r) => a + (r.clicks || 0), 0);
+    const lik = rows.reduce((a, r) => a + (r.reactions || 0), 0);
+    const eng = rows.reduce((a, r) => a + (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0), 0);
+    return {
+      count: rows.length,
+      avgImp: Math.round(imp / rows.length),
+      avgClicks: Number((clk / rows.length).toFixed(1)),
+      avgLikes: Number((lik / rows.length).toFixed(1)),
+      engRate: imp > 0 ? Number(((eng / imp) * 100).toFixed(1)) : 0
+    };
+  };
+  const usePostsForHalf = organicPosts.length >= 4 && organicPosts.some(p => p.date);
+  const h1Source = usePostsForHalf
+    ? organicPosts.filter(p => Number(String(p.date || '').slice(5, 7)) <= 6)
+    : filteredDaily.filter(r => Number(r.date.slice(5, 7)) <= 6);
+  const h2Source = usePostsForHalf
+    ? organicPosts.filter(p => Number(String(p.date || '').slice(5, 7)) >= 7)
+    : filteredDaily.filter(r => Number(r.date.slice(5, 7)) >= 7);
+  const h1Stats = calcHalfStats(h1Source, usePostsForHalf);
+  const h2Stats = calcHalfStats(h2Source, usePostsForHalf);
 
   const dateSpanLabel = filteredDaily.length
     ? `${filteredDaily[0].date} → ${filteredDaily[filteredDaily.length - 1].date}`
@@ -30234,13 +30466,28 @@ function renderSocialView() {
   ];
   const maxEngBar = Math.max(...engMix.map(m => m.value), 1);
 
-  // Top Days & Daily Table
+  // Top Days, Top Posts & Daily Table
   const topDays = [...filteredDaily].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 10);
   const maxTopImp = Math.max(...topDays.map(d => d.impressions || 0), 1);
+  const topOrganicPosts = [...organicPosts].sort((a, b) => (b.impressions || 0) - (a.impressions || 0));
+  const bestEngPost = organicPosts.length
+    ? [...organicPosts].filter(p => p.impressions >= 100).sort((a, b) => (b.engRate || 0) - (a.engRate || 0))[0] || organicPosts[0]
+    : null;
   const q = (socialViewUi.searchQuery || '').trim().toLowerCase();
   const tableRows = [...filteredDaily].reverse().filter(r => !q || r.date.toLowerCase().includes(q));
 
-  const activeTab = (socialViewUi.tableTab === 'posts' && !allPosts.length) ? 'topDays' : socialViewUi.tableTab;
+  const activeTab = (socialViewUi.tableTab === 'posts' && !organicPosts.length) ? 'topDays' : socialViewUi.tableTab;
+
+  const extraContext = {
+    organicPosts,
+    sponsoredPosts,
+    formatStats,
+    topicStats,
+    monthlyStats,
+    h1Stats,
+    h2Stats,
+    usePostsForHalf
+  };
 
   root.innerHTML = `
     ${profileTabsHtml}
@@ -30264,7 +30511,7 @@ function renderSocialView() {
               ${profile.handle ? `<span class="text-[11px] text-slate-400 truncate">${escHomeHtml(profile.handle)}</span>` : ''}
             </div>
             <div class="text-[11px] text-slate-400 truncate">
-              ${escHomeHtml(dateSpanLabel)} · ${filteredDaily.length} day${filteredDaily.length === 1 ? '' : 's'}${profile.lastFileName ? ` · ${escHomeHtml(profile.lastFileName)}` : ''}
+              ${escHomeHtml(dateSpanLabel)} · ${filteredDaily.length} day${filteredDaily.length === 1 ? '' : 's'}${organicPosts.length ? ` · ${organicPosts.length} organic posts` : ''}${profile.lastFileName ? ` · ${escHomeHtml(profile.lastFileName)}` : ''}
             </div>
           </div>
         </div>
@@ -30292,58 +30539,146 @@ function renderSocialView() {
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Impressions</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">${avgDailyImp.toLocaleString('en-US')}/d</span>
+          <span class="text-xs font-medium text-slate-500">Total Impressions</span>
+          ${paidSharePct > 0 ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">${paidSharePct.toFixed(0)}% paid</span>` : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Organic</span>`}
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.impressions).toLocaleString('en-US')}</div>
-        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">
-          ${totals.uniqueImpressions > 0 ? `${Math.round(totals.uniqueImpressions).toLocaleString('en-US')} unique (${uniqueRatio.toFixed(0)}%)` : `${totals.impressionsSponsored > 0 ? `${Math.round(totals.impressionsSponsored).toLocaleString('en-US')} sponsored` : '100% organic'}`}
-        </div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${Math.round(totals.impressionsOrganic).toLocaleString('en-US')} organic</div>
       </div>
 
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Clicks</span>
+          <span class="text-xs font-medium text-slate-500">Unique Reached</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">${uniqueRatio > 0 ? `${uniqueRatio.toFixed(0)}%` : 'Organic'}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.uniqueImpressions).toLocaleString('en-US')}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate">Sum of unique organic views</div>
+      </div>
+
+      ${organicPosts.length ? `
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-slate-500">Organic Posts</span>
+            ${sponsoredPosts.length ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 tabular-nums">+${sponsoredPosts.length} paid</span>` : `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>`}
+          </div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${organicPosts.length}</div>
+          <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">Avg ${avgViewsPerPost.toLocaleString('en-US')} views / post</div>
+        </div>
+      ` : `
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-slate-500">Peak Day</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">${peakDay ? peakDay.date.slice(5) : '—'}</span>
+          </div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${peakDay ? Math.round(peakDay.impressions).toLocaleString('en-US') : '0'}</div>
+          <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${peakDay ? `${peakDay.clicks} clicks · ${peakDay.reactions} likes` : 'No peak yet'}</div>
+        </div>
+      `}
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500">Actions</span>
           <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 tabular-nums">${ctrPct.toFixed(1)}% CTR</span>
         </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.clicks).toLocaleString('en-US')}</div>
-        <div class="text-[11px] text-slate-400 mt-1 tabular-nums">${filteredDaily.length ? (totals.clicks / filteredDaily.length).toFixed(1) : '0'} avg clicks / day</div>
-      </div>
-
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Reactions</span>
-          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-        </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.reactions).toLocaleString('en-US')}</div>
-        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${totals.comments} comments · ${totals.reposts} reposts</div>
-      </div>
-
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Eng. Rate</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 tabular-nums">${totalEngagements.toLocaleString('en-US')}</span>
-        </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${engRatePct.toFixed(2)}%</div>
-        <div class="text-[11px] text-slate-400 mt-1">Clicks + reactions + shares</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totalEngagements).toLocaleString('en-US')}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${Math.round(totals.clicks).toLocaleString('en-US')} clicks · ${Math.round(totals.reactions).toLocaleString('en-US')} likes · ${totals.comments} cmts</div>
       </div>
 
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow col-span-2 lg:col-span-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Peak Day</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">${peakDay ? peakDay.date.slice(5) : '—'}</span>
+          <span class="text-xs font-medium text-slate-500">Engagement Rate</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
         </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${peakDay ? Math.round(peakDay.impressions).toLocaleString('en-US') : '0'}</div>
-        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${peakDay ? `${peakDay.clicks} clicks · ${peakDay.reactions} reactions` : 'No peak yet'}</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${engRatePct.toFixed(1)}%</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">Organic: ${orgEngRatePct.toFixed(1)}%</div>
       </div>
     </div>
 
-    <!-- Hero Interactive Trend Chart -->
+    <!-- Monthly Reach: Organic vs Sponsored (Stacked Bar Chart) -->
+    ${monthlyStats.length >= 2 ? buildSocialMonthlyStackedCardHtml(monthlyStats, plat.color) : ''}
+
+    <!-- Companion Monthly Charts: Posts vs Avg Views + Monthly Engagement Rate -->
+    ${monthlyStats.length >= 2 ? `
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+          ${organicPosts.length ? buildSocialPostsVsAvgChartHtml(monthlyStats, plat.color) : `
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Engagement Breakdown</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Clicks, reactions, comments, and reposts</p>
+            </div>
+            <div class="space-y-3 pt-1">
+              ${engMix.map(item => {
+                const pctShare = totalEngagements > 0 ? (item.value / totalEngagements) * 100 : 0;
+                const barW = Math.max(item.value > 0 ? 3 : 0, (item.value / maxEngBar) * 100);
+                return `
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-medium text-slate-700 inline-flex items-center gap-2"><span class="w-2 h-2 rounded-full" style="background:${item.color};"></span>${item.label}</span>
+                      <span class="tabular-nums text-slate-600"><strong class="text-slate-900">${Math.round(item.value).toLocaleString('en-US')}</strong> <span class="text-slate-400">(${pctShare.toFixed(1)}%)</span></span>
+                    </div>
+                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:${barW.toFixed(1)}%; background:${item.color};"></div></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+        <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+          ${buildSocialMonthlyEngRateChartHtml(monthlyStats, plat.color)}
+        </div>
+      </div>
+    ` : ''}
+
+    <!-- What Content Worked? (Media Format Comparison + Topic Performance) -->
+    ${organicPosts.length ? buildSocialContentWorkedHtml(formatStats, topicStats, plat.color) : ''}
+
+    <!-- First Half vs Second Half + Weekday Average Organic Views -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+        ${buildSocialH1H2CardHtml(h1Stats, h2Stats, usePostsForHalf, activeYr, engMix, totalEngagements, maxEngBar)}
+      </div>
+
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Weekday Avg. Organic Views</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Daily organic reach by weekday (weekends muted)</p>
+          </div>
+          ${bestDow && bestDow.avgImp > 0 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">Top: ${bestDow.lbl}</span>` : ''}
+        </div>
+
+        <div class="grid grid-cols-7 gap-2 items-end h-44 pt-4">
+          ${dowStats.map(d => {
+            const hPct = Math.max(d.avgImp > 0 ? 10 : 4, Math.round((d.avgImp / maxDowImp) * 100));
+            const isBest = bestDow && d.lbl === bestDow.lbl && d.avgImp > 0;
+            const barStyle = d.isWeekend
+              ? ''
+              : (isBest ? `background:${plat.color};` : `background:var(--social-bar-primary); opacity:0.85;`);
+            return `
+              <div class="flex flex-col items-center justify-end h-full gap-1.5" title="${d.lbl}: avg ${d.avgImp.toLocaleString('en-US')} organic views · ${d.avgRate}% eng. rate">
+                <span class="text-[10px] font-semibold tabular-nums ${d.isWeekend ? 'text-slate-400' : 'text-slate-700'}">${d.avgImp > 0 ? d.avgImp.toLocaleString('en-US') : '0'}</span>
+                <div class="w-full max-w-[34px] flex-1 flex items-end">
+                  <div class="w-full rounded-t-lg transition-all ${d.isWeekend ? 'bg-slate-200/80' : ''}" style="height:${hPct}%; ${barStyle}"></div>
+                </div>
+                <span class="text-[11px] font-medium ${isBest ? 'text-slate-900 font-bold' : (d.isWeekend ? 'text-slate-400' : 'text-slate-600')}">${d.lbl}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <span>Daily impressions regardless of publish date</span>
+          <span class="font-medium text-slate-700 tabular-nums">${bestDow && bestDow.avgImp > 0 ? `${bestDow.lbl} peaks at ${bestDow.avgImp.toLocaleString('en-US')}/day` : ''}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Performance Trend Chart -->
     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 class="text-sm font-semibold text-slate-900">Performance Over Time</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">Hover any point to inspect full organic, click, and reaction breakdown</p>
+          <h3 class="text-sm font-semibold text-slate-900">Detailed Trend Explorer</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Hover any point to inspect organic, sponsored, click, and reaction metrics</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -30378,100 +30713,15 @@ function renderSocialView() {
       ${buildSocialTrendSvgHtml(series, socialViewUi.metric, socialViewUi.chartType, plat.color)}
     </div>
 
-    <!-- 2-Column Insights Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <!-- Engagement Mix -->
-      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-semibold text-slate-900">Engagement Breakdown</h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">Distribution of clicks, reactions, comments, and reposts</p>
-          </div>
-          <span class="text-xs font-bold text-slate-900 tabular-nums">${totalEngagements.toLocaleString('en-US')} total</span>
-        </div>
-
-        <div class="space-y-3">
-          ${engMix.map(item => {
-            const pctShare = totalEngagements > 0 ? (item.value / totalEngagements) * 100 : 0;
-            const barW = Math.max(item.value > 0 ? 3 : 0, (item.value / maxEngBar) * 100);
-            return `
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-medium text-slate-700 inline-flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full" style="background:${item.color};"></span>
-                    ${item.label}
-                  </span>
-                  <span class="tabular-nums text-slate-600">
-                    <strong class="text-slate-900">${Math.round(item.value).toLocaleString('en-US')}</strong>
-                    <span class="text-slate-400 ml-1">(${pctShare.toFixed(1)}%)</span>
-                  </span>
-                </div>
-                <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div class="h-full rounded-full transition-all" style="width:${barW.toFixed(1)}%; background:${item.color};"></div>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-
-        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs">
-          <div class="rounded-xl bg-slate-50/80 p-3">
-            <div class="text-[11px] text-slate-500">Organic vs Sponsored</div>
-            <div class="font-bold text-slate-900 tabular-nums mt-0.5">
-              ${totals.impressions > 0 ? `${Math.round((totals.impressionsOrganic / totals.impressions) * 100)}%` : '0%'} organic
-            </div>
-            <div class="text-[10px] text-slate-400 tabular-nums mt-0.5">${Math.round(totals.impressionsSponsored).toLocaleString('en-US')} sponsored imp.</div>
-          </div>
-          <div class="rounded-xl bg-slate-50/80 p-3">
-            <div class="text-[11px] text-slate-500">Reach Quality</div>
-            <div class="font-bold text-slate-900 tabular-nums mt-0.5">${uniqueRatio > 0 ? `${uniqueRatio.toFixed(1)}% unique` : '—'}</div>
-            <div class="text-[10px] text-slate-400 tabular-nums mt-0.5">${totals.uniqueImpressions > 0 ? `${Math.round(totals.uniqueImpressions).toLocaleString('en-US')} unique viewers` : 'Not in export'}</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Best Days of the Week -->
-      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-semibold text-slate-900">Best Days to Post</h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">Average impressions by day of week across your export</p>
-          </div>
-          ${bestDow && bestDow.avgImp > 0 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">Top: ${bestDow.lbl}</span>` : ''}
-        </div>
-
-        <div class="grid grid-cols-7 gap-2 items-end h-44 pt-4">
-          ${dowStats.map(d => {
-            const hPct = Math.max(d.avgImp > 0 ? 10 : 4, Math.round((d.avgImp / maxDowImp) * 100));
-            const isBest = bestDow && d.lbl === bestDow.lbl && d.avgImp > 0;
-            return `
-              <div class="flex flex-col items-center justify-end h-full gap-1.5" title="${d.lbl}: avg ${d.avgImp.toLocaleString('en-US')} impressions · ${d.avgRate}% eng. rate">
-                <span class="text-[10px] font-semibold tabular-nums ${isBest ? 'text-slate-900' : 'text-slate-400'}">${d.avgImp > 0 ? d.avgImp.toLocaleString('en-US') : '0'}</span>
-                <div class="w-full max-w-[34px] flex-1 flex items-end">
-                  <div class="w-full rounded-t-lg transition-all ${isBest ? '' : 'bg-slate-200/80 hover:bg-slate-300/80'}" style="height:${hPct}%; ${isBest ? `background:${plat.color};` : ''}"></div>
-                </div>
-                <span class="text-[11px] font-medium ${isBest ? 'text-slate-900 font-bold' : 'text-slate-500'}">${d.lbl}</span>
-              </div>
-            `;
-          }).join('')}
-        </div>
-
-        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Average daily reach across all 7 weekdays</span>
-          <span class="font-medium text-slate-700 tabular-nums">${bestDow && bestDow.avgImp > 0 ? `${bestDow.lbl} averages ${bestDow.avgImp.toLocaleString('en-US')} imp. (${bestDow.avgRate}% eng.)` : ''}</span>
-        </div>
-      </div>
-    </div>
-
     <!-- Findings & Recommendations (3x2 Strategic Cards) -->
-    ${buildSocialFindingsSectionHtml(profile, filteredDaily, allPosts, totals, bestDow)}
+    ${buildSocialFindingsSectionHtml(profile, filteredDaily, organicPosts, totals, bestDow, extraContext)}
 
-    <!-- Bottom Explorer: Top Days / All Posts / Daily Table -->
+    <!-- Bottom Explorer: Top Posts / Top Days / Daily Table -->
     <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
         <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+          ${organicPosts.length ? `<button type="button" onclick="setSocialUiState({ tableTab: 'posts' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'posts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Top Organic Posts (${organicPosts.length})</button>` : ''}
           <button type="button" onclick="setSocialUiState({ tableTab: 'topDays' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'topDays' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Top Days</button>
-          ${allPosts.length ? `<button type="button" onclick="setSocialUiState({ tableTab: 'posts' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'posts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Top Posts (${allPosts.length})</button>` : ''}
           <button type="button" onclick="setSocialUiState({ tableTab: 'daily' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'daily' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Daily Log (${filteredDaily.length})</button>
         </div>
 
@@ -30483,10 +30733,59 @@ function renderSocialView() {
             placeholder="Filter by date (e.g. 2026-02)..."
             class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-48"
           />
-        ` : `<span class="text-[11px] text-slate-400">Ranked by highest impressions</span>`}
+        ` : `<span class="text-[11px] text-slate-400">${activeTab === 'posts' ? 'Organic posts ranked by reach (Total rows excluded)' : 'Ranked by highest impressions'}</span>`}
       </div>
 
-      ${activeTab === 'topDays' ? `
+      ${activeTab === 'posts' ? `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2.5 px-5 font-medium">Date</th>
+                <th class="py-2.5 px-4 font-medium">Post</th>
+                <th class="py-2.5 px-3 font-medium">Format</th>
+                <th class="py-2.5 px-3 font-medium">Topic</th>
+                <th class="py-2.5 px-4 font-medium text-right">Views</th>
+                <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
+                <th class="py-2.5 px-4 font-medium text-right">Likes</th>
+                <th class="py-2.5 px-5 font-medium text-right">Eng. Rate</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${topOrganicPosts.slice(0, 25).map(p => {
+                const fmtLabel = normalizeSocialFormat(p.format || p.type || '');
+                const fmtCls = fmtLabel === 'Video'
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200/70'
+                  : 'bg-sky-50 text-sky-700 border-sky-200/70';
+                return `
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="py-3 px-5 whitespace-nowrap text-slate-500 tabular-nums">${escHomeHtml(p.date ? p.date.slice(5) : '—')}</td>
+                    <td class="py-3 px-4 max-w-md">
+                      ${p.link ? `<a href="${escHomeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="font-medium text-slate-900 hover:underline line-clamp-2">${escHomeHtml(p.title)}</a>` : `<div class="font-medium text-slate-900 line-clamp-2">${escHomeHtml(p.title)}</div>`}
+                    </td>
+                    <td class="py-3 px-3 whitespace-nowrap">
+                      <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${fmtCls}">${escHomeHtml(fmtLabel)}</span>
+                    </td>
+                    <td class="py-3 px-3 whitespace-nowrap">
+                      <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">${escHomeHtml(p.topic || classifySocialPostTopic(p.title))}</span>
+                    </td>
+                    <td class="py-3 px-4 text-right tabular-nums font-semibold text-slate-900 whitespace-nowrap">${Math.round(p.impressions).toLocaleString('en-US')}</td>
+                    <td class="py-3 px-4 text-right tabular-nums text-slate-700">${Math.round(p.clicks).toLocaleString('en-US')}</td>
+                    <td class="py-3 px-4 text-right tabular-nums text-slate-700">${Math.round(p.reactions).toLocaleString('en-US')}</td>
+                    <td class="py-3 px-5 text-right tabular-nums font-semibold text-sky-700 whitespace-nowrap">${Number(p.engRate || 0).toFixed(1)}%</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+        ${bestEngPost ? `
+          <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/60 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+            <span>Highest engagement rate: <strong class="text-slate-900">“${escHomeHtml(String(bestEngPost.title || '').slice(0, 72))}${String(bestEngPost.title || '').length > 72 ? '…' : ''}”</strong>${bestEngPost.date ? ` (${bestEngPost.date})` : ''}</span>
+            <span class="font-semibold text-sky-700 tabular-nums">${Math.round(bestEngPost.impressions).toLocaleString('en-US')} views · ${Math.round(bestEngPost.clicks).toLocaleString('en-US')} clicks · ${Number(bestEngPost.engRate || 0).toFixed(1)}%</span>
+          </div>
+        ` : ''}
+      ` : activeTab === 'topDays' ? `
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -30530,35 +30829,6 @@ function renderSocialView() {
             </tbody>
           </table>
         </div>
-      ` : activeTab === 'posts' ? `
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
-                <th class="py-2.5 px-5 font-medium">Post</th>
-                <th class="py-2.5 px-4 font-medium">Date</th>
-                <th class="py-2.5 px-4 font-medium text-right">Impressions</th>
-                <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
-                <th class="py-2.5 px-4 font-medium text-right">Reactions</th>
-                <th class="py-2.5 px-5 font-medium text-right">Eng. Rate</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              ${allPosts.slice(0, 50).map(p => `
-                <tr class="hover:bg-slate-50/70 transition-colors">
-                  <td class="py-3 px-5 max-w-md">
-                    ${p.link ? `<a href="${escHomeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="font-medium text-slate-900 hover:underline line-clamp-2">${escHomeHtml(p.title)}</a>` : `<div class="font-medium text-slate-900 line-clamp-2">${escHomeHtml(p.title)}</div>`}
-                  </td>
-                  <td class="py-3 px-4 whitespace-nowrap text-slate-500 tabular-nums">${escHomeHtml(p.date || '—')}</td>
-                  <td class="py-3 px-4 text-right tabular-nums font-semibold text-slate-900">${Math.round(p.impressions).toLocaleString('en-US')}</td>
-                  <td class="py-3 px-4 text-right tabular-nums text-slate-700">${Math.round(p.clicks).toLocaleString('en-US')}</td>
-                  <td class="py-3 px-4 text-right tabular-nums text-slate-700">${Math.round(p.reactions).toLocaleString('en-US')}</td>
-                  <td class="py-3 px-5 text-right tabular-nums font-semibold text-sky-700">${Number(p.engRate || 0).toFixed(1)}%</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
       ` : `
         <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
           <table class="w-full text-left border-collapse text-xs">
@@ -30596,32 +30866,415 @@ function renderSocialView() {
         </div>
       `}
     </div>
+
+    <!-- Methodology Note -->
+    <div class="rounded-2xl border border-slate-200/70 bg-white/70 px-5 py-3.5 text-[11px] text-slate-500 space-y-1">
+      <div class="font-semibold text-slate-700">How metrics are calculated</div>
+      <div class="flex flex-wrap gap-x-5 gap-y-1 leading-relaxed">
+        <span>• Daily reach, clicks, reactions, comments &amp; reposts are summed from the Metrics sheet.</span>
+        <span>• Engagement rate = (clicks + reactions + comments + reposts) / impressions.</span>
+        <span>• Post analysis uses the All posts sheet: <code class="px-1 rounded bg-slate-100">Total</code> rows are excluded to prevent double-counting, and <code class="px-1 rounded bg-slate-100">Sponsored</code> rows are separated.</span>
+        <span>• Media format reads <code class="px-1 rounded bg-slate-100">Content Type</code> (Video vs blank = Image/Text); topics are classified from post keywords.</span>
+      </div>
+    </div>
+  `;
+}
+
+function buildSocialMonthlyStackedCardHtml(monthlyStats, accentColor) {
+  const maxTot = Math.max(...monthlyStats.map(m => m.totImp), 1);
+  const hasAnySponsored = monthlyStats.some(m => m.sponImp > 0);
+  const W = 880;
+  const H = 220;
+  const padL = 44;
+  const padR = 14;
+  const padT = 24;
+  const padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const slot = plotW / Math.max(monthlyStats.length, 1);
+  const barW = Math.min(48, Math.max(14, slot * 0.64));
+
+  const gridLines = [];
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxTot / 4) * i;
+    const y = padT + plotH - (i / 4) * plotH;
+    const lbl = val >= 1000 ? `${(val / 1000).toFixed(val >= 10000 ? 0 : 1)}k` : String(Math.round(val));
+    gridLines.push(`
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="currentColor" class="text-slate-200/80" stroke-dasharray="3 3" stroke-width="1"/>
+      <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[10px] tabular-nums">${lbl}</text>
+    `);
+  }
+
+  const bars = monthlyStats.map((m, idx) => {
+    const cx = padL + idx * slot + slot / 2;
+    const x = cx - barW / 2;
+    const orgH = (m.orgImp / maxTot) * plotH;
+    const sponH = (m.sponImp / maxTot) * plotH;
+    const orgY = padT + plotH - orgH;
+    const sponY = orgY - sponH;
+    const topY = Math.min(orgY, sponY);
+    return `
+      <g>
+        <title>${m.label}: ${Math.round(m.totImp).toLocaleString('en-US')} total (${Math.round(m.orgImp).toLocaleString('en-US')} organic, ${Math.round(m.sponImp).toLocaleString('en-US')} sponsored)</title>
+        ${orgH > 0 ? `<rect x="${x.toFixed(1)}" y="${orgY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, orgH).toFixed(1)}" rx="${sponH > 0 ? 0 : 3}" fill="var(--social-bar-primary)"/>` : ''}
+        ${sponH > 0 ? `<rect x="${x.toFixed(1)}" y="${sponY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, sponH).toFixed(1)}" rx="3" fill="var(--social-bar-secondary)"/>` : ''}
+        <text x="${cx.toFixed(1)}" y="${(topY - 6).toFixed(1)}" text-anchor="middle" fill="currentColor" class="text-slate-500 text-[10px] font-medium tabular-nums">${m.totImp > 0 ? Math.round(m.totImp).toLocaleString('en-US') : '0'}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="currentColor" class="text-slate-500 text-[10px]">${escHomeHtml(m.label)}</text>
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Reach Month by Month</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">${hasAnySponsored ? 'Organic impressions (primary) stacked with sponsored impressions (light blue)' : 'Organic impressions by month'}</p>
+        </div>
+        <div class="flex items-center gap-4 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs" style="background:var(--social-bar-primary);"></span>Organic</span>
+          ${hasAnySponsored ? `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs" style="background:var(--social-bar-secondary);"></span>Sponsored</span>` : ''}
+        </div>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" class="w-full h-[210px] sm:h-[230px] overflow-visible">
+        ${gridLines.join('')}
+        ${bars}
+      </svg>
+    </div>
+  `;
+}
+
+function buildSocialPostsVsAvgChartHtml(monthlyStats) {
+  const maxPosts = Math.max(...monthlyStats.map(m => m.postCount), 1);
+  const maxAvg = Math.max(...monthlyStats.map(m => m.avgPerPost), 1);
+  const W = 440;
+  const H = 190;
+  const padL = 30;
+  const padR = 40;
+  const padT = 18;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const slot = plotW / Math.max(monthlyStats.length, 1);
+  const barW = Math.min(22, Math.max(8, slot * 0.58));
+
+  const bars = [];
+  const linePts = [];
+  monthlyStats.forEach((m, idx) => {
+    const cx = padL + idx * slot + slot / 2;
+    const h = (m.postCount / maxPosts) * plotH;
+    const y = padT + plotH - h;
+    bars.push(`
+      <rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(m.postCount > 0 ? 2 : 0, h).toFixed(1)}" rx="2.5" fill="var(--social-bar-primary)" opacity="0.88">
+        <title>${m.label}: ${m.postCount} organic posts · avg ${m.avgPerPost.toLocaleString('en-US')} views/post</title>
+      </rect>
+      <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="currentColor" class="text-slate-400 text-[9px]">${escHomeHtml(m.label)}</text>
+    `);
+    if (m.postCount > 0) {
+      const ly = padT + plotH - (m.avgPerPost / maxAvg) * plotH;
+      linePts.push({ x: cx, y: ly, label: m.label, avg: m.avgPerPost });
+    }
+  });
+
+  const pathD = linePts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const dots = linePts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="#ef4444" stroke="#ffffff" stroke-width="1.2"><title>${p.label}: avg ${p.avg.toLocaleString('en-US')} views/post</title></circle>`).join('');
+
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-slate-900">Posts vs Avg. Views / Post</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Publishing volume compared to reach per organic post</p>
+      </div>
+      <div class="flex items-center gap-3 text-[10px] text-slate-500">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs" style="background:var(--social-bar-primary);"></span>Posts</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-red-500 inline-block"></span>Views/post</span>
+      </div>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-[185px] overflow-visible">
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="currentColor" class="text-slate-200/80" stroke-width="1"/>
+      <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">${maxPosts}</text>
+      <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">0</text>
+      <text x="${W - padR + 6}" y="${padT + 4}" text-anchor="start" fill="currentColor" class="text-red-500 text-[9px] tabular-nums">${maxAvg.toLocaleString('en-US')}</text>
+      <text x="${W - padR + 6}" y="${padT + plotH}" text-anchor="start" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">0</text>
+      ${bars.join('')}
+      ${pathD ? `<path d="${pathD}" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${dots}
+    </svg>
+  `;
+}
+
+function buildSocialMonthlyEngRateChartHtml(monthlyStats) {
+  const maxRate = Math.max(...monthlyStats.map(m => m.engRate), 5);
+  const W = 440;
+  const H = 190;
+  const padL = 32;
+  const padR = 12;
+  const padT = 20;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const slot = plotW / Math.max(monthlyStats.length, 1);
+  const barW = Math.min(24, Math.max(8, slot * 0.62));
+  const hasSponsored = monthlyStats.some(m => m.hasSponsored);
+
+  const bars = monthlyStats.map((m, idx) => {
+    const cx = padL + idx * slot + slot / 2;
+    const h = (m.engRate / maxRate) * plotH;
+    const y = padT + plotH - h;
+    const fill = m.hasSponsored ? 'var(--social-bar-muted)' : 'var(--social-bar-primary)';
+    return `
+      <g>
+        <title>${m.label}: ${m.engRate}% engagement rate${m.hasSponsored ? ' (includes sponsored views)' : ' (organic only)'}</title>
+        <rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(m.engRate > 0 ? 2 : 0, h).toFixed(1)}" rx="2.5" fill="${fill}"/>
+        <text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="currentColor" class="${m.hasSponsored ? 'text-slate-400' : 'text-slate-600'} text-[9px] font-medium tabular-nums">${Math.round(m.engRate)}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="currentColor" class="text-slate-400 text-[9px]">${escHomeHtml(m.label)}</text>
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-slate-900">Engagement Rate by Month (%)</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">${hasSponsored ? 'Muted bars = months with sponsored views' : 'Monthly total actions / impressions'}</p>
+      </div>
+      ${hasSponsored ? `<span class="text-[10px] text-slate-400 inline-flex items-center gap-1.5"><span class="w-2.5 h-2 rounded-xs inline-block" style="background:var(--social-bar-muted);"></span>Boosted month</span>` : ''}
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-[185px] overflow-visible">
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="currentColor" class="text-slate-200/80" stroke-width="1"/>
+      <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">${Math.round(maxRate)}%</text>
+      <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">0%</text>
+      ${bars}
+    </svg>
+  `;
+}
+
+function buildSocialContentWorkedHtml(formatStats, topicStats, accentColor) {
+  const formatsToShow = formatStats.slice(0, 3);
+  const fmtColors = ['var(--social-bar-primary)', 'var(--social-bar-secondary)', '#6366f1'];
+  const metrics = [
+    { key: 'avgImp', label: 'Impressions', suffix: '' },
+    { key: 'avgClicks', label: 'Clicks', suffix: '' },
+    { key: 'avgLikes', label: 'Likes', suffix: '' },
+    { key: 'engRate', label: 'Eng. Rate', suffix: '%' }
+  ];
+
+  // Auto takeaway comparing top 2 formats
+  let formatTakeaway = 'Upload posts with Content Type populated (e.g. Video vs Image/Text) to compare media formats.';
+  if (formatsToShow.length >= 2) {
+    const byClicks = [...formatsToShow].sort((a, b) => b.avgClicks - a.avgClicks);
+    const byViews = [...formatsToShow].sort((a, b) => b.avgImp - a.avgImp);
+    if (byClicks[0].name !== byViews[0].name) {
+      formatTakeaway = `${byViews[0].name} averages more views (${byViews[0].avgImp.toLocaleString('en-US')} vs ${byClicks[0].avgImp.toLocaleString('en-US')}), while ${byClicks[0].name} drives more clicks (${byClicks[0].avgClicks} vs ${byViews[0].avgClicks}) and higher engagement (${byClicks[0].engRate}% vs ${byViews[0].engRate}%).`;
+    } else {
+      formatTakeaway = `${byClicks[0].name} leads on both reach (${byClicks[0].avgImp.toLocaleString('en-US')} avg views) and clicks (${byClicks[0].avgClicks} avg clicks/post).`;
+    }
+  }
+
+  const maxTopicImp = Math.max(...topicStats.map(t => t.avgImp), 1);
+
+  return `
+    <div class="space-y-3.5">
+      <div>
+        <h3 class="text-sm font-bold tracking-tight text-slate-900">What Content Worked?</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Per-post performance across media formats and auto-detected content topics</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Media Format Comparison -->
+        <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold text-slate-900">Media Format (avg. per organic post)</h4>
+              <p class="text-[11px] text-slate-500 mt-0.5">${formatsToShow.map(f => `${f.name} (${f.count})`).join(' vs ')}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
+              ${formatsToShow.map((f, i) => `
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs" style="background:${fmtColors[i % fmtColors.length]};"></span>${escHomeHtml(f.name)}</span>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+            ${metrics.map(m => {
+              const maxM = Math.max(...formatsToShow.map(f => Number(f[m.key]) || 0), 1);
+              return `
+                <div class="flex flex-col items-center gap-2">
+                  <span class="text-[11px] font-semibold text-slate-700">${m.label}</span>
+                  <div class="w-full h-28 flex items-end justify-center gap-2.5 px-1 border-b border-slate-200/70">
+                    ${formatsToShow.map((f, idx) => {
+                      const val = Number(f[m.key]) || 0;
+                      const hPct = Math.max(val > 0 ? 12 : 4, Math.round((val / maxM) * 82));
+                      const valStr = m.key === 'avgImp' ? Math.round(val).toLocaleString('en-US') : `${val}${m.suffix}`;
+                      return `
+                        <div class="flex flex-col items-center justify-end h-full flex-1 max-w-[40px] gap-1" title="${f.name}: ${valStr} ${m.label.toLowerCase()}">
+                          <span class="text-[10px] font-semibold text-slate-700 tabular-nums whitespace-nowrap">${valStr}</span>
+                          <div class="w-full rounded-t-md" style="height:${hPct}%; background:${fmtColors[idx % fmtColors.length]};"></div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="w-full flex items-center justify-center gap-2 text-[9px] text-slate-400">
+                    ${formatsToShow.map(f => `<span class="truncate text-center flex-1">${escHomeHtml(f.name)}</span>`).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-600 leading-relaxed">
+            ${escHomeHtml(formatTakeaway)}
+          </div>
+        </div>
+
+        <!-- Topic Performance -->
+        <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+          <div>
+            <h4 class="text-xs font-bold text-slate-900">Topic Performance (avg. views)</h4>
+            <p class="text-[11px] text-slate-500 mt-0.5">Auto-classified from post keywords (count in parentheses)</p>
+          </div>
+
+          <div class="space-y-3.5 my-auto">
+            ${topicStats.map((t, idx) => {
+              const wPct = Math.max(8, Math.round((t.avgImp / maxTopicImp) * 100));
+              return `
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-xs gap-2">
+                    <span class="font-medium text-slate-800 truncate">${escHomeHtml(t.name)}</span>
+                    <span class="tabular-nums text-slate-600 shrink-0">
+                      <strong class="text-slate-900">${t.avgImp.toLocaleString('en-US')}</strong>
+                      <span class="text-slate-400 text-[11px] ml-1">(${t.count})</span>
+                    </span>
+                  </div>
+                  <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full rounded-full transition-all" style="width:${wPct}%; background:${idx === 0 ? 'var(--social-bar-primary)' : 'var(--social-bar-topic-alt)'}; opacity:${idx === 0 ? 1 : 0.85};"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+            ${topicStats.length ? `<strong class="text-slate-800">${escHomeHtml(topicStats[0].name)}</strong> reaches furthest at <strong class="text-slate-800 tabular-nums">${topicStats[0].avgImp.toLocaleString('en-US')}</strong> avg views/post.` : ''}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function buildSocialH1H2CardHtml(h1, h2, isPosts, yr, engMix, totalEngagements, maxEngBar) {
+  const hasBoth = h1.count > 0 && h2.count > 0;
+  const delta = h1.avgImp > 0 ? Math.round(((h2.avgImp - h1.avgImp) / h1.avgImp) * 100) : 0;
+  const unitLbl = isPosts ? 'Posts' : 'Days';
+  const colSuffix = isPosts ? '/post' : '/day';
+
+  return `
+    <div class="space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">First Half vs Second Half</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">${isPosts ? 'Organic posts published in H1 vs H2' : 'Daily organic averages in H1 vs H2'}</p>
+        </div>
+        ${hasBoth ? `
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${delta >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+            ${delta >= 0 ? '+' : ''}${delta}% avg reach
+          </span>
+        ` : ''}
+      </div>
+
+      ${hasBoth ? `
+        <div class="overflow-x-auto rounded-xl border border-slate-200/70">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2 px-3 font-medium">Period</th>
+                <th class="py-2 px-3 font-medium text-right">${unitLbl}</th>
+                <th class="py-2 px-3 font-medium text-right">Views${colSuffix}</th>
+                <th class="py-2 px-3 font-medium text-right">Clicks${colSuffix}</th>
+                <th class="py-2 px-3 font-medium text-right">Likes${colSuffix}</th>
+                <th class="py-2 px-3 font-medium text-right">Eng. Rate</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">H1 ${escHomeHtml(yr)}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h1.count}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${h1.avgImp.toLocaleString('en-US')}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h1.avgClicks}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h1.avgLikes}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-sky-700">${h1.engRate}%</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">H2 ${escHomeHtml(yr)}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h2.count}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${h2.avgImp.toLocaleString('en-US')}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h2.avgClicks}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h2.avgLikes}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-sky-700">${h2.engRate}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="rounded-xl bg-slate-50/80 p-3 text-[11px] text-slate-500">Upload data spanning both H1 (Jan–Jun) and H2 (Jul–Dec) to compare half-year performance.</div>`}
+
+      <div class="pt-2 border-t border-slate-100 space-y-2">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-semibold text-slate-700">Engagement Mix</span>
+          <span class="text-slate-400 tabular-nums">${totalEngagements.toLocaleString('en-US')} actions</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          ${engMix.map(item => {
+            const pct = totalEngagements > 0 ? ((item.value / totalEngagements) * 100).toFixed(0) : '0';
+            return `
+              <div class="rounded-xl bg-slate-50/80 p-2.5">
+                <div class="flex items-center gap-1.5 text-[10px] text-slate-500">
+                  <span class="w-1.5 h-1.5 rounded-full" style="background:${item.color};"></span>
+                  <span>${item.label}</span>
+                </div>
+                <div class="text-xs font-bold text-slate-900 tabular-nums mt-0.5">${Math.round(item.value).toLocaleString('en-US')} <span class="text-[10px] font-normal text-slate-400">${pct}%</span></div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
   `;
 }
 
 let socialAiFindingsLoading = false;
 
-function computeSocialFindings(profile, filteredDaily, allPosts, totals, bestDow) {
+function computeSocialFindings(profile, filteredDaily, organicPosts, totals, bestDow, extra = {}) {
   const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
   const monthsFull = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const findings = [];
+  const sponsoredPosts = extra.sponsoredPosts || [];
+  const formatStats = extra.formatStats || [];
+  const topicStats = extra.topicStats || [];
+  const h1Stats = extra.h1Stats;
+  const h2Stats = extra.h2Stats;
 
   // 1. Paid vs Organic Efficiency
   const sponImp = totals.impressionsSponsored || 0;
-  const sponClicks = filteredDaily.reduce((a, r) => a + (r.clicksSponsored || 0), 0);
-  const orgClicks = filteredDaily.reduce((a, r) => a + (r.clicksOrganic || 0), 0);
+  const sponClicks = totals.clicksSponsored || sponsoredPosts.reduce((a, p) => a + (p.clicks || 0), 0);
+  const sponPostImp = sponsoredPosts.reduce((a, p) => a + (p.impressions || 0), 0);
+  const sponPostClicks = sponsoredPosts.reduce((a, p) => a + (p.clicks || 0), 0);
+  const orgClicks = totals.clicksOrganic || totals.clicks || 0;
   const sponCtr = sponImp > 0 ? (sponClicks / sponImp) * 100 : 0;
   const orgCtr = totals.impressionsOrganic > 0 ? (orgClicks / totals.impressionsOrganic) * 100 : 0;
 
   if (sponImp > 0) {
     const lowAction = sponCtr < Math.max(0.5, orgCtr * 0.4);
+    const boostedNote = sponsoredPosts.length
+      ? ` The ${sponsoredPosts.length} boosted post${sponsoredPosts.length === 1 ? '' : 's'} generated ${fmt(sponPostImp)} sponsored views and ${fmt(sponPostClicks)} click${sponPostClicks === 1 ? '' : 's'}.`
+      : ` Sponsored CTR was ${sponCtr.toFixed(2)}% vs ${orgCtr.toFixed(2)}% organic.`;
     findings.push({
       tag: 'Paid',
       tone: lowAction ? 'rose' : 'emerald',
       title: lowAction ? 'Boost campaigns bought impressions, not actions' : 'Sponsored reach is converting into clicks',
       body: lowAction
-        ? `Sponsored impressions accounted for ${fmt(sponImp)} views (${Math.round((sponImp / Math.max(totals.impressions, 1)) * 100)}% of total), but generated only ${fmt(sponClicks)} clicks (${sponCtr.toFixed(2)}% CTR vs ${orgCtr.toFixed(2)}% organic). Recommendation: shift spend from awareness boosts to website traffic or lead-gen objectives, and promote proven customer stories.`
-        : `Sponsored distribution drove ${fmt(sponImp)} impressions and ${fmt(sponClicks)} clicks (${sponCtr.toFixed(2)}% CTR). Recommendation: continue backing top organic performers with targeted paid budgets and track downstream conversions in Leads.`
+        ? `Sponsored impressions accounted for ${fmt(sponImp)} views (${Math.round((sponImp / Math.max(totals.impressions, 1)) * 100)}% of total).${boostedNote} Recommendation: shift budget from video-view boosts to website traffic or lead-gen goals, and test boosting a customer story.`
+        : `Sponsored distribution drove ${fmt(sponImp)} impressions and ${fmt(sponClicks)} clicks (${sponCtr.toFixed(2)}% CTR). Recommendation: continue backing top organic performers with targeted paid budgets and track conversions in Leads.`
     });
   } else {
     const peak = filteredDaily.reduce((b, r) => (r.impressions > (b?.impressions || 0) ? r : b), filteredDaily[0]);
@@ -30629,65 +31282,52 @@ function computeSocialFindings(profile, filteredDaily, allPosts, totals, bestDow
       tag: 'Paid',
       tone: 'rose',
       title: '100% organic reach — top posts lack paid amplification',
-      body: `All ${fmt(totals.impressions)} impressions in this period were organic (0 sponsored views). Your best organic spike reached ${fmt(peak?.impressions || 0)} views on ${peak?.date || 'your top day'}. Recommendation: test small targeted boosts on your top 1–2 organic winners with a website-traffic goal instead of broad awareness.`
+      body: `All ${fmt(totals.impressions)} impressions in this period were organic (0 sponsored views). Your best organic spike reached ${fmt(peak?.impressions || 0)} views on ${peak?.date || 'your top day'}. Recommendation: test small targeted boosts on your top 1–2 organic winners with a website-traffic goal.`
     });
   }
 
-  // 2. Trend (First Half vs Second Half)
-  const mid = Math.max(1, Math.floor(filteredDaily.length / 2));
-  const firstHalf = filteredDaily.slice(0, mid);
-  const secondHalf = filteredDaily.slice(mid);
-  const avgFirst = firstHalf.length ? firstHalf.reduce((a, r) => a + (r.impressions || 0), 0) / firstHalf.length : 0;
-  const avgSecond = secondHalf.length ? secondHalf.reduce((a, r) => a + (r.impressions || 0), 0) / secondHalf.length : 0;
-  const deltaPct = avgFirst > 0 ? Math.round(((avgSecond - avgFirst) / avgFirst) * 100) : 0;
-
-  if (secondHalf.length >= 2 && deltaPct < -10) {
+  // 2. Trend (H1 vs H2 posts or daily averages)
+  if (h1Stats && h2Stats && h1Stats.count > 0 && h2Stats.count > 0) {
+    const moreInH2 = h2Stats.count > h1Stats.count;
+    const dropped = h2Stats.avgImp < h1Stats.avgImp;
+    const deltaPct = h1Stats.avgImp > 0 ? Math.round(((h2Stats.avgImp - h1Stats.avgImp) / h1Stats.avgImp) * 100) : 0;
+    const unit = extra.usePostsForHalf ? 'posts' : 'days';
     findings.push({
       tag: 'Trend',
-      tone: 'amber',
-      title: 'Average reach softened in the second half',
-      body: `Daily reach averaged ${fmt(avgFirst)} impressions in the first half vs ${fmt(avgSecond)} in the second half (${deltaPct}%). Recommendation: prioritize 1–2 high-craft posts per week built around concrete customer value rather than higher frequency with lower reach.`
-    });
-  } else if (secondHalf.length >= 2 && deltaPct > 10) {
-    findings.push({
-      tag: 'Trend',
-      tone: 'emerald',
-      title: `Reach momentum grew +${deltaPct}% across the period`,
-      body: `Average daily impressions climbed from ${fmt(avgFirst)} in the first half to ${fmt(avgSecond)} in the second half. Recommendation: keep the publishing rhythm that drove this lift and document the winning hooks in Notes so the whole team can repeat them.`
+      tone: dropped ? 'amber' : 'emerald',
+      title: (moreInH2 && dropped)
+        ? 'More frequent posting, lower reach per post'
+        : (dropped ? `Average reach fell ${deltaPct}% in H2` : `Average reach grew +${deltaPct}% in H2`),
+      body: dropped
+        ? `H2 had ${h2Stats.count} ${unit} vs ${h1Stats.count} in H1, while average reach dropped from ${fmt(h1Stats.avgImp)} to ${fmt(h2Stats.avgImp)} (${h1Stats.engRate}% → ${h2Stats.engRate}% eng. rate). Recommendation: 1–2 well-crafted posts per week beat 3–4 rushed ones.`
+        : `Average reach grew from ${fmt(h1Stats.avgImp)} in H1 (${h1Stats.count} ${unit}) to ${fmt(h2Stats.avgImp)} in H2 (${h2Stats.count} ${unit}). Recommendation: keep this publishing quality and document winning post angles in Notes.`
     });
   } else {
+    const mid = Math.max(1, Math.floor(filteredDaily.length / 2));
+    const avgFirst = filteredDaily.slice(0, mid).reduce((a, r) => a + (r.impressions || 0), 0) / mid;
+    const avgSecond = filteredDaily.slice(mid).reduce((a, r) => a + (r.impressions || 0), 0) / Math.max(1, filteredDaily.length - mid);
+    const deltaPct = avgFirst > 0 ? Math.round(((avgSecond - avgFirst) / avgFirst) * 100) : 0;
     findings.push({
       tag: 'Trend',
-      tone: 'amber',
-      title: 'Reach is steady, driven by occasional spikes',
-      body: `Average daily reach held around ${fmt(avgFirst)}–${fmt(avgSecond)} impressions across the period (${filteredDaily.length} tracked days). Recommendation: pair consistent weekly updates with 1 flagship story per month to raise your baseline reach.`
+      tone: deltaPct < -10 ? 'amber' : 'emerald',
+      title: deltaPct < -10 ? 'Average reach softened in the second half' : (deltaPct > 10 ? `Reach momentum grew +${deltaPct}%` : 'Steady reach driven by key spikes'),
+      body: `Daily reach averaged ${fmt(avgFirst)} impressions in the first half vs ${fmt(avgSecond)} in the second half. Recommendation: pair consistent weekly updates with 1 flagship customer story per month.`
     });
   }
 
-  // 3. Format (Post Types if present, else Clicks vs Reactions behavior)
-  const typeGroups = new Map();
-  (allPosts || []).forEach(p => {
-    const t = String(p.type || '').trim();
-    if (!t) return;
-    if (!typeGroups.has(t)) typeGroups.set(t, { type: t, count: 0, clicks: 0, imp: 0, react: 0 });
-    const g = typeGroups.get(t);
-    g.count += 1;
-    g.clicks += p.clicks || 0;
-    g.imp += p.impressions || 0;
-    g.react += p.reactions || 0;
-  });
-  const formatList = Array.from(typeGroups.values()).filter(g => g.count >= 1).sort((a, b) => (b.clicks / b.count) - (a.clicks / a.count));
-
-  if (formatList.length >= 2) {
-    const topF = formatList[0];
-    const secF = formatList[1];
-    const topAvgClicks = (topF.clicks / topF.count).toFixed(1);
-    const secAvgClicks = (secF.clicks / secF.count).toFixed(1);
+  // 3. Format (Video vs Image/Text)
+  if (formatStats.length >= 2) {
+    const byClicks = [...formatStats].sort((a, b) => b.avgClicks - a.avgClicks);
+    const byLikes = [...formatStats].sort((a, b) => b.avgLikes - a.avgLikes);
+    const topC = byClicks[0];
+    const other = byClicks[1];
     findings.push({
       tag: 'Format',
       tone: 'emerald',
-      title: `${topF.type} drives clicks, ${secF.type.toLowerCase()} builds awareness`,
-      body: `${topF.type} averaged ${topAvgClicks} clicks per post (${fmt(topF.imp / topF.count)} avg views) compared to ${secAvgClicks} clicks for ${secF.type}. Recommendation: use ${secF.type.toLowerCase()} for brand storytelling and ${topF.type.toLowerCase()} with a clear link when the goal is traffic.`
+      title: topC.name !== byLikes[0].name
+        ? `${topC.name} drives clicks, ${byLikes[0].name.toLowerCase()} drives likes`
+        : `${topC.name} leads in clicks and engagement`,
+      body: `${topC.name} averaged ${topC.avgClicks} clicks per post (${topC.engRate}% eng. rate) compared to ${other.avgClicks} for ${other.name} (${other.avgLikes} likes/post). Clicks are the closest proxy to inbound leads. Recommendation: use ${byLikes[0].name.toLowerCase()} for brand & people, and ${topC.name.toLowerCase()} with a clear link when traffic is the goal.`
     });
   } else {
     const totalEng = totals.clicks + totals.reactions + totals.comments + totals.reposts;
@@ -30697,56 +31337,44 @@ function computeSocialFindings(profile, filteredDaily, allPosts, totals, bestDow
       tag: 'Format',
       tone: clickShare >= 50 ? 'emerald' : 'amber',
       title: clickShare >= 50 ? 'Content is effectively driving clicks & traffic' : 'Reactions outpace link clicks',
-      body: clickShare >= 50
-        ? `Clicks made up ${clickShare}% of all engagements (${fmt(totals.clicks)} clicks at ${ctr}% CTR vs ${fmt(totals.reactions)} reactions) — the closest signal to inbound leads. Recommendation: use image/carousel posts with a clear CTA when driving traffic, and native video for brand recall.`
-        : `Posts earned ${fmt(totals.reactions)} reactions but only ${fmt(totals.clicks)} clicks (${ctr}% CTR). Recommendation: add a sharper hook in the first two lines and a clear link/CTA when the goal is website traffic.`
+      body: `Clicks made up ${clickShare}% of all actions (${fmt(totals.clicks)} clicks at ${ctr}% CTR vs ${fmt(totals.reactions)} reactions). Recommendation: use image/text posts with a clear CTA for traffic and native video for brand recall.`
     });
   }
 
-  // 4. Content / Top Drivers
-  const sortedByImp = [...filteredDaily].sort((a, b) => (b.impressions || 0) - (a.impressions || 0));
-  const top3 = sortedByImp.slice(0, 3);
-  const top3Sum = top3.reduce((a, r) => a + (r.impressions || 0), 0);
-  const top3Share = totals.impressions > 0 ? Math.round((top3Sum / totals.impressions) * 100) : 0;
-  if (allPosts && allPosts.length >= 2) {
-    const topPost = [...allPosts].sort((a, b) => (b.impressions || 0) - (a.impressions || 0))[0];
-    const avgPostImp = Math.round(allPosts.reduce((a, p) => a + (p.impressions || 0), 0) / allPosts.length);
+  // 4. Content / Top Topics & Drivers
+  if (topicStats.length >= 2) {
+    const bestT = topicStats[0];
+    const secT = topicStats[1];
     findings.push({
       tag: 'Content',
       tone: 'emerald',
-      title: 'Standout stories pull far above average reach',
-      body: `Your top post reached ${fmt(topPost.impressions)} impressions (${fmt(topPost.clicks)} clicks, ${fmt(topPost.reactions)} reactions) vs an average of ${fmt(avgPostImp)} per post. Recommendation: tag featured partners, customers, and event hosts — and coordinate reshares right after publishing.`
+      title: `${bestT.name} & ${secT.name.toLowerCase()} reach furthest`,
+      body: `${bestT.name} averaged ${fmt(bestT.avgImp)} views per post (${bestT.count} posts), followed by ${secT.name} at ${fmt(secT.avgImp)} views (${secT.count} posts). Standout posts frequently tag partners or customers who reshare. Recommendation: always tag featured partners and customers, and coordinate sharing in advance.`
     });
   } else {
-    const topDates = top3.map(d => `${d.date} (${fmt(d.impressions)})`).join(', ');
+    const top3 = [...filteredDaily].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 3);
+    const top3Sum = top3.reduce((a, r) => a + (r.impressions || 0), 0);
+    const top3Share = totals.impressions > 0 ? Math.round((top3Sum / totals.impressions) * 100) : 0;
     findings.push({
       tag: 'Content',
       tone: 'emerald',
       title: `Top 3 days generated ${top3Share}% of total reach`,
-      body: `Reach is heavily driven by standout moments — ${topDates} delivered ${fmt(top3Sum)} of your ${fmt(totals.impressions)} total impressions. Recommendation: review what was published on those peak dates (customer stories, partners, or events) and tag collaborators so they reshare.`
+      body: `Reach is concentrated around standout moments (${top3.map(d => `${d.date}: ${fmt(d.impressions)}`).join(', ')}). Recommendation: double down on customer stories, partner collaborations, and event highlights — and coordinate reshares.`
     });
   }
 
-  // 5. Cadence / Quiet Months or Weekday Rhythm
-  const byMonth = new Map();
-  filteredDaily.forEach(r => {
-    const ym = r.date.slice(0, 7);
-    if (!byMonth.has(ym)) byMonth.set(ym, { ym, imp: 0, days: 0 });
-    const m = byMonth.get(ym);
-    m.imp += r.impressions || 0;
-    m.days += 1;
-  });
-  const monthArr = Array.from(byMonth.values()).sort((a, b) => a.imp - b.imp);
-  if (monthArr.length >= 2) {
-    const quiet = monthArr[0];
-    const strong = monthArr[monthArr.length - 1];
-    const qMonthName = monthsFull[Number(quiet.ym.slice(5, 7)) - 1] || quiet.ym;
-    const sMonthName = monthsFull[Number(strong.ym.slice(5, 7)) - 1] || strong.ym;
+  // 5. Cadence / Quietest Month
+  const monthlyArr = (extra.monthlyStats || []).slice().sort((a, b) => a.orgImp - b.orgImp);
+  if (monthlyArr.length >= 2) {
+    const quiet = monthlyArr[0];
+    const strong = monthlyArr[monthlyArr.length - 1];
+    const qName = monthsFull[Number(quiet.ym.slice(5, 7)) - 1] || quiet.label;
+    const sName = monthsFull[Number(strong.ym.slice(5, 7)) - 1] || strong.label;
     findings.push({
       tag: 'Cadence',
       tone: 'amber',
-      title: `${qMonthName} was the quietest month`,
-      body: `${qMonthName} logged only ${fmt(quiet.imp)} impressions compared to ${fmt(strong.imp)} in ${sMonthName}. Long gaps force reach to rebuild from scratch. Recommendation: pre-schedule 3–4 light posts (customer quotes, "did you know" tips, or quick updates) ahead of slower months.`
+      title: `${qName} was nearly silent`,
+      body: `${qName} logged only ${fmt(quiet.orgImp)} organic impressions${quiet.postCount === 0 && organicPosts.length ? ' with 0 posts published' : ''}, compared to ${fmt(strong.orgImp)} in ${sName}. Gaps force algorithmic reach to restart from zero. Recommendation: pre-schedule 3–4 light posts (quotes, "did you know" tips, holiday greetings) ahead of slower months.`
     });
   } else {
     const bestLbl = bestDow?.lbl || 'Wed';
@@ -30754,29 +31382,31 @@ function computeSocialFindings(profile, filteredDaily, allPosts, totals, bestDow
       tag: 'Cadence',
       tone: 'amber',
       title: `${bestLbl} delivers your strongest average reach`,
-      body: `${bestLbl} averaged ${fmt(bestDow?.avgImp || 0)} impressions (${bestDow?.avgRate || 0}% engagement rate), outperforming other weekdays. Recommendation: anchor flagship posts on ${bestLbl} mornings and batch 2–3 lighter follow-ups so your feed never goes cold.`
+      body: `${bestLbl} averaged ${fmt(bestDow?.avgImp || 0)} organic impressions (${bestDow?.avgRate || 0}% eng. rate), while weekends drop sharply. Recommendation: anchor flagship posts on midweek mornings and keep a steady cadence.`
     });
   }
 
-  // 6. Dialog (Comments & Reposts)
+  // 6. Dialog (Comments, Reposts & Author Diversity)
   const convTotal = (totals.comments || 0) + (totals.reposts || 0);
   const convRatio = totals.reactions > 0 ? (convTotal / totals.reactions) * 100 : 0;
-  const lowDialog = convTotal < 40 || convRatio < 20;
+  const uniqueAuthors = Array.from(new Set(organicPosts.map(p => String(p.author || '').trim()).filter(Boolean)));
+  const singleAuthorNote = uniqueAuthors.length === 1 ? ' All posts were published by one person.' : '';
+  const lowDialog = convTotal < 120 || convRatio < 20;
   findings.push({
     tag: 'Dialog',
     tone: lowDialog ? 'amber' : 'emerald',
     title: lowDialog ? 'Low conversation in comments & reposts' : 'Healthy comment & reshare engagement',
     body: lowDialog
-      ? `Only ${fmt(totals.comments)} comments and ${fmt(totals.reposts)} reposts were recorded across ${fmt(totals.impressions)} impressions. Recommendation: end posts with one direct question, encourage teammates to share from personal profiles, and upload your Followers export to connect reach to audience growth.`
-      : `Posts generated ${fmt(totals.comments)} comments and ${fmt(totals.reposts)} reposts (${convRatio.toFixed(0)}% of reaction volume), giving strong algorithmic lift. Recommendation: reply to every comment within the first hour and invite partners to weigh in.`
+      ? `Only ${fmt(totals.comments)} comments and ${fmt(totals.reposts)} reposts across ${fmt(totals.impressions)} views.${singleAuthorNote} Recommendation: end posts with one direct question, encourage teammates to reshare from personal profiles, and track follower growth alongside post exports.`
+      : `Posts generated ${fmt(totals.comments)} comments and ${fmt(totals.reposts)} reposts (${convRatio.toFixed(0)}% of reaction volume). Recommendation: reply to every comment within the first hour and invite partners into the thread.`
   });
 
   return findings;
 }
 
-function buildSocialFindingsSectionHtml(profile, filteredDaily, allPosts, totals, bestDow) {
+function buildSocialFindingsSectionHtml(profile, filteredDaily, organicPosts, totals, bestDow, extra = {}) {
   const hasAi = Array.isArray(profile.aiFindings) && profile.aiFindings.length > 0;
-  const cards = hasAi ? profile.aiFindings : computeSocialFindings(profile, filteredDaily, allPosts, totals, bestDow);
+  const cards = hasAi ? profile.aiFindings : computeSocialFindings(profile, filteredDaily, organicPosts, totals, bestDow, extra);
 
   const toneStyles = {
     rose: 'border-rose-200 bg-rose-50/40 text-rose-600',
@@ -30871,8 +31501,9 @@ async function generateSocialAiFindings() {
     const byMonth = {};
     allDaily.forEach(r => {
       const m = r.date.slice(0, 7);
-      if (!byMonth[m]) byMonth[m] = { impressions: 0, clicks: 0, reactions: 0, comments: 0, reposts: 0, days: 0 };
-      byMonth[m].impressions += r.impressions || 0;
+      if (!byMonth[m]) byMonth[m] = { organicImp: 0, sponsoredImp: 0, clicks: 0, reactions: 0, comments: 0, reposts: 0, days: 0 };
+      byMonth[m].organicImp += r.impressionsOrganic || 0;
+      byMonth[m].sponsoredImp += r.impressionsSponsored || 0;
       byMonth[m].clicks += r.clicks || 0;
       byMonth[m].reactions += r.reactions || 0;
       byMonth[m].comments += r.comments || 0;
@@ -30880,21 +31511,43 @@ async function generateSocialAiFindings() {
       byMonth[m].days += 1;
     });
 
+    const orgPosts = allPosts.filter(p => (p.distribution || 'Organic') !== 'Sponsored');
+    const sponPosts = allPosts.filter(p => p.distribution === 'Sponsored');
+    const byFormat = {};
+    orgPosts.forEach(p => {
+      const f = normalizeSocialFormat(p.format || p.type || '');
+      if (!byFormat[f]) byFormat[f] = { count: 0, impressions: 0, clicks: 0, likes: 0 };
+      byFormat[f].count += 1;
+      byFormat[f].impressions += p.impressions || 0;
+      byFormat[f].clicks += p.clicks || 0;
+      byFormat[f].likes += p.reactions || 0;
+    });
+
     const summary = {
       dateRange: allDaily.length ? `${allDaily[0].date} to ${allDaily[allDaily.length - 1].date}` : 'N/A',
       daysCount: allDaily.length,
+      organicPostsCount: orgPosts.length,
+      sponsoredPostsCount: sponPosts.length,
       totals,
       monthly: byMonth,
+      byFormat,
       topDays: [...allDaily].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 8),
-      topPosts: [...allPosts].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 15).map(p => ({
+      topOrganicPosts: [...orgPosts].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 15).map(p => ({
         title: String(p.title || '').slice(0, 120),
-        type: p.type,
+        format: normalizeSocialFormat(p.format || p.type || ''),
+        topic: p.topic || classifySocialPostTopic(p.title),
         date: p.date,
         impressions: p.impressions,
         clicks: p.clicks,
         reactions: p.reactions,
         comments: p.comments,
         reposts: p.reposts
+      })),
+      sponsoredPosts: sponPosts.slice(0, 10).map(p => ({
+        title: String(p.title || '').slice(0, 100),
+        impressions: p.impressions,
+        clicks: p.clicks,
+        reactions: p.reactions
       }))
     };
 
