@@ -182,6 +182,57 @@ const illustrations = {
       <circle cx="182" cy="60" r="14" fill="#ffffff" stroke="#6366f1" stroke-width="1.6"/>
       <circle cx="182" cy="60" r="5" fill="#6366f1"/>
     </svg>
+  `,
+  calendar: `
+    <svg class="w-56 h-32" viewBox="0 0 240 120" fill="none">
+      <rect x="52" y="18" width="136" height="84" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+      <path d="M52 28C52 22.4772 56.4772 18 62 18H178C183.523 18 188 22.4772 188 28V36H52V28Z" fill="#f1f5f9"/>
+      <rect x="64" y="25" width="32" height="4" rx="2" fill="#0f172a"/>
+      <circle cx="164" cy="27" r="2.5" fill="#6366f1"/>
+      <circle cx="174" cy="27" r="2.5" fill="#f59e0b"/>
+      <rect x="64" y="45" width="24" height="12" rx="3.5" fill="#f8fafc" stroke="#e2e8f0"/>
+      <rect x="93" y="45" width="54" height="12" rx="3.5" fill="#ede9fe" stroke="#a5b4fc"/>
+      <rect x="152" y="45" width="24" height="12" rx="3.5" fill="#f8fafc" stroke="#e2e8f0"/>
+      <rect x="64" y="63" width="24" height="12" rx="3.5" fill="#fef3c7" stroke="#fcd34d"/>
+      <rect x="93" y="63" width="24" height="12" rx="3.5" fill="#f8fafc" stroke="#e2e8f0"/>
+      <rect x="122" y="63" width="24" height="12" rx="3.5" fill="#0f172a"/>
+      <rect x="152" y="63" width="24" height="12" rx="3.5" fill="#f8fafc" stroke="#e2e8f0"/>
+      <rect x="64" y="81" width="24" height="12" rx="3.5" fill="#f8fafc" stroke="#e2e8f0"/>
+      <rect x="93" y="81" width="54" height="12" rx="3.5" fill="#d1fae5" stroke="#6ee7b7"/>
+      <rect x="152" y="81" width="24" height="12" rx="3.5" fill="#f8fafc" stroke="#e2e8f0"/>
+    </svg>
+  `,
+  timeline: `
+    <svg class="w-56 h-32" viewBox="0 0 240 120" fill="none">
+      <rect x="40" y="20" width="160" height="80" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+      <line x1="82" y1="20" x2="82" y2="100" stroke="#e2e8f0" stroke-width="1"/>
+      <line x1="120" y1="20" x2="120" y2="100" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="158" y1="20" x2="158" y2="100" stroke="#0ea5e9" stroke-width="1.5"/>
+      <circle cx="158" cy="24" r="3" fill="#0ea5e9"/>
+      <rect x="50" y="34" width="24" height="4" rx="2" fill="#94a3b8"/>
+      <rect x="50" y="58" width="20" height="4" rx="2" fill="#94a3b8"/>
+      <rect x="50" y="82" width="26" height="4" rx="2" fill="#94a3b8"/>
+      <rect x="90" y="29" width="56" height="14" rx="5" fill="#6366f1"/>
+      <rect x="112" y="53" width="64" height="14" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2"/>
+      <rect x="96" y="77" width="46" height="14" rx="5" fill="#e0f2fe" stroke="#0ea5e9" stroke-width="1.2"/>
+    </svg>
+  `,
+  events: `
+    <svg class="w-56 h-32" viewBox="0 0 240 120" fill="none">
+      <rect x="44" y="22" width="152" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+      <rect x="56" y="34" width="128" height="14" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+      <circle cx="65" cy="41" r="3" fill="#10b981"/>
+      <rect x="74" y="39" width="44" height="4" rx="2" fill="#0f172a"/>
+      <rect x="150" y="38" width="26" height="6" rx="3" fill="#d1fae5"/>
+      <rect x="56" y="54" width="128" height="14" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+      <circle cx="65" cy="61" r="3" fill="#f59e0b"/>
+      <rect x="74" y="59" width="52" height="4" rx="2" fill="#334155"/>
+      <rect x="150" y="58" width="26" height="6" rx="3" fill="#fef3c7"/>
+      <rect x="56" y="74" width="128" height="14" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+      <circle cx="65" cy="81" r="3" fill="#6366f1"/>
+      <rect x="74" y="79" width="38" height="4" rx="2" fill="#64748b"/>
+      <rect x="150" y="78" width="26" height="6" rx="3" fill="#ede9fe"/>
+    </svg>
   `
 };
 
@@ -344,7 +395,7 @@ const apps = [
     title: 'Calendar',
     status: 'Active',
     description: 'Interactive marketing calendar across Year, Month, Week, and Day views for Campaigns, Events, and Content.',
-    illustration: illustrations.channels,
+    illustration: illustrations.calendar,
     actionType: 'open'
   },
   {
@@ -353,7 +404,7 @@ const apps = [
     title: 'Timeline',
     status: 'Active',
     description: 'Interactive marketing timeline across campaigns, events, content, and milestones by year, quarter, or month.',
-    illustration: illustrations.channels,
+    illustration: illustrations.timeline,
     actionType: 'open'
   },
   {
@@ -362,7 +413,7 @@ const apps = [
     title: 'Events',
     status: 'Active',
     description: 'Interactive event tracker with contacts, locations, times, statuses, and custom columns.',
-    illustration: illustrations.channels,
+    illustration: illustrations.events,
     actionType: 'open'
   },
   {
@@ -425,8 +476,9 @@ function toggleSidebar() {
     brandBtn.classList.add('hidden');
     navWrap.classList.remove('p-3');
     navWrap.classList.add('p-2');
-    footerRow.classList.remove('px-2.5', 'justify-between');
-    footerRow.classList.add('px-0', 'justify-center');
+    footerRow.classList.remove('px-2', 'justify-between');
+    footerRow.classList.add('px-0', 'flex-col', 'justify-center', 'gap-1.5');
+    footerRow.querySelector(':scope > div')?.classList.add('flex-col');
     toggleBtn.title = 'Expand sidebar';
     toggleIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>';
   } else {
@@ -439,8 +491,9 @@ function toggleSidebar() {
     brandBtn.classList.remove('hidden');
     navWrap.classList.remove('p-2');
     navWrap.classList.add('p-3');
-    footerRow.classList.remove('px-0', 'justify-center');
-    footerRow.classList.add('px-2.5', 'justify-between');
+    footerRow.classList.remove('px-0', 'flex-col', 'justify-center', 'gap-1.5');
+    footerRow.classList.add('px-2', 'justify-between');
+    footerRow.querySelector(':scope > div')?.classList.remove('flex-col');
     toggleBtn.title = 'Collapse sidebar';
     toggleIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>';
   }
@@ -657,7 +710,6 @@ function renderSidebarAppItem(app) {
       class="side-app-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition-colors text-left"
     >
       <span class="truncate">${app.title}</span>
-      ${app.status === 'Active' ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>' : ''}
     </button>
   `;
 }
@@ -707,10 +759,10 @@ function renderSidebarApps() {
       `;
     }
     return `
-      <div class="space-y-0.5 pt-1.5">
+      <div class="space-y-0.5 pt-1">
         <div class="w-full flex items-center justify-between px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 transition-colors">
           <button onclick="openAppGroup(${grp.id})" class="truncate text-left flex-1">${grp.name}</button>
-          <button onclick="toggleAppGroupCollapse(${grp.id})" class="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0 pl-1">
+          <button onclick="toggleAppGroupCollapse(${grp.id})" aria-label="Toggle ${grp.name}" class="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0 pl-1">
             <span class="tabular-nums">${grpApps.length}</span>
             <svg class="w-3 h-3 transition-transform ${grp.collapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -737,35 +789,48 @@ function renderSidebarApps() {
 }
 
 function renderGroupCardHtml(grp, grpApps) {
-  const previewTiles = grpApps.slice(0, 4).map(a => `
-    <div class="px-2.5 py-2 rounded-lg bg-white border border-slate-200/80 flex items-center justify-between gap-2 shadow-2xs">
-      <span class="text-[11px] font-medium text-slate-700 truncate">${a.title}</span>
-      ${a.status === 'Active' ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>' : '<span class="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0"></span>'}
-    </div>
+  const shownApps = grpApps.slice(0, 4);
+  const extraCount = Math.max(0, grpApps.length - shownApps.length);
+  const previewTiles = shownApps.map(a => `
+    <button
+      type="button"
+      onclick="event.stopPropagation(); openApp('${a.id}')"
+      class="px-3 py-2 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 hover:shadow-xs flex items-center justify-between gap-2 transition-all text-left group/tile"
+    >
+      <span class="text-[11px] font-medium text-slate-700 group-hover/tile:text-slate-900 truncate">${a.title}</span>
+      <svg class="w-3 h-3 text-slate-300 group-hover/tile:text-slate-600 shrink-0 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+      </svg>
+    </button>
   `).join('');
 
   const illustrationHtml = grpApps.length > 0
-    ? `<div class="w-full grid grid-cols-2 gap-2">${previewTiles}</div>`
+    ? `<div class="w-full space-y-2">
+         <div class="w-full grid ${grpApps.length === 1 ? 'grid-cols-1 max-w-[240px] mx-auto' : 'grid-cols-2'} gap-2">${previewTiles}</div>
+         ${extraCount > 0 ? `<div class="text-center"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/90 border border-slate-200/80 text-slate-500">+${extraCount} more module${extraCount === 1 ? '' : 's'}</span></div>` : ''}
+       </div>`
     : `<div class="text-xs text-slate-400">Empty group</div>`;
 
-  const desc = grpApps.length > 0
-    ? `Includes ${grpApps.map(a => a.title).join(', ')}.`
-    : 'No apps assigned yet. Click Edit to add apps to this group.';
+  const desc = grpApps.length === 1 && grpApps[0]?.description
+    ? grpApps[0].description
+    : (grpApps.length > 0
+        ? `Includes ${grpApps.map(a => a.title).join(', ')}.`
+        : 'No apps assigned yet. Click Edit to add apps to this group.');
 
   return `
-    <article class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden flex flex-col justify-between card-shadow transition-all">
+    <article class="rounded-2xl border border-slate-200/80 hover:border-slate-300/90 bg-white overflow-hidden flex flex-col justify-between card-shadow transition-all">
       <div>
-        <div onclick="openAppGroup(${grp.id})" class="h-44 bg-[#f5f7fa] border-b border-slate-200/60 flex items-center justify-center p-5 cursor-pointer">
+        <div onclick="openAppGroup(${grp.id})" class="h-36 bg-[#f5f7fa] border-b border-slate-200/60 flex items-center justify-center p-4 cursor-pointer">
           ${illustrationHtml}
         </div>
 
-        <div class="p-5 space-y-2.5">
+        <div class="p-5 space-y-2">
           <div class="flex items-start justify-between gap-2">
-            <h2 onclick="openAppGroup(${grp.id})" class="text-[15px] font-bold text-slate-900 cursor-pointer hover:underline underline-offset-2">
+            <h2 onclick="openAppGroup(${grp.id})" class="text-[15px] font-bold tracking-tight text-slate-900 cursor-pointer hover:underline underline-offset-2">
               ${grp.name}
             </h2>
             <div class="flex items-center gap-1.5 shrink-0">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 tabular-nums">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 tabular-nums">
                 ${grpApps.length} app${grpApps.length === 1 ? '' : 's'}
               </span>
             </div>
@@ -777,7 +842,7 @@ function renderGroupCardHtml(grp, grpApps) {
         </div>
       </div>
 
-      <div class="px-5 pb-4 pt-2 flex items-center justify-between gap-2">
+      <div class="px-5 pb-4 pt-1 flex items-center justify-between gap-2">
         ${renderActionMenuHtml(`toggleAppGroupForm(true, ${grp.id})`, `deleteAppGroup(${grp.id})`)}
         <button onclick="openAppGroup(${grp.id})" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0">
           <span>Open</span>
@@ -793,13 +858,14 @@ function renderGroupCardHtml(grp, grpApps) {
 function renderAppCardHtml(app) {
   const badgeStyle = app.status === 'Active'
     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-    : 'bg-slate-100 text-slate-700';
+    : 'bg-slate-100 text-slate-600 border border-slate-200/70';
 
   const groupSelectHtml = appGroups.length > 0
     ? `<select
          onchange="assignAppGroup('${app.id}', this.value)"
          title="Assign group"
-         class="h-7 max-w-[130px] px-2 rounded-md border border-slate-200/80 bg-[#fbfcfd] text-[11px] text-slate-600 focus:outline-none focus:border-slate-400"
+         aria-label="Assign group for ${app.title}"
+         class="h-7 max-w-[140px] px-2 rounded-lg border border-slate-200/80 bg-[#fbfcfd] text-[11px] text-slate-600 focus:outline-none focus:border-slate-400"
        >
          <option value="" ${!app.groupId ? 'selected' : ''}>Ungrouped</option>
          ${appGroups.map(g => `<option value="${g.id}" ${app.groupId === g.id ? 'selected' : ''}>${g.name}</option>`).join('')}
@@ -807,38 +873,29 @@ function renderAppCardHtml(app) {
     : `<span class="text-[11px] text-slate-400 font-medium">App module</span>`;
 
   return `
-    <article class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden flex flex-col justify-between card-shadow transition-all">
+    <article class="rounded-2xl border border-slate-200/80 hover:border-slate-300/90 bg-white overflow-hidden flex flex-col justify-between card-shadow transition-all">
       <div>
-        <div onclick="openApp('${app.id}')" class="h-44 bg-[#f5f7fa] border-b border-slate-200/60 flex items-center justify-center p-4 cursor-pointer">
+        <div onclick="openApp('${app.id}')" class="h-36 bg-[#f5f7fa] border-b border-slate-200/60 flex items-center justify-center p-4 cursor-pointer">
           ${app.illustration}
         </div>
 
-        <div class="p-5 space-y-2.5">
+        <div class="p-5 space-y-2">
           <div class="flex items-start justify-between gap-2">
-            <h2 onclick="openApp('${app.id}')" class="text-[15px] font-bold text-slate-900 cursor-pointer hover:underline underline-offset-2">
+            <h2 onclick="openApp('${app.id}')" class="text-[15px] font-bold tracking-tight text-slate-900 cursor-pointer hover:underline underline-offset-2">
               ${app.title}
             </h2>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${badgeStyle}">
-                ${app.status}
-              </span>
-              <button onclick="openApp('${app.id}')" title="More options" class="w-7 h-7 rounded-full border border-slate-200/80 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-500">
-                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-                  <circle cx="5" cy="12" r="1.6"/>
-                  <circle cx="12" cy="12" r="1.6"/>
-                  <circle cx="19" cy="12" r="1.6"/>
-                </svg>
-              </button>
-            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${badgeStyle}">
+              ${app.status}
+            </span>
           </div>
 
-          <p class="text-xs text-slate-500 leading-relaxed">
+          <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
             ${app.description}
           </p>
         </div>
       </div>
 
-      <div class="px-5 pb-4 pt-2 flex items-center justify-between gap-2">
+      <div class="px-5 pb-4 pt-1 flex items-center justify-between gap-2">
         ${groupSelectHtml}
         <button onclick="openApp('${app.id}')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0">
           <span>Open</span>
@@ -2499,51 +2556,51 @@ function renderHomeOverview() {
 
   root.innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div onclick="openApp('traffic')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-slate-500">Traffic (30d)</span>
+      <div onclick="openApp('traffic')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Traffic (30d)</span>
           <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${trafficRec?.hasEvents ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${trafficRec?.hasEvents ? 'Live' : 'Tracker'}</span>
         </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${visitsVal}</div>
-        <div class="text-[11px] text-slate-400 mt-1 truncate">${uniqueVal} · ${escHomeHtml(dom)}</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${visitsVal}</div>
+        <div class="text-[11px] text-slate-400 mt-1.5 truncate">${uniqueVal} · ${escHomeHtml(dom)}</div>
       </div>
 
-      <div onclick="openApp('budget')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-slate-500">Spend (${budgetYear})</span>
+      <div onclick="openApp('budget')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Spend (${budgetYear})</span>
           <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 tabular-nums">${utilPct}% used</span>
         </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${fmtMoney(totalActual)}</div>
-        <div class="text-[11px] text-slate-400 mt-1">${fmtMoney(remainingBudget)} remaining</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${fmtMoney(totalActual)}</div>
+        <div class="text-[11px] text-slate-400 mt-1.5">${fmtMoney(remainingBudget)} remaining</div>
       </div>
 
-      <div onclick="openApp('leads')" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-slate-500">Active Leads</span>
+      <div onclick="openApp('leads')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Active Leads</span>
           <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">${wonLeads.length} won</span>
         </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${activeLeads.length}</div>
-        <div class="text-[11px] text-slate-400 mt-1">${fmtMoney(totalPipelineVal)} pipeline</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${activeLeads.length}</div>
+        <div class="text-[11px] text-slate-400 mt-1.5">${fmtMoney(totalPipelineVal)} pipeline</div>
       </div>
 
-      <div onclick="openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('catcher');" class="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-colors">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-slate-500">Tracked Keywords</span>
+      <div onclick="openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('catcher');" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Tracked Keywords</span>
           <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 tabular-nums">${kwYes} covered</span>
         </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${kwList.length}</div>
-        <div class="text-[11px] text-slate-400 mt-1">${kwUpdate} needs update · ${kwNo} missing</div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${kwList.length}</div>
+        <div class="text-[11px] text-slate-400 mt-1.5">${kwUpdate} needs update · ${kwNo} missing</div>
       </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
           <div>
             <h2 class="text-sm font-semibold text-slate-900">Channels &amp; Spend (${budgetYear})</h2>
             <p class="text-[11px] text-slate-500 mt-0.5">Planned vs actual spend across active marketing channels</p>
           </div>
-          <button type="button" onclick="openApp('channels')" class="text-xs font-medium text-slate-600 hover:text-slate-900">Open Channels →</button>
+          <button type="button" onclick="openApp('channels')" class="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">Open Channels →</button>
         </div>
         ${channelRows.length ? `
           <div class="overflow-x-auto">
@@ -2567,8 +2624,8 @@ function renderHomeOverview() {
                           <span>${escHomeHtml(c.name)}</span>
                         </span>
                       </td>
-                      <td class="py-3 px-4 text-right text-slate-500 tabular-nums">${fmtMoney(c.planned)}</td>
-                      <td class="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums">${fmtMoney(c.actual)}</td>
+                      <td class="py-3 px-4 text-right text-slate-500 tabular-nums whitespace-nowrap">${fmtMoney(c.planned)}</td>
+                      <td class="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">${fmtMoney(c.actual)}</td>
                       <td class="py-3 px-5 text-right text-slate-600 tabular-nums">${chLeads}</td>
                     </tr>
                   `;
@@ -2576,7 +2633,16 @@ function renderHomeOverview() {
               </tbody>
             </table>
           </div>
-        ` : `<div class="p-8 text-center text-xs text-slate-400">No channel budgets configured for ${budgetYear}.</div>`}
+        ` : `
+          <div class="flex-1 p-10 flex flex-col items-center justify-center text-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="text-xs font-semibold text-slate-800">No channel budgets configured for ${budgetYear}</div>
+            <p class="text-[11px] text-slate-500 max-w-xs">Allocate your annual marketing budget across channels to track planned vs actual spend here.</p>
+            <button type="button" onclick="openApp('budget')" class="mt-1 h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Configure Budget →</button>
+          </div>
+        `}
       </div>
 
       <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
@@ -3795,8 +3861,8 @@ function syncHubBarTabs(barId, prefix, tabs, activeTab) {
     const btn = document.getElementById(`${prefix}${t}`);
     if (btn) {
       btn.className = t === activeTab
-        ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
-        : 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
+        ? 'whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
+        : 'whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
     }
   });
 }
@@ -7929,19 +7995,19 @@ function renderChannelsView() {
     const escName = r.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return `
       <tr onclick="openChannelDetail('${escName}')" class="group cursor-pointer hover:bg-slate-50/80 transition-colors">
-        <td class="py-3 px-4">
+        <td class="py-3 px-4 whitespace-nowrap">
           <div class="flex items-center gap-2.5">
             ${renderChannelIconHtml(r.name, 'w-6 h-6', r.color)}
             <span class="font-semibold text-slate-900 group-hover:underline underline-offset-2">${r.name}</span>
           </div>
         </td>
-        <td class="py-3 px-4">
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/70">${r.type || 'Other'}</span>
+        <td class="py-3 px-4 whitespace-nowrap">
+          <span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/70">${r.type || 'Other'}</span>
         </td>
-        <td class="py-3 px-4 text-right tabular-nums font-medium text-slate-900">
+        <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap font-medium text-slate-900">
           ${r.budgetNok > 0 ? `${Math.round(r.budgetNok).toLocaleString('en-US')} kr` : '—'}
         </td>
-        <td class="py-3 px-4">
+        <td class="py-3 px-4 whitespace-nowrap">
           <div class="flex items-center gap-2">
             <div class="w-20 h-1.5 rounded-full bg-slate-100 overflow-hidden">
               <div class="h-full rounded-full" style="width:${budgetShare.toFixed(1)}%; background:${r.color}"></div>
@@ -7949,7 +8015,7 @@ function renderChannelsView() {
             <span class="tabular-nums font-medium text-slate-700">${budgetShare.toFixed(1)}%</span>
           </div>
         </td>
-        <td class="py-3 px-4 text-right tabular-nums font-medium text-slate-900">
+        <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap font-medium text-slate-900">
           ${r.spendNok > 0 ? `${Math.round(r.spendNok).toLocaleString('en-US')} kr` : '—'}
         </td>
         <td class="py-3 px-4">
@@ -8024,8 +8090,8 @@ function setBudgetSubView(sv) {
   document.querySelectorAll('.budget-flow-tab').forEach(btn => {
     const active = btn.getAttribute('data-budget-tab') === sv;
     btn.className = active
-      ? 'budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#0f172a] text-white'
-      : 'budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50';
+      ? 'budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors bg-[#0f172a] text-white shadow-xs'
+      : 'budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70';
   });
 
   const meta = {
@@ -16580,11 +16646,15 @@ function renderClarityInsightsAndDetails(rec, pageObj) {
 
   const devEl = document.getElementById('clarity-device-behavior');
   if (devEl) {
-    const devs = beh.deviceBehavior || siteBeh.deviceBehavior || [
-      { device: 'Desktop', clicks: 0, avgScroll: 0 },
-      { device: 'Mobile', clicks: 0, avgScroll: 0 },
-      { device: 'Tablet', clicks: 0, avgScroll: 0 }
-    ];
+    const devs = (Array.isArray(beh.deviceBehavior) && beh.deviceBehavior.length)
+      ? beh.deviceBehavior
+      : ((Array.isArray(siteBeh.deviceBehavior) && siteBeh.deviceBehavior.length)
+          ? siteBeh.deviceBehavior
+          : [
+              { device: 'Desktop', clicks: 0, avgScroll: 0 },
+              { device: 'Mobile', clicks: 0, avgScroll: 0 },
+              { device: 'Tablet', clicks: 0, avgScroll: 0 }
+            ]);
     devEl.innerHTML = devs.map(d => `
       <div class="rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2 flex items-center justify-between text-xs">
         <span class="font-medium text-slate-800">${d.device}</span>
@@ -23256,19 +23326,22 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
                     ${laneItems.map(item => {
                       const isSelected = selectedEntry && selectedEntry.id === item.id;
                       const cls = barColors[item.kind] || barColors.campaigns;
+                      const isNarrow = item.spanCols <= 1 && gridColsCount >= 10;
+                      const tooltipText = `${item.title} (${item.dateLabel} · ${item.status})`;
                       return `
                         <div class="relative z-10 grid items-center px-1" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
-                          <div style="grid-column: ${item.startCol} / span ${item.spanCols};" class="px-1">
+                          <div style="grid-column: ${item.startCol} / span ${item.spanCols};" class="px-1 min-w-0">
                             <button
                               type="button"
+                              title="${escHomeHtml(tooltipText)}"
                               onclick="timelineState.selectedId='${escHomeHtml(item.id)}';${rerenderCall}"
-                              class="w-full text-left px-3 py-1.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 transition-all ${cls} ${isSelected ? 'ring-2 ring-sky-500 ring-offset-1' : 'hover:opacity-95'}"
+                              class="w-full overflow-hidden text-left ${isNarrow ? 'px-2 py-1.5' : 'px-3 py-1.5'} rounded-xl border text-[11px] flex items-center justify-between gap-1.5 transition-all ${cls} ${isSelected ? 'ring-2 ring-sky-500 ring-offset-1' : 'hover:opacity-95'}"
                             >
-                              <div class="min-w-0">
-                                <div class="font-semibold truncate">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</div>
-                                <div class="text-[10px] opacity-75 truncate">${escHomeHtml(item.dateLabel)}</div>
+                              <div class="min-w-0 flex-1">
+                                <div class="font-semibold truncate leading-tight">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</div>
+                                <div class="text-[10px] opacity-75 truncate leading-tight mt-0.5">${escHomeHtml(item.dateLabel)}</div>
                               </div>
-                              <span class="text-[10px] font-medium opacity-80 shrink-0">${escHomeHtml(item.status)}</span>
+                              ${isNarrow ? '' : `<span class="text-[10px] font-medium opacity-80 shrink-0">${escHomeHtml(item.status)}</span>`}
                             </button>
                           </div>
                         </div>
@@ -23742,12 +23815,12 @@ function renderCalendarView() {
           <h2 id="cal-period-label" class="text-base sm:text-lg font-bold tracking-tight text-slate-900 pl-1">${escHomeHtml(periodLabel)}</h2>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="relative">
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:flex-initial">
             <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
-            <input id="cal-search-input" type="text" value="${escHomeHtml(calendarViewState.searchQuery || '')}" oninput="setCalendarSearch(this.value)" placeholder="Filter events..." class="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-40 sm:w-48" />
+            <input id="cal-search-input" type="text" value="${escHomeHtml(calendarViewState.searchQuery || '')}" oninput="setCalendarSearch(this.value)" placeholder="Filter events..." class="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-full sm:w-48" />
           </div>
-          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium">
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium shrink-0">
             ${[
               ['year', 'Year'],
               ['month', 'Month'],
@@ -23850,14 +23923,23 @@ function renderCalendarView() {
       const overflow = dayEvs.length - visibleEvs.length;
 
       cellsHtml.push(`
-        <div onclick="openCalendarEventModal(null, '${iso}')" class="group min-h-[112px] p-2 border-b border-r border-slate-100 transition-colors cursor-pointer ${inMonth ? 'bg-white hover:bg-slate-50/70' : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/50'}">
-          <div class="flex items-center justify-between mb-1.5">
-            <button type="button" onclick="event.stopPropagation();drillCalendarToDay('${iso}')" class="w-6 h-6 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums transition-colors ${isToday ? 'bg-[#0f172a] text-white' : (inMonth ? 'text-slate-700 hover:bg-slate-200/70' : 'text-slate-400 hover:bg-slate-200/50')}">
+        <div onclick="openCalendarEventModal(null, '${iso}')" class="group min-h-[68px] sm:min-h-[112px] p-1 sm:p-2 border-b border-r border-slate-100 transition-colors cursor-pointer min-w-0 ${inMonth ? 'bg-white hover:bg-slate-50/70' : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/50'}">
+          <div class="flex items-center justify-center sm:justify-between mb-1 sm:mb-1.5">
+            <button type="button" onclick="event.stopPropagation();drillCalendarToDay('${iso}')" class="w-6 h-6 shrink-0 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums transition-colors ${isToday ? 'bg-[#0f172a] text-white' : (inMonth ? 'text-slate-700 hover:bg-slate-200/70' : 'text-slate-400 hover:bg-slate-200/50')}">
               ${cellDate.getDate()}
             </button>
-            <span class="opacity-0 group-hover:opacity-100 text-[10px] font-medium text-slate-400 hover:text-slate-700 px-1 transition-opacity">+</span>
+            <span class="hidden sm:inline opacity-0 group-hover:opacity-100 text-[10px] font-medium text-slate-400 hover:text-slate-700 px-1 transition-opacity">+</span>
           </div>
-          <div class="space-y-1">
+          ${dayEvs.length ? `
+            <div onclick="event.stopPropagation();drillCalendarToDay('${iso}')" class="flex sm:hidden flex-wrap items-center justify-center gap-1 pt-1">
+              ${dayEvs.slice(0, 3).map(ev => {
+                const st = getCalendarCategoryStyle(ev.category);
+                return `<span title="${escHomeHtml(ev.title)}" class="w-2 h-2 rounded-full ${st.dot}"></span>`;
+              }).join('')}
+              ${dayEvs.length > 3 ? `<span class="text-[9px] font-semibold text-slate-500">+${dayEvs.length - 3}</span>` : ''}
+            </div>
+          ` : ''}
+          <div class="hidden sm:block space-y-1">
             ${visibleEvs.map(ev => {
               const st = getCalendarCategoryStyle(ev.category);
               return `

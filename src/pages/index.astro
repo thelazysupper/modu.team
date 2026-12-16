@@ -111,8 +111,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
         <button
           id="login-submit-btn"
-          type="button"
-          onclick="handleLogin(event)"
+          type="submit"
           class="w-full h-9 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors"
         >
           Sign in
@@ -149,119 +148,137 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <span id="mobile-brand-name" class="text-sm font-semibold tracking-tight text-slate-900 truncate">Modu</span>
         </button>
       </div>
+      <button type="button" onclick="toggleQuickJump(true)" aria-label="Quick jump search" class="h-8 px-2.5 rounded-lg border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 text-xs transition-colors shrink-0">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+        <span>Jump</span>
+      </button>
     </header>
 
     <!-- LEFT SIDEBAR -->
-    <aside id="app-sidebar" class="fixed top-0 left-0 h-screen w-72 max-w-[82vw] md:w-60 z-50 md:z-30 -translate-x-full md:translate-x-0 shrink-0 bg-white border-r border-slate-200/70 flex flex-col justify-between overflow-y-auto transition-all duration-200">
-      <div>
-        <div id="sidebar-brand-header" class="h-14 px-4 border-b border-slate-200/70 flex items-center justify-between gap-2">
-          <button onclick="openHub()" id="sidebar-brand-btn" class="flex items-center gap-2.5 text-left focus:outline-none min-w-0">
-            <div id="sidebar-brand-logo-wrap" class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 overflow-hidden">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
-                <rect x="2" y="2" width="5" height="5" rx="1"/>
-                <rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/>
-                <rect x="2" y="9" width="5" height="5" rx="1" opacity="0.5"/>
-                <rect x="9" y="9" width="5" height="5" rx="1"/>
-              </svg>
-            </div>
-            <span id="sidebar-brand-name" class="sidebar-label text-sm font-semibold tracking-tight text-slate-900 truncate">Modu</span>
+    <aside id="app-sidebar" class="fixed top-0 left-0 h-screen w-72 max-w-[82vw] md:w-60 z-50 md:z-30 -translate-x-full md:translate-x-0 shrink-0 bg-white border-r border-slate-200/75 flex flex-col overflow-hidden transition-all duration-200">
+      <div id="sidebar-brand-header" class="h-14 px-4 border-b border-slate-200/70 flex items-center justify-between gap-2 shrink-0">
+        <button onclick="openHub()" id="sidebar-brand-btn" class="flex items-center gap-2.5 text-left focus:outline-none min-w-0">
+          <div id="sidebar-brand-logo-wrap" class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 overflow-hidden">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
+              <rect x="2" y="2" width="5" height="5" rx="1"/>
+              <rect x="9" y="2" width="5" height="5" rx="1" opacity="0.5"/>
+              <rect x="2" y="9" width="5" height="5" rx="1" opacity="0.5"/>
+              <rect x="9" y="9" width="5" height="5" rx="1"/>
+            </svg>
+          </div>
+          <span id="sidebar-brand-name" class="sidebar-label text-sm font-semibold tracking-tight text-slate-900 truncate">Modu</span>
+        </button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button
+            id="mobile-sidebar-close-btn"
+            type="button"
+            onclick="toggleMobileSidebar(false)"
+            title="Close menu"
+            aria-label="Close navigation menu"
+            class="md:hidden w-7 h-7 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
           </button>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button
-              id="mobile-sidebar-close-btn"
-              type="button"
-              onclick="toggleMobileSidebar(false)"
-              title="Close menu"
-              aria-label="Close navigation menu"
-              class="md:hidden w-7 h-7 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-              </svg>
-            </button>
-            <button
-              id="sidebar-toggle-btn"
-              onclick="toggleSidebar()"
-              title="Collapse sidebar"
-              class="hidden md:flex w-7 h-7 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 items-center justify-center transition-colors"
-            >
-              <svg id="sidebar-toggle-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div id="sidebar-nav-wrap" class="p-3 space-y-5">
-          <div class="space-y-0.5">
-            <div class="sidebar-label px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              Menu
-            </div>
-            <button onclick="openHome()" id="nav-home" title="Home" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-                </svg>
-                <span class="sidebar-label">Home</span>
-              </span>
-            </button>
-            <button onclick="openHub()" id="nav-hub" title="Apps" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-100 text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <rect x="3" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/>
-                  <rect x="14" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/>
-                  <rect x="3" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/>
-                  <rect x="14" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/>
-                </svg>
-                <span class="sidebar-label">Apps</span>
-              </span>
-              <span id="sidebar-app-count" class="sidebar-label text-[11px] text-slate-500">8</span>
-            </button>
-            <button onclick="openAppGroup(4)" id="nav-company" title="Company" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                </svg>
-                <span class="sidebar-label">Company</span>
-              </span>
-            </button>
-            <button onclick="openAppGroup(1)" id="nav-marketing" title="Marketing" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
-                </svg>
-                <span class="sidebar-label">Marketing</span>
-              </span>
-            </button>
-            <button onclick="openAppGroup(2)" id="nav-crm" title="CRM" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-                </svg>
-                <span class="sidebar-label">CRM</span>
-              </span>
-            </button>
-            <button onclick="openApp('notes')" id="nav-notes" title="Notes" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-              <span class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                </svg>
-                <span class="sidebar-label">Notes</span>
-              </span>
-            </button>
-          </div>
-
-          <div class="space-y-0.5 pt-3 border-t border-slate-200/70">
-            <div class="sidebar-label px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              Apps
-            </div>
-            <div id="sidebar-apps-list" class="space-y-0.5"></div>
-          </div>
+          <button
+            id="sidebar-toggle-btn"
+            onclick="toggleSidebar()"
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+            class="hidden md:flex w-7 h-7 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 items-center justify-center transition-colors"
+          >
+            <svg id="sidebar-toggle-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <div class="p-3 border-t border-slate-200/70 space-y-2">
+      <div id="sidebar-nav-wrap" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
+        <button
+          type="button"
+          onclick="toggleQuickJump(true)"
+          title="Quick jump (⌘K)"
+          class="w-full h-8 px-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/80 hover:border-slate-300/80 text-slate-500 hover:text-slate-800 flex items-center justify-between gap-2 text-xs transition-colors"
+        >
+          <span class="flex items-center gap-2 min-w-0">
+            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
+            </svg>
+            <span class="sidebar-label truncate text-[11px]">Quick jump...</span>
+          </span>
+          <kbd class="sidebar-label font-sans text-[10px] font-medium px-1.5 py-0.5 rounded bg-white border border-slate-200/80 text-slate-400 shrink-0">⌘K</kbd>
+        </button>
+
+        <div class="space-y-0.5">
+          <div class="sidebar-label px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            Workspace
+          </div>
+          <button onclick="openHome()" id="nav-home" title="Home" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+              </svg>
+              <span class="sidebar-label">Home</span>
+            </span>
+          </button>
+          <button onclick="openHub()" id="nav-hub" title="Apps" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/>
+              </svg>
+              <span class="sidebar-label">Apps</span>
+            </span>
+            <span id="sidebar-app-count" class="sidebar-label text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-600">8</span>
+          </button>
+          <button onclick="openAppGroup(4)" id="nav-company" title="Company" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+              </svg>
+              <span class="sidebar-label">Company</span>
+            </span>
+          </button>
+          <button onclick="openAppGroup(1)" id="nav-marketing" title="Marketing" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+              </svg>
+              <span class="sidebar-label">Marketing</span>
+            </span>
+          </button>
+          <button onclick="openAppGroup(2)" id="nav-crm" title="CRM" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+              <span class="sidebar-label">CRM</span>
+            </span>
+          </button>
+          <button onclick="openApp('notes')" id="nav-notes" title="Notes" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+              <span class="sidebar-label">Notes</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="space-y-0.5 pt-3 border-t border-slate-200/70">
+          <div class="sidebar-label px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            Modules
+          </div>
+          <div id="sidebar-apps-list" class="space-y-0.5"></div>
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-slate-200/70 bg-white space-y-2 shrink-0">
         <div class="space-y-0.5">
           <button onclick="openSection('wishlist')" id="nav-wishlist" title="Wishlist" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
             <span class="flex items-center gap-2.5">
@@ -280,18 +297,18 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </span>
           </button>
         </div>
-        <div id="sidebar-footer-row" class="px-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-500 flex items-center justify-between gap-2">
+        <div id="sidebar-footer-row" class="px-2 pt-2 border-t border-slate-200/60 text-[11px] text-slate-500 flex items-center justify-between gap-2">
           <button type="button" onclick="openSection('settings', 'account')" title="Profile Settings" class="flex items-center gap-2 min-w-0 text-left hover:text-slate-900 transition-colors">
             <span id="sidebar-user-avatar" class="w-6 h-6 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0 overflow-hidden">A</span>
             <span id="sidebar-user-name" class="sidebar-label truncate font-medium text-slate-700">Account</span>
           </button>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="theme-toggle-btn" type="button" onclick="toggleDarkMode()" title="Toggle dark mode" aria-label="Toggle dark mode" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors">
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="theme-toggle-btn" type="button" onclick="toggleDarkMode()" title="Toggle dark mode" aria-label="Toggle dark mode" class="w-7 h-7 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors">
               <svg id="theme-toggle-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
               </svg>
             </button>
-            <button type="button" onclick="handleLogout()" title="Sign out" aria-label="Sign out" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 inline-flex items-center justify-center transition-colors">
+            <button type="button" onclick="handleLogout()" title="Sign out" aria-label="Sign out" class="w-7 h-7 rounded-lg border border-slate-200/80 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 inline-flex items-center justify-center transition-colors">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
               </svg>
@@ -302,14 +319,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
     </aside>
 
     <!-- MAIN CONTENT -->
-    <main id="app-main" class="flex-1 min-w-0 bg-[#f7f8fa] p-6 lg:p-8 md:ml-60 transition-all duration-200">
+    <main id="app-main" class="flex-1 min-w-0 bg-[#f8f9fb] p-4 sm:p-6 lg:p-8 md:ml-60 transition-all duration-200">
 
       <!-- GLOBAL TOP-RIGHT YEAR SELECTOR -->
-      <div id="global-year-bar" class="sticky top-3 z-30 max-w-6xl mx-auto flex justify-end mb-2 pointer-events-none">
-        <div class="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-sm shadow-sm text-xs">
+      <div id="global-year-bar" class="sticky top-16 md:top-3 z-20 max-w-6xl mx-auto flex justify-end mb-3 pointer-events-none">
+        <div class="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-sm shadow-xs hover:border-slate-300 transition-colors text-xs">
           <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
           </svg>
+          <span class="hidden sm:inline text-[11px] font-medium text-slate-400">Year</span>
           <select id="global-year-select" onchange="setGlobalWorkspaceYear(this.value, this)" aria-label="Workspace Year" title="Workspace Year" class="bg-transparent font-semibold text-slate-900 focus:outline-none cursor-pointer pr-1">
             <option value="2025">2025</option>
             <option value="2026" selected>2026</option>
@@ -493,67 +511,47 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       </section>
 
       <!-- UNIFIED COMPANY HUB BAR -->
-      <div id="company-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-          <button type="button" id="co-hub-tab-company-profile" onclick="switchCompanyHubTab('company-profile')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Profile</button>
-          <button type="button" id="co-hub-tab-company-pricing" onclick="switchCompanyHubTab('company-pricing')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Pricing &amp; Packages</button>
-          <button type="button" id="co-hub-tab-company-brand" onclick="switchCompanyHubTab('company-brand')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Brand Guide</button>
-          <button type="button" id="co-hub-tab-company-icp" onclick="switchCompanyHubTab('company-icp')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">ICP</button>
+      <div id="company-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="co-hub-tab-company-profile" onclick="switchCompanyHubTab('company-profile')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Profile</button>
+          <button type="button" id="co-hub-tab-company-pricing" onclick="switchCompanyHubTab('company-pricing')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Pricing &amp; Packages</button>
+          <button type="button" id="co-hub-tab-company-brand" onclick="switchCompanyHubTab('company-brand')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Brand Guide</button>
+          <button type="button" id="co-hub-tab-company-icp" onclick="switchCompanyHubTab('company-icp')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">ICP</button>
         </div>
-        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
-          <span>Quick jump</span>
-          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
-        </button>
       </div>
 
       <!-- UNIFIED CHANNELS & PERFORMANCE HUB BAR -->
-      <div id="channels-hub-bar" class="hidden flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Channels &amp; Share</button>
-          <button type="button" id="ch-hub-tab-reports" onclick="switchChannelsHubTab('reports')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Reports &amp; KPIs</button>
-          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget Planner</button>
+      <div id="channels-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Channels &amp; Share</button>
+          <button type="button" id="ch-hub-tab-reports" onclick="switchChannelsHubTab('reports')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Reports &amp; KPIs</button>
+          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget Planner</button>
         </div>
-        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
-          <span>Quick jump</span>
-          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
-        </button>
       </div>
 
       <!-- UNIFIED PIPELINE HUB BAR -->
-      <div id="pipeline-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-          <button type="button" id="pl-hub-tab-leads" onclick="switchPipelineHubTab('leads')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Leads Board</button>
-          <button type="button" id="pl-hub-tab-intent" onclick="switchPipelineHubTab('intent')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Buyer Intent</button>
+      <div id="pipeline-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="pl-hub-tab-leads" onclick="switchPipelineHubTab('leads')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Leads Board</button>
+          <button type="button" id="pl-hub-tab-intent" onclick="switchPipelineHubTab('intent')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Buyer Intent</button>
         </div>
-        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
-          <span>Quick jump</span>
-          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
-        </button>
       </div>
 
       <!-- UNIFIED SEARCH & GROWTH HUB BAR -->
-      <div id="search-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-          <button type="button" id="sh-hub-tab-seo-audit" onclick="switchSearchHubTab('seo-audit')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">SEO</button>
-          <button type="button" id="sh-hub-tab-aeo-seo" onclick="switchSearchHubTab('aeo-seo')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">AEO</button>
+      <div id="search-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="sh-hub-tab-seo-audit" onclick="switchSearchHubTab('seo-audit')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">SEO</button>
+          <button type="button" id="sh-hub-tab-aeo-seo" onclick="switchSearchHubTab('aeo-seo')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">AEO</button>
         </div>
-        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
-          <span>Quick jump</span>
-          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
-        </button>
       </div>
 
       <!-- UNIFIED WEB & UX HUB BAR -->
-      <div id="web-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-          <button type="button" id="wb-hub-tab-traffic" onclick="switchWebHubTab('traffic')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Traffic</button>
-          <button type="button" id="wb-hub-tab-clarity" onclick="switchWebHubTab('clarity')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Clarity</button>
-          <button type="button" id="wb-hub-tab-ux-improvements" onclick="switchWebHubTab('ux-improvements')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">UX Improvements</button>
+      <div id="web-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="wb-hub-tab-traffic" onclick="switchWebHubTab('traffic')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Traffic</button>
+          <button type="button" id="wb-hub-tab-clarity" onclick="switchWebHubTab('clarity')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Clarity</button>
+          <button type="button" id="wb-hub-tab-ux-improvements" onclick="switchWebHubTab('ux-improvements')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">UX Improvements</button>
         </div>
-        <button type="button" onclick="toggleQuickJump(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] text-slate-400 hover:text-slate-700 transition-colors">
-          <span>Quick jump</span>
-          <kbd class="font-sans text-[10px] px-1 rounded bg-slate-100 text-slate-500">⌘K</kbd>
-        </button>
       </div>
 
       <!-- VIEW 2: CHANNELS APP -->
@@ -1015,13 +1013,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
             <button
               onclick="toggleBudgetForm(true)"
-              title="Add Budget"
-              aria-label="Add Budget"
-              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
+              title="Add Channel Budget"
+              aria-label="Add Channel Budget"
+              class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
               </svg>
+              <span class="hidden sm:inline">Add Budget</span>
             </button>
           </div>
         </div>
@@ -1038,13 +1037,13 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-budget-tab="summary" onclick="setBudgetSubView('summary')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#0f172a] text-white">Summary</button>
-          <button type="button" data-budget-tab="total" onclick="setBudgetSubView('total')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Total Budget</button>
-          <button type="button" data-budget-tab="allocated" onclick="setBudgetSubView('allocated')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Allocated</button>
-          <button type="button" data-budget-tab="actual" onclick="setBudgetSubView('actual')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Actual</button>
-          <button type="button" data-budget-tab="variance" onclick="setBudgetSubView('variance')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Variance</button>
-          <button type="button" data-budget-tab="hypothesis" onclick="setBudgetSubView('hypothesis')" class="budget-flow-tab h-8 px-3 rounded-lg text-xs font-medium transition-colors bg-[#fbfcfd] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50">Hypothesis</button>
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" data-budget-tab="summary" onclick="setBudgetSubView('summary')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors bg-[#0f172a] text-white shadow-xs">Summary</button>
+          <button type="button" data-budget-tab="total" onclick="setBudgetSubView('total')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Total Budget</button>
+          <button type="button" data-budget-tab="allocated" onclick="setBudgetSubView('allocated')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Allocated</button>
+          <button type="button" data-budget-tab="actual" onclick="setBudgetSubView('actual')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Actual</button>
+          <button type="button" data-budget-tab="variance" onclick="setBudgetSubView('variance')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Variance</button>
+          <button type="button" data-budget-tab="hypothesis" onclick="setBudgetSubView('hypothesis')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Hypothesis</button>
         </div>
 
         <div id="budget-form-panel" class="hidden rounded-2xl border border-slate-200 bg-[#fbfcfd] p-5 space-y-4 animate-fade">
@@ -3229,10 +3228,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <!-- MAIN CLARITY SECTIONS WRAP -->
         <div id="clarity-main-wrap" class="space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs card-shadow">
-              <button type="button" data-clarity-tab="overview" onclick="switchClarityTab('overview')" class="px-3.5 py-1.5 rounded-lg font-medium bg-[#0f172a] text-white">Overview &amp; Pages</button>
-              <button type="button" data-clarity-tab="insights" onclick="switchClarityTab('insights')" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900">Insights &amp; Funnel</button>
-              <button type="button" data-clarity-tab="events" onclick="switchClarityTab('events')" class="px-3.5 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900">Events Feed</button>
+            <div class="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-xl border border-slate-200/80 bg-white p-1 text-xs card-shadow">
+              <button type="button" data-clarity-tab="overview" onclick="switchClarityTab('overview')" class="whitespace-nowrap px-3.5 py-1.5 rounded-lg font-medium bg-[#0f172a] text-white">Overview &amp; Pages</button>
+              <button type="button" data-clarity-tab="insights" onclick="switchClarityTab('insights')" class="whitespace-nowrap px-3.5 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900">Insights &amp; Funnel</button>
+              <button type="button" data-clarity-tab="events" onclick="switchClarityTab('events')" class="whitespace-nowrap px-3.5 py-1.5 rounded-lg font-medium text-slate-600 hover:text-slate-900">Events Feed</button>
             </div>
             <button type="button" onclick="openClarityHeatmapPage()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
               <span>Open Live Heatmap →</span>
@@ -3244,23 +3243,29 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
                 <div class="text-xs font-medium text-slate-500">Tracked Clicks</div>
-                <div id="clarity-kpi-clicks" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</div>
+                <div id="clarity-kpi-clicks" class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">0</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
                 <div class="text-xs font-medium text-slate-500">Avg. Scroll Depth</div>
-                <div id="clarity-kpi-scroll" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0%</div>
-              </div>
-              <div class="rounded-2xl border border-rose-200/70 bg-rose-50/40 p-4 card-shadow">
-                <div class="text-xs font-medium text-rose-700">Rage Clicks</div>
-                <div id="clarity-kpi-rage" class="text-2xl font-bold text-rose-700 tabular-nums mt-1">0</div>
-              </div>
-              <div class="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-4 card-shadow">
-                <div class="text-xs font-medium text-amber-700">Dead Clicks</div>
-                <div id="clarity-kpi-dead" class="text-2xl font-bold text-amber-700 tabular-nums mt-1">0</div>
+                <div id="clarity-kpi-scroll" class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">0%</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-medium text-slate-500">Rage Clicks</span>
+                  <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                </div>
+                <div id="clarity-kpi-rage" class="text-2xl font-bold text-rose-600 tabular-nums mt-1.5">0</div>
+              </div>
+              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-medium text-slate-500">Dead Clicks</span>
+                  <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                </div>
+                <div id="clarity-kpi-dead" class="text-2xl font-bold text-amber-600 tabular-nums mt-1.5">0</div>
+              </div>
+              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow col-span-2 lg:col-span-1">
                 <div class="text-xs font-medium text-slate-500">Friction Rate</div>
-                <div id="clarity-kpi-friction" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0%</div>
+                <div id="clarity-kpi-friction" class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">0%</div>
               </div>
             </div>
 
