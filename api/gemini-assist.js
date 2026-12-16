@@ -412,5 +412,44 @@ Return ONLY valid JSON with this exact shape:
     });
   }
 
+  if (action === 'social_insights') {
+    const profileName = String(body.profileName || 'LinkedIn').trim();
+    const platform = String(body.platform || 'linkedin').trim();
+    const summary = body.summary && typeof body.summary === 'object' ? body.summary : {};
+
+    const prompt = `You are a sharp B2B social media strategist analyzing exported ${platform} analytics for "${profileName}".
+Here is the exact aggregated data from the user's uploaded export:
+${JSON.stringify(summary)}
+
+Produce 6 concrete, high-signal Findings & Recommendations cards directly grounded in the numbers above (never invent numbers — cite ONLY numbers present in the data).
+Cover categories such as: Paid (organic vs sponsored efficiency), Trend (first half vs second half / monthly momentum), Format (clicks vs reactions or post types), Content (top posts/spike drivers), Cadence (quietest months or posting rhythm), and Dialog (comments, reposts, conversation rate).
+
+Each card MUST have:
+- "tag": 1-word label (e.g. "Paid", "Trend", "Format", "Content", "Cadence", "Dialog")
+- "tone": "rose" (warning/inefficiency), "amber" (opportunity/gap), or "emerald" (strength/working well)
+- "title": sharp 4-10 word headline takeaway
+- "body": 2-4 crisp sentences citing exact numbers from the data and ending with a clear "Recommendation: ..." sentence.
+
+Return ONLY valid JSON with this exact shape:
+{
+  "findings": [
+    { "tag": "Paid", "tone": "rose", "title": "...", "body": "..." }
+  ]
+}`;
+
+    const result = await runInteraction(prompt, apiKey, false);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+    const parsed = extractJsonBlock(result.text);
+    const findings = Array.isArray(parsed?.findings) ? parsed.findings.slice(0, 6) : [];
+    if (!findings.length) {
+      return res.status(502).json({ ok: false, error: 'Could not parse social insights from Gemini.' });
+    }
+    return res.status(200).json({
+      ok: true,
+      model: result.model,
+      findings
+    });
+  }
+
   return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
 }

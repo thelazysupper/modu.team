@@ -29750,6 +29750,7 @@ async function ingestSocialFile(file) {
 
   profile.lastFileName = fileName;
   profile.lastImportedAt = new Date().toISOString();
+  profile.aiFindings = [];
 
   // Auto-select sensible granularity & range for uploaded dataset
   socialViewUi.range = 'all';
@@ -29781,6 +29782,7 @@ function clearActiveSocialData() {
   if (!profile) return;
   profile.daily = [];
   profile.posts = [];
+  profile.aiFindings = [];
   profile.lastFileName = '';
   profile.lastImportedAt = '';
   persistSocialProfilesLocal();
@@ -30461,6 +30463,9 @@ function renderSocialView() {
       </div>
     </div>
 
+    <!-- Findings & Recommendations (3x2 Strategic Cards) -->
+    ${buildSocialFindingsSectionHtml(profile, filteredDaily, allPosts, totals, bestDow)}
+
     <!-- Bottom Explorer: Top Days / All Posts / Daily Table -->
     <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
@@ -30593,3 +30598,329 @@ function renderSocialView() {
     </div>
   `;
 }
+
+let socialAiFindingsLoading = false;
+
+function computeSocialFindings(profile, filteredDaily, allPosts, totals, bestDow) {
+  const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
+  const monthsFull = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const findings = [];
+
+  // 1. Paid vs Organic Efficiency
+  const sponImp = totals.impressionsSponsored || 0;
+  const sponClicks = filteredDaily.reduce((a, r) => a + (r.clicksSponsored || 0), 0);
+  const orgClicks = filteredDaily.reduce((a, r) => a + (r.clicksOrganic || 0), 0);
+  const sponCtr = sponImp > 0 ? (sponClicks / sponImp) * 100 : 0;
+  const orgCtr = totals.impressionsOrganic > 0 ? (orgClicks / totals.impressionsOrganic) * 100 : 0;
+
+  if (sponImp > 0) {
+    const lowAction = sponCtr < Math.max(0.5, orgCtr * 0.4);
+    findings.push({
+      tag: 'Paid',
+      tone: lowAction ? 'rose' : 'emerald',
+      title: lowAction ? 'Boost campaigns bought impressions, not actions' : 'Sponsored reach is converting into clicks',
+      body: lowAction
+        ? `Sponsored impressions accounted for ${fmt(sponImp)} views (${Math.round((sponImp / Math.max(totals.impressions, 1)) * 100)}% of total), but generated only ${fmt(sponClicks)} clicks (${sponCtr.toFixed(2)}% CTR vs ${orgCtr.toFixed(2)}% organic). Recommendation: shift spend from awareness boosts to website traffic or lead-gen objectives, and promote proven customer stories.`
+        : `Sponsored distribution drove ${fmt(sponImp)} impressions and ${fmt(sponClicks)} clicks (${sponCtr.toFixed(2)}% CTR). Recommendation: continue backing top organic performers with targeted paid budgets and track downstream conversions in Leads.`
+    });
+  } else {
+    const peak = filteredDaily.reduce((b, r) => (r.impressions > (b?.impressions || 0) ? r : b), filteredDaily[0]);
+    findings.push({
+      tag: 'Paid',
+      tone: 'rose',
+      title: '100% organic reach — top posts lack paid amplification',
+      body: `All ${fmt(totals.impressions)} impressions in this period were organic (0 sponsored views). Your best organic spike reached ${fmt(peak?.impressions || 0)} views on ${peak?.date || 'your top day'}. Recommendation: test small targeted boosts on your top 1–2 organic winners with a website-traffic goal instead of broad awareness.`
+    });
+  }
+
+  // 2. Trend (First Half vs Second Half)
+  const mid = Math.max(1, Math.floor(filteredDaily.length / 2));
+  const firstHalf = filteredDaily.slice(0, mid);
+  const secondHalf = filteredDaily.slice(mid);
+  const avgFirst = firstHalf.length ? firstHalf.reduce((a, r) => a + (r.impressions || 0), 0) / firstHalf.length : 0;
+  const avgSecond = secondHalf.length ? secondHalf.reduce((a, r) => a + (r.impressions || 0), 0) / secondHalf.length : 0;
+  const deltaPct = avgFirst > 0 ? Math.round(((avgSecond - avgFirst) / avgFirst) * 100) : 0;
+
+  if (secondHalf.length >= 2 && deltaPct < -10) {
+    findings.push({
+      tag: 'Trend',
+      tone: 'amber',
+      title: 'Average reach softened in the second half',
+      body: `Daily reach averaged ${fmt(avgFirst)} impressions in the first half vs ${fmt(avgSecond)} in the second half (${deltaPct}%). Recommendation: prioritize 1–2 high-craft posts per week built around concrete customer value rather than higher frequency with lower reach.`
+    });
+  } else if (secondHalf.length >= 2 && deltaPct > 10) {
+    findings.push({
+      tag: 'Trend',
+      tone: 'emerald',
+      title: `Reach momentum grew +${deltaPct}% across the period`,
+      body: `Average daily impressions climbed from ${fmt(avgFirst)} in the first half to ${fmt(avgSecond)} in the second half. Recommendation: keep the publishing rhythm that drove this lift and document the winning hooks in Notes so the whole team can repeat them.`
+    });
+  } else {
+    findings.push({
+      tag: 'Trend',
+      tone: 'amber',
+      title: 'Reach is steady, driven by occasional spikes',
+      body: `Average daily reach held around ${fmt(avgFirst)}–${fmt(avgSecond)} impressions across the period (${filteredDaily.length} tracked days). Recommendation: pair consistent weekly updates with 1 flagship story per month to raise your baseline reach.`
+    });
+  }
+
+  // 3. Format (Post Types if present, else Clicks vs Reactions behavior)
+  const typeGroups = new Map();
+  (allPosts || []).forEach(p => {
+    const t = String(p.type || '').trim();
+    if (!t) return;
+    if (!typeGroups.has(t)) typeGroups.set(t, { type: t, count: 0, clicks: 0, imp: 0, react: 0 });
+    const g = typeGroups.get(t);
+    g.count += 1;
+    g.clicks += p.clicks || 0;
+    g.imp += p.impressions || 0;
+    g.react += p.reactions || 0;
+  });
+  const formatList = Array.from(typeGroups.values()).filter(g => g.count >= 1).sort((a, b) => (b.clicks / b.count) - (a.clicks / a.count));
+
+  if (formatList.length >= 2) {
+    const topF = formatList[0];
+    const secF = formatList[1];
+    const topAvgClicks = (topF.clicks / topF.count).toFixed(1);
+    const secAvgClicks = (secF.clicks / secF.count).toFixed(1);
+    findings.push({
+      tag: 'Format',
+      tone: 'emerald',
+      title: `${topF.type} drives clicks, ${secF.type.toLowerCase()} builds awareness`,
+      body: `${topF.type} averaged ${topAvgClicks} clicks per post (${fmt(topF.imp / topF.count)} avg views) compared to ${secAvgClicks} clicks for ${secF.type}. Recommendation: use ${secF.type.toLowerCase()} for brand storytelling and ${topF.type.toLowerCase()} with a clear link when the goal is traffic.`
+    });
+  } else {
+    const totalEng = totals.clicks + totals.reactions + totals.comments + totals.reposts;
+    const clickShare = totalEng > 0 ? Math.round((totals.clicks / totalEng) * 100) : 0;
+    const ctr = totals.impressions > 0 ? ((totals.clicks / totals.impressions) * 100).toFixed(1) : '0.0';
+    findings.push({
+      tag: 'Format',
+      tone: clickShare >= 50 ? 'emerald' : 'amber',
+      title: clickShare >= 50 ? 'Content is effectively driving clicks & traffic' : 'Reactions outpace link clicks',
+      body: clickShare >= 50
+        ? `Clicks made up ${clickShare}% of all engagements (${fmt(totals.clicks)} clicks at ${ctr}% CTR vs ${fmt(totals.reactions)} reactions) — the closest signal to inbound leads. Recommendation: use image/carousel posts with a clear CTA when driving traffic, and native video for brand recall.`
+        : `Posts earned ${fmt(totals.reactions)} reactions but only ${fmt(totals.clicks)} clicks (${ctr}% CTR). Recommendation: add a sharper hook in the first two lines and a clear link/CTA when the goal is website traffic.`
+    });
+  }
+
+  // 4. Content / Top Drivers
+  const sortedByImp = [...filteredDaily].sort((a, b) => (b.impressions || 0) - (a.impressions || 0));
+  const top3 = sortedByImp.slice(0, 3);
+  const top3Sum = top3.reduce((a, r) => a + (r.impressions || 0), 0);
+  const top3Share = totals.impressions > 0 ? Math.round((top3Sum / totals.impressions) * 100) : 0;
+  if (allPosts && allPosts.length >= 2) {
+    const topPost = [...allPosts].sort((a, b) => (b.impressions || 0) - (a.impressions || 0))[0];
+    const avgPostImp = Math.round(allPosts.reduce((a, p) => a + (p.impressions || 0), 0) / allPosts.length);
+    findings.push({
+      tag: 'Content',
+      tone: 'emerald',
+      title: 'Standout stories pull far above average reach',
+      body: `Your top post reached ${fmt(topPost.impressions)} impressions (${fmt(topPost.clicks)} clicks, ${fmt(topPost.reactions)} reactions) vs an average of ${fmt(avgPostImp)} per post. Recommendation: tag featured partners, customers, and event hosts — and coordinate reshares right after publishing.`
+    });
+  } else {
+    const topDates = top3.map(d => `${d.date} (${fmt(d.impressions)})`).join(', ');
+    findings.push({
+      tag: 'Content',
+      tone: 'emerald',
+      title: `Top 3 days generated ${top3Share}% of total reach`,
+      body: `Reach is heavily driven by standout moments — ${topDates} delivered ${fmt(top3Sum)} of your ${fmt(totals.impressions)} total impressions. Recommendation: review what was published on those peak dates (customer stories, partners, or events) and tag collaborators so they reshare.`
+    });
+  }
+
+  // 5. Cadence / Quiet Months or Weekday Rhythm
+  const byMonth = new Map();
+  filteredDaily.forEach(r => {
+    const ym = r.date.slice(0, 7);
+    if (!byMonth.has(ym)) byMonth.set(ym, { ym, imp: 0, days: 0 });
+    const m = byMonth.get(ym);
+    m.imp += r.impressions || 0;
+    m.days += 1;
+  });
+  const monthArr = Array.from(byMonth.values()).sort((a, b) => a.imp - b.imp);
+  if (monthArr.length >= 2) {
+    const quiet = monthArr[0];
+    const strong = monthArr[monthArr.length - 1];
+    const qMonthName = monthsFull[Number(quiet.ym.slice(5, 7)) - 1] || quiet.ym;
+    const sMonthName = monthsFull[Number(strong.ym.slice(5, 7)) - 1] || strong.ym;
+    findings.push({
+      tag: 'Cadence',
+      tone: 'amber',
+      title: `${qMonthName} was the quietest month`,
+      body: `${qMonthName} logged only ${fmt(quiet.imp)} impressions compared to ${fmt(strong.imp)} in ${sMonthName}. Long gaps force reach to rebuild from scratch. Recommendation: pre-schedule 3–4 light posts (customer quotes, "did you know" tips, or quick updates) ahead of slower months.`
+    });
+  } else {
+    const bestLbl = bestDow?.lbl || 'Wed';
+    findings.push({
+      tag: 'Cadence',
+      tone: 'amber',
+      title: `${bestLbl} delivers your strongest average reach`,
+      body: `${bestLbl} averaged ${fmt(bestDow?.avgImp || 0)} impressions (${bestDow?.avgRate || 0}% engagement rate), outperforming other weekdays. Recommendation: anchor flagship posts on ${bestLbl} mornings and batch 2–3 lighter follow-ups so your feed never goes cold.`
+    });
+  }
+
+  // 6. Dialog (Comments & Reposts)
+  const convTotal = (totals.comments || 0) + (totals.reposts || 0);
+  const convRatio = totals.reactions > 0 ? (convTotal / totals.reactions) * 100 : 0;
+  const lowDialog = convTotal < 40 || convRatio < 20;
+  findings.push({
+    tag: 'Dialog',
+    tone: lowDialog ? 'amber' : 'emerald',
+    title: lowDialog ? 'Low conversation in comments & reposts' : 'Healthy comment & reshare engagement',
+    body: lowDialog
+      ? `Only ${fmt(totals.comments)} comments and ${fmt(totals.reposts)} reposts were recorded across ${fmt(totals.impressions)} impressions. Recommendation: end posts with one direct question, encourage teammates to share from personal profiles, and upload your Followers export to connect reach to audience growth.`
+      : `Posts generated ${fmt(totals.comments)} comments and ${fmt(totals.reposts)} reposts (${convRatio.toFixed(0)}% of reaction volume), giving strong algorithmic lift. Recommendation: reply to every comment within the first hour and invite partners to weigh in.`
+  });
+
+  return findings;
+}
+
+function buildSocialFindingsSectionHtml(profile, filteredDaily, allPosts, totals, bestDow) {
+  const hasAi = Array.isArray(profile.aiFindings) && profile.aiFindings.length > 0;
+  const cards = hasAi ? profile.aiFindings : computeSocialFindings(profile, filteredDaily, allPosts, totals, bestDow);
+
+  const toneStyles = {
+    rose: 'border-rose-200 bg-rose-50/40 text-rose-600',
+    amber: 'border-amber-200 bg-amber-50/40 text-amber-700',
+    emerald: 'border-emerald-200 bg-emerald-50/40 text-emerald-700',
+    sky: 'border-sky-200 bg-sky-50/40 text-sky-700'
+  };
+
+  return `
+    <div class="space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <h3 class="text-sm font-bold tracking-tight text-slate-900">Findings &amp; Recommendations</h3>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-medium border ${hasAi ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-slate-100 text-slate-500 border-slate-200/70'}">
+            ${hasAi ? 'Gemini AI' : 'Auto-analyzed'}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          ${hasAi ? `<button type="button" onclick="clearSocialAiFindings()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors">Reset to Auto</button>` : ''}
+          <button
+            type="button"
+            onclick="generateSocialAiFindings()"
+            ${socialAiFindingsLoading ? 'disabled' : ''}
+            class="h-7 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+          >
+            <svg class="w-3.5 h-3.5 text-indigo-600 ${socialAiFindingsLoading ? 'animate-spin' : ''}" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+            </svg>
+            <span>${socialAiFindingsLoading ? 'Analyzing...' : (hasAi ? 'Regenerate with Gemini' : 'Deepen with Gemini')}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        ${cards.map(c => {
+          const pillCls = toneStyles[c.tone] || toneStyles.amber;
+          return `
+            <article class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col gap-3">
+              <div>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${pillCls}">
+                  ${escHomeHtml(c.tag || 'Insight')}
+                </span>
+              </div>
+              <h4 class="text-[14px] font-bold tracking-tight text-slate-900 leading-snug">
+                ${escHomeHtml(c.title || '')}
+              </h4>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                ${escHomeHtml(c.body || '')}
+              </p>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function clearSocialAiFindings() {
+  const profile = getActiveSocialProfile();
+  if (!profile) return;
+  profile.aiFindings = [];
+  persistSocialProfilesLocal();
+  renderSocialView();
+}
+
+async function generateSocialAiFindings() {
+  const profile = getActiveSocialProfile();
+  if (!profile || socialAiFindingsLoading) return;
+  const allDaily = Array.isArray(profile.daily) ? [...profile.daily].sort((a, b) => a.date.localeCompare(b.date)) : [];
+  const allPosts = Array.isArray(profile.posts) ? profile.posts : [];
+  if (!allDaily.length && !allPosts.length) return;
+
+  socialAiFindingsLoading = true;
+  renderSocialView();
+
+  try {
+    const totals = allDaily.reduce((acc, r) => {
+      acc.impressions += r.impressions || 0;
+      acc.impressionsOrganic += r.impressionsOrganic || 0;
+      acc.impressionsSponsored += r.impressionsSponsored || 0;
+      acc.uniqueImpressions += r.uniqueImpressions || 0;
+      acc.clicks += r.clicks || 0;
+      acc.clicksOrganic += r.clicksOrganic || 0;
+      acc.clicksSponsored += r.clicksSponsored || 0;
+      acc.reactions += r.reactions || 0;
+      acc.comments += r.comments || 0;
+      acc.reposts += r.reposts || 0;
+      return acc;
+    }, { impressions: 0, impressionsOrganic: 0, impressionsSponsored: 0, uniqueImpressions: 0, clicks: 0, clicksOrganic: 0, clicksSponsored: 0, reactions: 0, comments: 0, reposts: 0 });
+
+    const byMonth = {};
+    allDaily.forEach(r => {
+      const m = r.date.slice(0, 7);
+      if (!byMonth[m]) byMonth[m] = { impressions: 0, clicks: 0, reactions: 0, comments: 0, reposts: 0, days: 0 };
+      byMonth[m].impressions += r.impressions || 0;
+      byMonth[m].clicks += r.clicks || 0;
+      byMonth[m].reactions += r.reactions || 0;
+      byMonth[m].comments += r.comments || 0;
+      byMonth[m].reposts += r.reposts || 0;
+      byMonth[m].days += 1;
+    });
+
+    const summary = {
+      dateRange: allDaily.length ? `${allDaily[0].date} to ${allDaily[allDaily.length - 1].date}` : 'N/A',
+      daysCount: allDaily.length,
+      totals,
+      monthly: byMonth,
+      topDays: [...allDaily].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 8),
+      topPosts: [...allPosts].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 15).map(p => ({
+        title: String(p.title || '').slice(0, 120),
+        type: p.type,
+        date: p.date,
+        impressions: p.impressions,
+        clicks: p.clicks,
+        reactions: p.reactions,
+        comments: p.comments,
+        reposts: p.reposts
+      }))
+    };
+
+    const resp = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'social_insights',
+        profileName: profile.name,
+        platform: profile.platform,
+        summary
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok || !Array.isArray(data.findings) || !data.findings.length) {
+      throw new Error(data?.error || 'Could not generate Gemini insights');
+    }
+    profile.aiFindings = data.findings;
+    persistSocialProfilesLocal();
+    if (typeof showToast === 'function') showToast('Generated Gemini Findings & Recommendations', 'success');
+  } catch (err) {
+    console.error('Social AI findings error:', err);
+    if (typeof showToast === 'function') showToast(err?.message || 'Gemini analysis unavailable — showing auto-analyzed findings.', 'error');
+  } finally {
+    socialAiFindingsLoading = false;
+    renderSocialView();
+  }
+}
+
