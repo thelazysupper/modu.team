@@ -233,6 +233,21 @@ const illustrations = {
       <rect x="74" y="79" width="38" height="4" rx="2" fill="#64748b"/>
       <rect x="150" y="78" width="26" height="6" rx="3" fill="#ede9fe"/>
     </svg>
+  `,
+  social: `
+    <svg class="w-56 h-32" viewBox="0 0 240 120" fill="none">
+      <rect x="38" y="20" width="164" height="80" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+      <rect x="50" y="30" width="22" height="22" rx="6" fill="#0a66c2"/>
+      <rect x="56" y="39" width="3" height="8" rx="1" fill="#ffffff"/>
+      <circle cx="57.5" cy="36" r="1.5" fill="#ffffff"/>
+      <path d="M61.5 39H64.5C65.88 39 67 40.12 67 41.5V47H64.5V42.2C64.5 41.5 64 41 63.3 41H61.5V47H59V39H61.5Z" fill="#ffffff"/>
+      <rect x="80" y="33" width="48" height="5" rx="2.5" fill="#0f172a"/>
+      <rect x="80" y="42" width="32" height="4" rx="2" fill="#94a3b8"/>
+      <rect x="156" y="34" width="34" height="12" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+      <path d="M52 86 L74 78 L96 81 L118 65 L140 70 L162 54 L186 58 L186 90 L52 90 Z" fill="#dbeafe" opacity="0.7"/>
+      <path d="M52 86 L74 78 L96 81 L118 65 L140 70 L162 54 L186 58" stroke="#0a66c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="162" cy="54" r="3.5" fill="#0a66c2" stroke="#ffffff" stroke-width="1.5"/>
+    </svg>
   `
 };
 
@@ -414,6 +429,15 @@ const apps = [
     status: 'Active',
     description: 'Interactive event tracker with contacts, locations, times, statuses, and custom columns.',
     illustration: illustrations.events,
+    actionType: 'open'
+  },
+  {
+    id: 'social',
+    groupId: 1,
+    title: 'Social',
+    status: 'Active',
+    description: 'Visual analytics for LinkedIn & social profiles — upload .xls/.xlsx/.csv exports to inspect reach, clicks, and engagement.',
+    illustration: illustrations.social,
     actionType: 'open'
   },
   {
@@ -965,7 +989,7 @@ function setActiveNavHighlight(activeId) {
 
 function hideAllViews() {
   if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1082,6 +1106,7 @@ function applyConfirmedWorkspaceYear(nextYear) {
   if (!document.getElementById('view-timeline')?.classList.contains('hidden') && typeof renderTimelineView === 'function') renderTimelineView();
   if (!document.getElementById('view-calendar')?.classList.contains('hidden') && typeof renderCalendarView === 'function') renderCalendarView();
   if (!document.getElementById('view-events')?.classList.contains('hidden') && typeof renderEventsView === 'function') renderEventsView();
+  if (!document.getElementById('view-social')?.classList.contains('hidden') && typeof renderSocialView === 'function') renderSocialView();
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
@@ -4076,6 +4101,11 @@ function openApp(appId) {
     document.getElementById('view-events')?.classList.remove('hidden');
     if (typeof renderEventsView === 'function') renderEventsView();
     syncRouteUrl('/events');
+  } else if (appId === 'social') {
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
+    document.getElementById('view-social')?.classList.remove('hidden');
+    if (typeof renderSocialView === 'function') renderSocialView();
+    syncRouteUrl('/social');
   } else if (appId === 'notes') {
     navHighlightId = 'nav-notes';
     document.getElementById('view-notes')?.classList.remove('hidden');
@@ -18931,6 +18961,7 @@ function getWorkspaceSnapshot() {
     calendarEventsState: typeof calendarEventsState !== 'undefined' ? calendarEventsState : null,
     budgetHypothesesState: typeof budgetHypothesesState !== 'undefined' ? budgetHypothesesState : null,
     eventsState: typeof eventsState !== 'undefined' ? eventsState : null,
+    socialProfilesState: typeof socialProfilesState !== 'undefined' ? socialProfilesState : null,
     notesState: typeof notesState !== 'undefined' ? notesState : null,
     uxImprovementsState: typeof uxImprovementsState !== 'undefined' ? uxImprovementsState : null,
     seoDictionaryState: typeof seoDictionaryState !== 'undefined' ? seoDictionaryState : null,
@@ -19002,7 +19033,7 @@ function applyWorkspaceSnapshot(snap) {
         { id: 2, name: 'Pipeline & CRM', collapsed: false },
         { id: 3, name: 'Web & Behavior', collapsed: false }
       ];
-      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, events: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
+      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, calendar: 1, timeline: 1, events: 1, social: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
       apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
       appGroupsMigratedV2 = true;
     } else {
@@ -19016,7 +19047,7 @@ function applyWorkspaceSnapshot(snap) {
         apps.forEach(a => {
           if (a.id === 'intent' && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 2;
-          } else if (['budget', 'marketing-reports', 'campaigns', 'events'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
+          } else if (['budget', 'marketing-reports', 'campaigns', 'calendar', 'timeline', 'events', 'social'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 1;
           } else if (['company-profile', 'company-pricing', 'company-brand', 'company-icp'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 4;
@@ -19060,6 +19091,14 @@ function applyWorkspaceSnapshot(snap) {
         columns: Array.isArray(snap.eventsState.columns) && snap.eventsState.columns.length ? snap.eventsState.columns : eventsState.columns,
         rows: Array.isArray(snap.eventsState.rows) ? snap.eventsState.rows : []
       };
+    }
+    if (snap.socialProfilesState && typeof snap.socialProfilesState === 'object' && typeof socialProfilesState !== 'undefined') {
+      if (Array.isArray(snap.socialProfilesState.profiles) && snap.socialProfilesState.profiles.length) {
+        socialProfilesState = {
+          activeProfileId: snap.socialProfilesState.activeProfileId || snap.socialProfilesState.profiles[0].id,
+          profiles: snap.socialProfilesState.profiles
+        };
+      }
     }
     if (snap.notesState && typeof snap.notesState === 'object' && typeof notesState !== 'undefined') {
       notesState = {
@@ -29183,3 +29222,1374 @@ function renderSeoDictionaryTab() {
 
 
 
+
+// === SOCIAL ANALYTICS APP (MARKETING) ===
+const SOCIAL_PROFILES_STORAGE_KEY = 'modu_social_profiles_v1';
+
+const SOCIAL_PLATFORMS = {
+  linkedin: {
+    label: 'LinkedIn',
+    color: '#0A66C2',
+    tint: 'bg-sky-50 text-sky-700 border-sky-200/70',
+    icon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>'
+  },
+  instagram: {
+    label: 'Instagram',
+    color: '#E1306C',
+    tint: 'bg-rose-50 text-rose-700 border-rose-200/70',
+    icon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>'
+  },
+  facebook: {
+    label: 'Facebook',
+    color: '#1877F2',
+    tint: 'bg-blue-50 text-blue-700 border-blue-200/70',
+    icon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>'
+  },
+  tiktok: {
+    label: 'TikTok',
+    color: '#0f172a',
+    tint: 'bg-slate-100 text-slate-700 border-slate-200/70',
+    icon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg>'
+  },
+  youtube: {
+    label: 'YouTube',
+    color: '#DC2626',
+    tint: 'bg-red-50 text-red-700 border-red-200/70',
+    icon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42a2.5 2.5 0 0 0-1.76 1.77C2 8.76 2 12 2 12s0 3.24.42 4.81a2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77C22 15.24 22 12 22 12s0-3.24-.42-4.81zM10 15.46V8.54L15.82 12 10 15.46z"/></svg>'
+  },
+  x: {
+    label: 'X',
+    color: '#0f172a',
+    tint: 'bg-slate-100 text-slate-700 border-slate-200/70',
+    icon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
+  }
+};
+
+let socialProfilesState = (() => {
+  const defaults = {
+    activeProfileId: 'soc_linkedin_default',
+    profiles: [
+      {
+        id: 'soc_linkedin_default',
+        platform: 'linkedin',
+        name: 'LinkedIn',
+        kind: 'Company Page',
+        handle: '',
+        lastFileName: '',
+        lastImportedAt: '',
+        daily: [],
+        posts: []
+      }
+    ]
+  };
+  try {
+    const raw = window.localStorage.getItem(SOCIAL_PROFILES_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.profiles) && parsed.profiles.length) {
+      return {
+        activeProfileId: parsed.activeProfileId || parsed.profiles[0].id,
+        profiles: parsed.profiles
+      };
+    }
+    return defaults;
+  } catch {
+    return defaults;
+  }
+})();
+
+let socialViewUi = {
+  range: 'all', // '30d' | '90d' | 'year' | 'all'
+  granularity: 'daily', // 'daily' | 'weekly' | 'monthly'
+  metric: 'impressions', // 'impressions' | 'clicks' | 'engagements' | 'engRate'
+  chartType: 'area', // 'area' | 'bar'
+  tableTab: 'topDays', // 'topDays' | 'posts' | 'daily'
+  searchQuery: ''
+};
+
+function persistSocialProfilesLocal() {
+  try {
+    window.localStorage.setItem(SOCIAL_PROFILES_STORAGE_KEY, JSON.stringify(socialProfilesState));
+  } catch {
+    // Ignore storage quota errors
+  }
+  if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
+}
+
+function getActiveSocialProfile() {
+  const list = Array.isArray(socialProfilesState?.profiles) ? socialProfilesState.profiles : [];
+  if (!list.length) return null;
+  return list.find(p => p.id === socialProfilesState.activeProfileId) || list[0];
+}
+
+function selectSocialProfile(profileId) {
+  socialProfilesState.activeProfileId = profileId;
+  persistSocialProfilesLocal();
+  renderSocialView();
+}
+
+function setSocialUiState(patch) {
+  Object.assign(socialViewUi, patch || {});
+  renderSocialView();
+}
+
+function triggerSocialFileUpload() {
+  const inp = document.getElementById('social-file-input');
+  if (!inp) return;
+  inp.value = '';
+  inp.click();
+}
+
+function openSocialProfileModal(editId = null) {
+  const modal = document.getElementById('social-profile-modal');
+  if (!modal) return;
+  const prof = editId ? (socialProfilesState.profiles || []).find(p => p.id === editId) : null;
+  document.getElementById('social-profile-modal-title').textContent = prof ? 'Edit Social Profile' : 'Add Social Profile';
+  document.getElementById('social-profile-edit-id').value = prof ? prof.id : '';
+  document.getElementById('social-profile-platform').value = prof ? (prof.platform || 'linkedin') : 'linkedin';
+  document.getElementById('social-profile-kind').value = prof ? (prof.kind || 'Company Page') : 'Company Page';
+  document.getElementById('social-profile-name').value = prof ? (prof.name || '') : '';
+  document.getElementById('social-profile-handle').value = prof ? (prof.handle || '') : '';
+  const delBtn = document.getElementById('social-profile-delete-btn');
+  if (delBtn) delBtn.classList.toggle('hidden', !prof || (socialProfilesState.profiles || []).length <= 1);
+  modal.classList.remove('hidden');
+  setTimeout(() => document.getElementById('social-profile-name')?.focus(), 20);
+}
+
+function closeSocialProfileModal() {
+  document.getElementById('social-profile-modal')?.classList.add('hidden');
+}
+
+function saveSocialProfileFromModal() {
+  const editId = (document.getElementById('social-profile-edit-id')?.value || '').trim();
+  const platform = document.getElementById('social-profile-platform')?.value || 'linkedin';
+  const kind = document.getElementById('social-profile-kind')?.value || 'Company Page';
+  const rawName = (document.getElementById('social-profile-name')?.value || '').trim();
+  const handle = (document.getElementById('social-profile-handle')?.value || '').trim();
+  const name = rawName || (SOCIAL_PLATFORMS[platform]?.label || 'Social Profile');
+
+  socialProfilesState.profiles = Array.isArray(socialProfilesState.profiles) ? socialProfilesState.profiles : [];
+  if (editId) {
+    const existing = socialProfilesState.profiles.find(p => p.id === editId);
+    if (existing) Object.assign(existing, { platform, kind, name, handle });
+  } else {
+    const id = `soc_${platform}_${Date.now()}`;
+    socialProfilesState.profiles.push({
+      id,
+      platform,
+      name,
+      kind,
+      handle,
+      lastFileName: '',
+      lastImportedAt: '',
+      daily: [],
+      posts: []
+    });
+    socialProfilesState.activeProfileId = id;
+  }
+  persistSocialProfilesLocal();
+  closeSocialProfileModal();
+  renderSocialView();
+  if (typeof showToast === 'function') showToast(editId ? 'Profile updated' : `Added ${name}`, 'success');
+}
+
+function deleteSocialProfileFromModal() {
+  const editId = (document.getElementById('social-profile-edit-id')?.value || '').trim();
+  if (!editId || (socialProfilesState.profiles || []).length <= 1) return;
+  socialProfilesState.profiles = socialProfilesState.profiles.filter(p => p.id !== editId);
+  if (socialProfilesState.activeProfileId === editId) {
+    socialProfilesState.activeProfileId = socialProfilesState.profiles[0]?.id || '';
+  }
+  persistSocialProfilesLocal();
+  closeSocialProfileModal();
+  renderSocialView();
+  if (typeof showToast === 'function') showToast('Profile removed', 'info');
+}
+
+function parseSocialNum(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (val === null || val === undefined) return 0;
+  let s = String(val).trim();
+  if (!s || s === '-' || s === '—' || s.toLowerCase() === 'n/a') return 0;
+  const isPct = s.endsWith('%');
+  s = s.replace(/%/g, '').replace(/\s+/g, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+    s = s.replace(/,/g, '');
+  } else if (s.includes(',') && !s.includes('.')) {
+    s = s.replace(',', '.');
+  }
+  const n = Number(s);
+  if (!Number.isFinite(n)) return 0;
+  return isPct ? n : n;
+}
+
+function parseSocialRate(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const s = String(val).trim();
+  if (!s || s === '-' || s === '—') return null;
+  if (s.endsWith('%')) {
+    const n = parseSocialNum(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  const n = parseSocialNum(s);
+  if (!Number.isFinite(n)) return null;
+  return (n > 0 && n <= 1) ? Number((n * 100).toFixed(2)) : Number(n.toFixed(2));
+}
+
+function parseSocialDateIso(raw) {
+  if (raw === null || raw === undefined || raw === '') return '';
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    const y = raw.getFullYear();
+    const m = String(raw.getMonth() + 1).padStart(2, '0');
+    const d = String(raw.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof raw === 'number' && raw > 25000 && raw < 80000) {
+    // Excel serial date
+    const utcMs = Math.round((raw - 25569) * 86400 * 1000);
+    const dt = new Date(utcMs);
+    if (!isNaN(dt.getTime())) {
+      const y = dt.getUTCFullYear();
+      const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(dt.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+  }
+  const s = String(raw).trim();
+  if (!s) return '';
+  // YYYY-MM-DD
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  // MM/DD/YYYY (LinkedIn standard) or DD/MM/YYYY
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) {
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    const yr = m[3];
+    // LinkedIn exports MM/DD/YYYY; if first token > 12 treat as DD/MM/YYYY
+    const month = a > 12 ? b : a;
+    const day = a > 12 ? a : b;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${yr}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  // DD.MM.YYYY (Norwegian / European)
+  m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (m) {
+    return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  }
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 2015 && parsed.getFullYear() <= 2035) {
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function parseDelimitedTextRows(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const lines = clean.split(/\r?\n/);
+  // Auto-detect delimiter from first non-empty lines with >= 2 columns
+  const sample = lines.filter(l => l.trim()).slice(0, 6).join('\n');
+  const commaCount = (sample.match(/,/g) || []).length;
+  const semiCount = (sample.match(/;/g) || []).length;
+  const tabCount = (sample.match(/\t/g) || []).length;
+  const delim = tabCount > commaCount && tabCount > semiCount ? '\t' : (semiCount > commaCount ? ';' : ',');
+
+  const rows = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const cells = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delim && !inQuotes) {
+        cells.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    cells.push(cur.trim());
+    rows.push(cells);
+  }
+  return rows;
+}
+
+function extractSocialDailyFromMatrix(matrix) {
+  if (!Array.isArray(matrix) || matrix.length < 2) return [];
+  // Scan first 12 rows to find actual header row (LinkedIn puts a preamble note on Row 1)
+  let headerIdx = -1;
+  for (let i = 0; i < Math.min(12, matrix.length); i++) {
+    const row = (matrix[i] || []).map(c => String(c ?? '').trim().toLowerCase());
+    const hasDate = row.some(h => h === 'date' || h === 'day' || h === 'dato' || h.startsWith('date '));
+    const hasMetric = row.some(h =>
+      h.includes('impression') || h.includes('click') || h.includes('reaction') ||
+      h.includes('like') || h.includes('reach') || h.includes('view') ||
+      h.includes('follower') || h.includes('engagement')
+    );
+    if (hasDate && hasMetric) {
+      headerIdx = i;
+      break;
+    }
+  }
+  if (headerIdx === -1) return [];
+
+  const headers = (matrix[headerIdx] || []).map(c => String(c ?? '').trim().toLowerCase());
+  const findCol = (preds) => {
+    for (const pred of preds) {
+      const idx = headers.findIndex(pred);
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
+  const cDate = findCol([h => h === 'date' || h === 'day' || h === 'dato', h => h.startsWith('date')]);
+  const cImpOrg = findCol([h => h.includes('impressions (organic)'), h => h.includes('organic impression')]);
+  const cImpSpon = findCol([h => h.includes('impressions (sponsored)'), h => h.includes('sponsored impression'), h => h.includes('paid impression')]);
+  const cImpTot = findCol([h => h.includes('impressions (total)'), h => h === 'impressions', h => h.includes('total impression'), h => h === 'views' || h === 'reach']);
+  const cUniqueImp = findCol([h => h.includes('unique impressions'), h => h.includes('unique reach'), h => h === 'reach']);
+
+  const cClickOrg = findCol([h => h.includes('clicks (organic)')]);
+  const cClickSpon = findCol([h => h.includes('clicks (sponsored)')]);
+  const cClickTot = findCol([h => h.includes('clicks (total)'), h => h === 'clicks' || h === 'link clicks']);
+
+  const cReactOrg = findCol([h => h.includes('reactions (organic)'), h => h.includes('likes (organic)')]);
+  const cReactSpon = findCol([h => h.includes('reactions (sponsored)'), h => h.includes('likes (sponsored)')]);
+  const cReactTot = findCol([h => h.includes('reactions (total)'), h => h === 'reactions' || h === 'likes']);
+
+  const cCommOrg = findCol([h => h.includes('comments (organic)')]);
+  const cCommSpon = findCol([h => h.includes('comments (sponsored)')]);
+  const cCommTot = findCol([h => h.includes('comments (total)'), h => h === 'comments']);
+
+  const cRepOrg = findCol([h => h.includes('reposts (organic)'), h => h.includes('shares (organic)')]);
+  const cRepSpon = findCol([h => h.includes('reposts (sponsored)'), h => h.includes('shares (sponsored)')]);
+  const cRepTot = findCol([h => h.includes('reposts (total)'), h => h.includes('shares (total)'), h => h === 'reposts' || h === 'shares']);
+
+  const cEngRateTot = findCol([h => h.includes('engagement rate (total)'), h => h === 'engagement rate', h => h.includes('engagement rate (organic)')]);
+  const cFollowersNew = findCol([h => h.includes('total followers'), h => h.includes('new followers'), h => h === 'followers']);
+
+  if (cDate === -1) return [];
+
+  const daily = [];
+  for (let r = headerIdx + 1; r < matrix.length; r++) {
+    const row = matrix[r];
+    if (!Array.isArray(row) || !row.length) continue;
+    const dateIso = parseSocialDateIso(row[cDate]);
+    if (!dateIso) continue;
+
+    const impOrg = cImpOrg !== -1 ? parseSocialNum(row[cImpOrg]) : 0;
+    const impSpon = cImpSpon !== -1 ? parseSocialNum(row[cImpSpon]) : 0;
+    const impTot = cImpTot !== -1 ? parseSocialNum(row[cImpTot]) : (impOrg + impSpon);
+    const uniqueImp = cUniqueImp !== -1 ? parseSocialNum(row[cUniqueImp]) : 0;
+
+    const clickOrg = cClickOrg !== -1 ? parseSocialNum(row[cClickOrg]) : 0;
+    const clickSpon = cClickSpon !== -1 ? parseSocialNum(row[cClickSpon]) : 0;
+    const clickTot = cClickTot !== -1 ? parseSocialNum(row[cClickTot]) : (clickOrg + clickSpon);
+
+    const reactOrg = cReactOrg !== -1 ? parseSocialNum(row[cReactOrg]) : 0;
+    const reactSpon = cReactSpon !== -1 ? parseSocialNum(row[cReactSpon]) : 0;
+    const reactTot = cReactTot !== -1 ? parseSocialNum(row[cReactTot]) : (reactOrg + reactSpon);
+
+    const commOrg = cCommOrg !== -1 ? parseSocialNum(row[cCommOrg]) : 0;
+    const commSpon = cCommSpon !== -1 ? parseSocialNum(row[cCommSpon]) : 0;
+    const commTot = cCommTot !== -1 ? parseSocialNum(row[cCommTot]) : (commOrg + commSpon);
+
+    const repOrg = cRepOrg !== -1 ? parseSocialNum(row[cRepOrg]) : 0;
+    const repSpon = cRepSpon !== -1 ? parseSocialNum(row[cRepSpon]) : 0;
+    const repTot = cRepTot !== -1 ? parseSocialNum(row[cRepTot]) : (repOrg + repSpon);
+
+    const parsedRate = cEngRateTot !== -1 ? parseSocialRate(row[cEngRateTot]) : null;
+    const totalEng = clickTot + reactTot + commTot + repTot;
+    const engRate = parsedRate !== null ? parsedRate : (impTot > 0 ? Number(((totalEng / impTot) * 100).toFixed(2)) : 0);
+    const followers = cFollowersNew !== -1 ? parseSocialNum(row[cFollowersNew]) : 0;
+
+    daily.push({
+      date: dateIso,
+      impressionsOrganic: impOrg || (impSpon === 0 ? impTot : 0),
+      impressionsSponsored: impSpon,
+      impressions: impTot || (impOrg + impSpon),
+      uniqueImpressions: uniqueImp,
+      clicksOrganic: clickOrg || (clickSpon === 0 ? clickTot : 0),
+      clicksSponsored: clickSpon,
+      clicks: clickTot || (clickOrg + clickSpon),
+      reactionsOrganic: reactOrg || (reactSpon === 0 ? reactTot : 0),
+      reactionsSponsored: reactSpon,
+      reactions: reactTot || (reactOrg + reactSpon),
+      comments: commTot,
+      reposts: repTot,
+      engRate,
+      followers
+    });
+  }
+  return daily;
+}
+
+function extractSocialPostsFromMatrix(matrix) {
+  if (!Array.isArray(matrix) || matrix.length < 2) return [];
+  let headerIdx = -1;
+  for (let i = 0; i < Math.min(10, matrix.length); i++) {
+    const row = (matrix[i] || []).map(c => String(c ?? '').trim().toLowerCase());
+    if (row.some(h => h.includes('post title') || h.includes('post link') || h === 'title') && row.some(h => h.includes('impression') || h.includes('view'))) {
+      headerIdx = i;
+      break;
+    }
+  }
+  if (headerIdx === -1) return [];
+  const headers = (matrix[headerIdx] || []).map(c => String(c ?? '').trim().toLowerCase());
+  const idxOf = (fn) => headers.findIndex(fn);
+  const cTitle = idxOf(h => h.includes('post title') || h === 'title' || h === 'caption');
+  const cLink = idxOf(h => h.includes('post link') || h === 'link' || h === 'url');
+  const cType = idxOf(h => h.includes('post type') || h === 'content type' || h === 'type');
+  const cDate = idxOf(h => h.includes('created date') || h === 'date' || h.includes('published'));
+  const cImp = idxOf(h => h === 'impressions' || h.includes('impression'));
+  const cClicks = idxOf(h => h === 'clicks' || h.includes('click'));
+  const cLikes = idxOf(h => h === 'likes' || h === 'reactions');
+  const cComm = idxOf(h => h === 'comments');
+  const cRep = idxOf(h => h === 'reposts' || h === 'shares');
+  const cRate = idxOf(h => h.includes('engagement rate'));
+
+  const posts = [];
+  for (let r = headerIdx + 1; r < matrix.length; r++) {
+    const row = matrix[r];
+    if (!Array.isArray(row) || !row.length) continue;
+    const title = cTitle !== -1 ? String(row[cTitle] ?? '').trim() : '';
+    const link = cLink !== -1 ? String(row[cLink] ?? '').trim() : '';
+    const impressions = cImp !== -1 ? parseSocialNum(row[cImp]) : 0;
+    if (!title && !link && impressions === 0) continue;
+    const clicks = cClicks !== -1 ? parseSocialNum(row[cClicks]) : 0;
+    const reactions = cLikes !== -1 ? parseSocialNum(row[cLikes]) : 0;
+    const comments = cComm !== -1 ? parseSocialNum(row[cComm]) : 0;
+    const reposts = cRep !== -1 ? parseSocialNum(row[cRep]) : 0;
+    const parsedRate = cRate !== -1 ? parseSocialRate(row[cRate]) : null;
+    const engRate = parsedRate !== null ? parsedRate : (impressions > 0 ? Number((((clicks + reactions + comments + reposts) / impressions) * 100).toFixed(2)) : 0);
+    posts.push({
+      id: `post_${r}_${Date.now()}`,
+      title: title || link || `Post #${posts.length + 1}`,
+      link,
+      type: cType !== -1 ? String(row[cType] ?? '').trim() : 'Post',
+      date: cDate !== -1 ? parseSocialDateIso(row[cDate]) : '',
+      impressions,
+      clicks,
+      reactions,
+      comments,
+      reposts,
+      engRate
+    });
+  }
+  return posts;
+}
+
+async function ingestSocialFile(file) {
+  if (!file) return;
+  const profile = getActiveSocialProfile();
+  if (!profile) return;
+
+  const fileName = file.name || 'social-export';
+  const ext = fileName.split('.').pop()?.toLowerCase() || '';
+  let parsedDaily = [];
+  let parsedPosts = [];
+
+  try {
+    if ((ext === 'xls' || ext === 'xlsx' || ext === 'xlsm' || ext === 'ods') && typeof window.XLSX !== 'undefined') {
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+      for (const sheetName of wb.SheetNames) {
+        const ws = wb.Sheets[sheetName];
+        const matrix = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+        if (!parsedDaily.length) {
+          const d = extractSocialDailyFromMatrix(matrix);
+          if (d.length) parsedDaily = d;
+        }
+        if (!parsedPosts.length) {
+          const p = extractSocialPostsFromMatrix(matrix);
+          if (p.length) parsedPosts = p;
+        }
+      }
+    } else {
+      const text = await file.text();
+      const matrix = parseDelimitedTextRows(text);
+      parsedDaily = extractSocialDailyFromMatrix(matrix);
+      if (!parsedDaily.length) {
+        parsedPosts = extractSocialPostsFromMatrix(matrix);
+      }
+    }
+  } catch (err) {
+    console.error('Social file parse failed:', err);
+    if (typeof showToast === 'function') showToast('Could not read file. Try exporting as .xls, .xlsx, or .csv from LinkedIn.', 'error');
+    return;
+  }
+
+  if (!parsedDaily.length && !parsedPosts.length) {
+    if (typeof showToast === 'function') showToast('No recognizable date or metric columns found in that file.', 'error');
+    return;
+  }
+
+  // Merge daily rows by date (newer upload updates overlapping dates)
+  if (parsedDaily.length) {
+    const byDate = new Map();
+    (profile.daily || []).forEach(d => { if (d?.date) byDate.set(d.date, d); });
+    parsedDaily.forEach(d => byDate.set(d.date, d));
+    profile.daily = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  if (parsedPosts.length) {
+    const byKey = new Map();
+    (profile.posts || []).forEach(p => byKey.set(p.link || `${p.date}|${p.title}`, p));
+    parsedPosts.forEach(p => byKey.set(p.link || `${p.date}|${p.title}`, p));
+    profile.posts = Array.from(byKey.values()).sort((a, b) => (b.impressions || 0) - (a.impressions || 0));
+  }
+
+  profile.lastFileName = fileName;
+  profile.lastImportedAt = new Date().toISOString();
+
+  // Auto-select sensible granularity & range for uploaded dataset
+  socialViewUi.range = 'all';
+  socialViewUi.granularity = (profile.daily || []).length > 95 ? 'weekly' : 'daily';
+
+  persistSocialProfilesLocal();
+  renderSocialView();
+
+  const summaryParts = [];
+  if (parsedDaily.length) summaryParts.push(`${parsedDaily.length} daily rows`);
+  if (parsedPosts.length) summaryParts.push(`${parsedPosts.length} posts`);
+  if (typeof showToast === 'function') showToast(`Imported ${summaryParts.join(' & ')} into ${profile.name}`, 'success');
+}
+
+function handleSocialFileUpload(event) {
+  const file = event?.target?.files?.[0];
+  if (file) ingestSocialFile(file);
+}
+
+function handleSocialDrop(event) {
+  event.preventDefault();
+  event.currentTarget?.classList.remove('border-slate-900', 'bg-slate-100/70');
+  const file = event.dataTransfer?.files?.[0];
+  if (file) ingestSocialFile(file);
+}
+
+function clearActiveSocialData() {
+  const profile = getActiveSocialProfile();
+  if (!profile) return;
+  profile.daily = [];
+  profile.posts = [];
+  profile.lastFileName = '';
+  profile.lastImportedAt = '';
+  persistSocialProfilesLocal();
+  renderSocialView();
+  if (typeof showToast === 'function') showToast(`Cleared data for ${profile.name}`, 'info');
+}
+
+function loadSampleLinkedInSocialData() {
+  const profile = getActiveSocialProfile();
+  if (!profile) return;
+  const yr = String(budgetYear || '2026');
+  const seedRows = [
+    ['01-01', 167, 99, 14, 1, 0, 0], ['01-02', 122, 61, 34, 4, 1, 0], ['01-03', 40, 30, 5, 1, 0, 0],
+    ['01-04', 121, 66, 32, 2, 0, 0], ['01-05', 152, 70, 35, 2, 1, 0], ['01-06', 116, 46, 36, 0, 0, 0],
+    ['01-07', 76, 38, 5, 2, 0, 0], ['01-08', 97, 45, 22, 2, 0, 1], ['01-09', 342, 208, 218, 12, 3, 2],
+    ['01-10', 106, 79, 52, 3, 1, 0], ['01-11', 82, 58, 34, 2, 0, 0], ['01-12', 86, 55, 19, 2, 0, 0],
+    ['01-13', 58, 30, 5, 4, 0, 0], ['01-14', 28, 20, 20, 1, 0, 0], ['01-15', 58, 27, 16, 2, 0, 0],
+    ['01-18', 24, 11, 41, 0, 0, 0], ['01-22', 40, 22, 38, 4, 1, 0], ['01-29', 268, 149, 28, 6, 1, 1],
+    ['01-30', 272, 148, 23, 12, 2, 1], ['01-31', 120, 54, 25, 1, 0, 0], ['02-02', 112, 57, 3, 1, 0, 0],
+    ['02-04', 451, 237, 38, 18, 4, 2], ['02-05', 241, 110, 29, 6, 1, 1], ['02-09', 109, 49, 13, 3, 0, 0],
+    ['02-10', 317, 146, 167, 8, 2, 1], ['02-11', 141, 71, 21, 2, 0, 0], ['02-13', 196, 98, 29, 7, 1, 1],
+    ['02-16', 207, 109, 21, 6, 1, 0], ['02-17', 629, 382, 13, 26, 5, 4], ['02-18', 1423, 139, 16, 4, 1, 1],
+    ['02-23', 105, 58, 2, 1, 0, 0], ['02-26', 690, 445, 55, 21, 4, 3], ['02-27', 225, 154, 11, 4, 1, 0],
+    ['03-02', 102, 70, 0, 0, 0, 0], ['03-04', 563, 365, 49, 34, 6, 4], ['03-05', 464, 306, 37, 15, 3, 2],
+    ['03-06', 156, 121, 9, 3, 0, 0], ['03-09', 63, 40, 7, 2, 0, 0], ['03-10', 50, 33, 9, 1, 0, 0]
+  ];
+  profile.daily = seedRows.map(([md, imp, uniq, clicks, react, comm, rep]) => {
+    const totalEng = clicks + react + comm + rep;
+    return {
+      date: `${yr}-${md}`,
+      impressionsOrganic: imp,
+      impressionsSponsored: 0,
+      impressions: imp,
+      uniqueImpressions: uniq,
+      clicksOrganic: clicks,
+      clicksSponsored: 0,
+      clicks,
+      reactionsOrganic: react,
+      reactionsSponsored: 0,
+      reactions: react,
+      comments: comm,
+      reposts: rep,
+      engRate: imp > 0 ? Number(((totalEng / imp) * 100).toFixed(2)) : 0,
+      followers: 0
+    };
+  });
+  profile.lastFileName = `linkedin_content_${yr}_sample.xls`;
+  profile.lastImportedAt = new Date().toISOString();
+  socialViewUi.range = 'all';
+  socialViewUi.granularity = 'daily';
+  persistSocialProfilesLocal();
+  renderSocialView();
+  if (typeof showToast === 'function') showToast('Loaded sample LinkedIn analytics', 'success');
+}
+
+function exportActiveSocialCsv() {
+  const profile = getActiveSocialProfile();
+  if (!profile || !(profile.daily || []).length) return;
+  const header = ['Date', 'Impressions (total)', 'Impressions (organic)', 'Impressions (sponsored)', 'Unique impressions', 'Clicks', 'Reactions', 'Comments', 'Reposts', 'Engagement rate (%)'];
+  const lines = [header.join(',')];
+  (profile.daily || []).forEach(r => {
+    lines.push([
+      r.date, r.impressions, r.impressionsOrganic, r.impressionsSponsored,
+      r.uniqueImpressions, r.clicks, r.reactions, r.comments, r.reposts, r.engRate
+    ].join(','));
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${(profile.name || 'social').toLowerCase().replace(/[^a-z0-9]+/g, '_')}_analytics.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function aggregateSocialSeries(rows, granularity) {
+  if (granularity === 'daily' || !rows.length) {
+    return rows.map(r => {
+      const eng = (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0);
+      return {
+        key: r.date,
+        label: r.date.slice(5),
+        fullLabel: r.date,
+        impressions: r.impressions || 0,
+        impressionsOrganic: r.impressionsOrganic || 0,
+        impressionsSponsored: r.impressionsSponsored || 0,
+        uniqueImpressions: r.uniqueImpressions || 0,
+        clicks: r.clicks || 0,
+        reactions: r.reactions || 0,
+        comments: r.comments || 0,
+        reposts: r.reposts || 0,
+        engagements: eng,
+        engRate: r.impressions > 0 ? Number(((eng / r.impressions) * 100).toFixed(2)) : (r.engRate || 0)
+      };
+    });
+  }
+
+  const buckets = new Map();
+  const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  rows.forEach(r => {
+    const dt = new Date(`${r.date}T00:00:00`);
+    let key = r.date.slice(0, 7);
+    let label = `${monthsShort[dt.getMonth()]} ${dt.getFullYear()}`;
+    let fullLabel = label;
+    if (granularity === 'weekly') {
+      const day = dt.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      const mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + diff);
+      key = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`;
+      label = `${monthsShort[mon.getMonth()]} ${mon.getDate()}`;
+      fullLabel = `Week of ${key}`;
+    }
+    if (!buckets.has(key)) {
+      buckets.set(key, {
+        key, label, fullLabel,
+        impressions: 0, impressionsOrganic: 0, impressionsSponsored: 0, uniqueImpressions: 0,
+        clicks: 0, reactions: 0, comments: 0, reposts: 0, engagements: 0, engRate: 0
+      });
+    }
+    const b = buckets.get(key);
+    b.impressions += r.impressions || 0;
+    b.impressionsOrganic += r.impressionsOrganic || 0;
+    b.impressionsSponsored += r.impressionsSponsored || 0;
+    b.uniqueImpressions += r.uniqueImpressions || 0;
+    b.clicks += r.clicks || 0;
+    b.reactions += r.reactions || 0;
+    b.comments += r.comments || 0;
+    b.reposts += r.reposts || 0;
+    b.engagements += (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0);
+  });
+
+  return Array.from(buckets.values())
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map(b => ({
+      ...b,
+      engRate: b.impressions > 0 ? Number(((b.engagements / b.impressions) * 100).toFixed(2)) : 0
+    }));
+}
+
+function buildSocialTrendSvgHtml(series, metric, chartType, accentColor) {
+  if (!series.length) {
+    return `<div class="h-60 flex items-center justify-center text-xs text-slate-400">No data points in selected range.</div>`;
+  }
+  const W = 880;
+  const H = 260;
+  const padL = 48;
+  const padR = 16;
+  const padT = 16;
+  const padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const getVal = (pt) => {
+    if (metric === 'clicks') return pt.clicks;
+    if (metric === 'engagements') return pt.engagements;
+    if (metric === 'engRate') return pt.engRate;
+    return pt.impressions;
+  };
+  const fmtVal = (v) => metric === 'engRate' ? `${Number(v || 0).toFixed(1)}%` : Math.round(v || 0).toLocaleString('en-US');
+
+  const values = series.map(getVal);
+  const rawMax = Math.max(...values, 1);
+  const maxVal = metric === 'engRate' ? Math.max(5, Math.ceil(rawMax / 5) * 5) : Math.ceil(rawMax * 1.12);
+
+  const gridSteps = 4;
+  const gridLines = [];
+  for (let i = 0; i <= gridSteps; i++) {
+    const val = (maxVal / gridSteps) * i;
+    const y = padT + plotH - (i / gridSteps) * plotH;
+    gridLines.push(`
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="currentColor" class="text-slate-200/80" stroke-dasharray="3 3" stroke-width="1"/>
+      <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[10px] tabular-nums">${fmtVal(val)}</text>
+    `);
+  }
+
+  const count = series.length;
+  const stepX = count > 1 ? plotW / (count - 1) : plotW / 2;
+  const barSlot = plotW / Math.max(count, 1);
+
+  const points = series.map((pt, idx) => {
+    const v = getVal(pt);
+    const x = chartType === 'bar'
+      ? padL + idx * barSlot + barSlot / 2
+      : (count === 1 ? padL + plotW / 2 : padL + idx * stepX);
+    const y = padT + plotH - (v / maxVal) * plotH;
+    return { x, y, v, pt, idx };
+  });
+
+  // Choose up to 7 evenly spaced x-axis labels
+  const labelStride = Math.max(1, Math.ceil(count / 7));
+  const xLabels = points
+    .filter((_, idx) => idx === 0 || idx === count - 1 || idx % labelStride === 0)
+    .map(p => `<text x="${p.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="currentColor" class="text-slate-400 text-[10px]">${escHomeHtml(p.pt.label)}</text>`)
+    .join('');
+
+  let seriesVisual = '';
+  if (chartType === 'bar') {
+    const bw = Math.max(4, Math.min(28, barSlot * 0.68));
+    seriesVisual = points.map(p => {
+      const h = Math.max(1.5, (padT + plotH) - p.y);
+      return `<rect x="${(p.x - bw / 2).toFixed(1)}" y="${p.y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${accentColor}" opacity="0.88" class="transition-opacity hover:opacity-100"/>`;
+    }).join('');
+  } else {
+    const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+    const dots = count <= 45
+      ? points.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="#ffffff" stroke="${accentColor}" stroke-width="2"/>`).join('')
+      : '';
+    seriesVisual = `
+      <defs>
+        <linearGradient id="socialAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.24"/>
+          <stop offset="100%" stop-color="${accentColor}" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      <path d="${areaPath}" fill="url(#socialAreaGrad)"/>
+      <path d="${linePath}" fill="none" stroke="${accentColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      ${dots}
+    `;
+  }
+
+  // Hover hit zones for instant tooltip readout
+  const hitZones = points.map(p => {
+    const zw = Math.max(10, barSlot);
+    const zx = Math.max(padL, p.x - zw / 2);
+    return `<rect x="${zx.toFixed(1)}" y="${padT}" width="${zw.toFixed(1)}" height="${plotH}" fill="transparent" class="cursor-crosshair" onmouseenter="showSocialChartTooltip(${p.idx}, ${p.x.toFixed(1)}, ${p.y.toFixed(1)})" onmouseleave="hideSocialChartTooltip()"/>`;
+  }).join('');
+
+  window.__socialChartSeries = series;
+  window.__socialChartMeta = { W, H, accentColor };
+
+  return `
+    <div id="social-chart-wrap" class="relative w-full select-none">
+      <svg viewBox="0 0 ${W} ${H}" class="w-full h-[250px] sm:h-[270px] overflow-visible">
+        ${gridLines.join('')}
+        ${seriesVisual}
+        <line id="social-chart-guide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${accentColor}" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
+        <circle id="social-chart-dot" cx="0" cy="0" r="4.5" fill="${accentColor}" stroke="#ffffff" stroke-width="2" opacity="0"/>
+        ${xLabels}
+        ${hitZones}
+      </svg>
+      <div id="social-chart-tooltip" class="hidden pointer-events-none absolute top-2 left-2 z-20 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-sm shadow-lg px-3 py-2 text-[11px] min-w-[180px]"></div>
+    </div>
+  `;
+}
+
+function showSocialChartTooltip(idx, svgX, svgY) {
+  const pt = window.__socialChartSeries?.[idx];
+  const meta = window.__socialChartMeta;
+  const tip = document.getElementById('social-chart-tooltip');
+  const guide = document.getElementById('social-chart-guide');
+  const dot = document.getElementById('social-chart-dot');
+  const wrap = document.getElementById('social-chart-wrap');
+  if (!pt || !tip || !meta || !wrap) return;
+
+  if (guide) {
+    guide.setAttribute('x1', String(svgX));
+    guide.setAttribute('x2', String(svgX));
+    guide.setAttribute('opacity', '0.55');
+  }
+  if (dot) {
+    dot.setAttribute('cx', String(svgX));
+    dot.setAttribute('cy', String(svgY));
+    dot.setAttribute('opacity', '1');
+  }
+
+  const pctX = (svgX / meta.W) * 100;
+  tip.style.left = pctX > 62 ? 'auto' : `calc(${pctX.toFixed(1)}% + 10px)`;
+  tip.style.right = pctX > 62 ? `calc(${(100 - pctX).toFixed(1)}% + 10px)` : 'auto';
+  tip.style.top = '8px';
+  tip.innerHTML = `
+    <div class="font-bold text-slate-900 mb-1.5 pb-1 border-b border-slate-100">${escHomeHtml(pt.fullLabel)}</div>
+    <div class="space-y-1 tabular-nums">
+      <div class="flex items-center justify-between gap-4"><span class="text-slate-500">Impressions</span><span class="font-semibold text-slate-900">${Math.round(pt.impressions).toLocaleString('en-US')}</span></div>
+      ${pt.uniqueImpressions > 0 ? `<div class="flex items-center justify-between gap-4"><span class="text-slate-500">Unique reach</span><span class="font-medium text-slate-700">${Math.round(pt.uniqueImpressions).toLocaleString('en-US')}</span></div>` : ''}
+      <div class="flex items-center justify-between gap-4"><span class="text-slate-500">Clicks</span><span class="font-semibold text-slate-900">${Math.round(pt.clicks).toLocaleString('en-US')}</span></div>
+      <div class="flex items-center justify-between gap-4"><span class="text-slate-500">Reactions</span><span class="font-semibold text-slate-900">${Math.round(pt.reactions).toLocaleString('en-US')}</span></div>
+      ${(pt.comments > 0 || pt.reposts > 0) ? `<div class="flex items-center justify-between gap-4"><span class="text-slate-500">Comments / Reposts</span><span class="font-medium text-slate-700">${pt.comments} / ${pt.reposts}</span></div>` : ''}
+      <div class="flex items-center justify-between gap-4 pt-1 border-t border-slate-100"><span class="text-slate-500">Eng. Rate</span><span class="font-bold text-sky-700">${Number(pt.engRate || 0).toFixed(1)}%</span></div>
+    </div>
+  `;
+  tip.classList.remove('hidden');
+}
+
+function hideSocialChartTooltip() {
+  document.getElementById('social-chart-tooltip')?.classList.add('hidden');
+  document.getElementById('social-chart-guide')?.setAttribute('opacity', '0');
+  document.getElementById('social-chart-dot')?.setAttribute('opacity', '0');
+}
+
+function renderSocialView() {
+  const root = document.getElementById('social-root');
+  if (!root) return;
+
+  const profiles = Array.isArray(socialProfilesState?.profiles) && socialProfilesState.profiles.length
+    ? socialProfilesState.profiles
+    : [{ id: 'soc_linkedin_default', platform: 'linkedin', name: 'LinkedIn', kind: 'Company Page', handle: '', daily: [], posts: [] }];
+  const profile = getActiveSocialProfile() || profiles[0];
+  const plat = SOCIAL_PLATFORMS[profile.platform] || SOCIAL_PLATFORMS.linkedin;
+
+  // Profile Switcher Bar
+  const profileTabsHtml = `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-0.5">
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Social Analytics</h2>
+        <p class="text-xs text-slate-500">Upload exports from LinkedIn or other social platforms to visualize reach, clicks, and engagement.</p>
+      </div>
+      <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+        ${profiles.map(p => {
+          const pm = SOCIAL_PLATFORMS[p.platform] || SOCIAL_PLATFORMS.linkedin;
+          const active = p.id === profile.id;
+          return `
+            <button
+              type="button"
+              onclick="selectSocialProfile('${escHomeHtml(p.id)}')"
+              class="whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}"
+            >
+              <span style="color:${pm.color};" class="inline-flex items-center">${pm.icon}</span>
+              <span>${escHomeHtml(p.name)}</span>
+              ${(p.daily || []).length ? `<span class="text-[10px] tabular-nums text-slate-400">${p.daily.length}d</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  const allDaily = Array.isArray(profile.daily) ? [...profile.daily].sort((a, b) => a.date.localeCompare(b.date)) : [];
+  const allPosts = Array.isArray(profile.posts) ? profile.posts : [];
+
+  // Empty state if no data uploaded yet
+  if (!allDaily.length && !allPosts.length) {
+    root.innerHTML = `
+      ${profileTabsHtml}
+
+      <div
+        ondragover="event.preventDefault(); this.classList.add('border-slate-900','bg-slate-100/70')"
+        ondragleave="this.classList.remove('border-slate-900','bg-slate-100/70')"
+        ondrop="handleSocialDrop(event)"
+        class="rounded-2xl border-2 border-dashed border-slate-300/80 bg-white p-10 sm:p-14 text-center card-shadow transition-colors space-y-5"
+      >
+        <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border ${plat.tint}" style="color:${plat.color};">
+          ${plat.icon}
+        </div>
+        <div class="space-y-1.5 max-w-md mx-auto">
+          <h3 class="text-base font-bold text-slate-900">Upload your ${escHomeHtml(profile.name)} analytics export</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Drag &amp; drop a native <strong>.xls</strong>, <strong>.xlsx</strong>, or <strong>.csv</strong> file directly from LinkedIn Analytics (<em>Analytics → Content → Export</em>) or any social platform.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          <button type="button" onclick="triggerSocialFileUpload()" class="h-9 px-4 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-2 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span>Choose Export File (.xls / .xlsx / .csv)</span>
+          </button>
+          <button type="button" onclick="loadSampleLinkedInSocialData()" class="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors">
+            Preview Sample Data
+          </button>
+        </div>
+        <div class="pt-4 border-t border-slate-100 max-w-lg mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-[11px] text-slate-500">
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="font-semibold text-slate-800 mb-0.5">Auto-detects LinkedIn</div>
+            Skips preamble notes, parses organic, sponsored &amp; unique metrics automatically.
+          </div>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="font-semibold text-slate-800 mb-0.5">Visual Trends</div>
+            Interactive daily, weekly &amp; monthly charts plus best-day-to-post insights.
+          </div>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="font-semibold text-slate-800 mb-0.5">Smart Merging</div>
+            Re-upload newer exports anytime — overlapping dates update cleanly.
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // Filter daily rows by range
+  const activeYr = String(budgetYear || '2026');
+  const latestDateStr = allDaily.length ? allDaily[allDaily.length - 1].date : `${activeYr}-12-31`;
+  const latestDate = new Date(`${latestDateStr}T00:00:00`);
+  let filteredDaily = allDaily;
+  if (socialViewUi.range === '30d') {
+    const cutoff = new Date(latestDate.getTime() - 29 * 86400000);
+    filteredDaily = allDaily.filter(r => new Date(`${r.date}T00:00:00`) >= cutoff);
+  } else if (socialViewUi.range === '90d') {
+    const cutoff = new Date(latestDate.getTime() - 89 * 86400000);
+    filteredDaily = allDaily.filter(r => new Date(`${r.date}T00:00:00`) >= cutoff);
+  } else if (socialViewUi.range === 'year') {
+    filteredDaily = allDaily.filter(r => r.date.startsWith(`${activeYr}-`));
+  }
+
+  // Totals
+  const totals = filteredDaily.reduce((acc, r) => {
+    acc.impressions += r.impressions || 0;
+    acc.impressionsOrganic += r.impressionsOrganic || 0;
+    acc.impressionsSponsored += r.impressionsSponsored || 0;
+    acc.uniqueImpressions += r.uniqueImpressions || 0;
+    acc.clicks += r.clicks || 0;
+    acc.reactions += r.reactions || 0;
+    acc.comments += r.comments || 0;
+    acc.reposts += r.reposts || 0;
+    return acc;
+  }, { impressions: 0, impressionsOrganic: 0, impressionsSponsored: 0, uniqueImpressions: 0, clicks: 0, reactions: 0, comments: 0, reposts: 0 });
+
+  const totalEngagements = totals.clicks + totals.reactions + totals.comments + totals.reposts;
+  const ctrPct = totals.impressions > 0 ? (totals.clicks / totals.impressions) * 100 : 0;
+  const engRatePct = totals.impressions > 0 ? (totalEngagements / totals.impressions) * 100 : 0;
+  const uniqueRatio = totals.impressions > 0 && totals.uniqueImpressions > 0 ? (totals.uniqueImpressions / totals.impressions) * 100 : 0;
+  const avgDailyImp = filteredDaily.length ? Math.round(totals.impressions / filteredDaily.length) : 0;
+
+  const peakDay = filteredDaily.length
+    ? filteredDaily.reduce((best, r) => (r.impressions > best.impressions ? r : best), filteredDaily[0])
+    : null;
+
+  const series = aggregateSocialSeries(filteredDaily, socialViewUi.granularity);
+
+  // Day-of-week average impressions (Mon..Sun)
+  const dowLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const dowBuckets = dowLabels.map(lbl => ({ lbl, sumImp: 0, sumEng: 0, count: 0 }));
+  filteredDaily.forEach(r => {
+    const dt = new Date(`${r.date}T00:00:00`);
+    const idx = (dt.getDay() + 6) % 7;
+    dowBuckets[idx].sumImp += r.impressions || 0;
+    dowBuckets[idx].sumEng += (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0);
+    dowBuckets[idx].count += 1;
+  });
+  const dowStats = dowBuckets.map(b => ({
+    lbl: b.lbl,
+    avgImp: b.count > 0 ? Math.round(b.sumImp / b.count) : 0,
+    avgRate: b.sumImp > 0 ? Number(((b.sumEng / b.sumImp) * 100).toFixed(1)) : 0
+  }));
+  const maxDowImp = Math.max(...dowStats.map(d => d.avgImp), 1);
+  const bestDow = dowStats.reduce((best, d) => (d.avgImp > best.avgImp ? d : best), dowStats[0]);
+
+  const dateSpanLabel = filteredDaily.length
+    ? `${filteredDaily[0].date} → ${filteredDaily[filteredDaily.length - 1].date}`
+    : `No rows in ${activeYr}`;
+
+  // Engagement mix breakdown
+  const engMix = [
+    { label: 'Clicks', value: totals.clicks, color: '#0A66C2' },
+    { label: 'Reactions', value: totals.reactions, color: '#10B981' },
+    { label: 'Comments', value: totals.comments, color: '#6366F1' },
+    { label: 'Reposts', value: totals.reposts, color: '#F59E0B' }
+  ];
+  const maxEngBar = Math.max(...engMix.map(m => m.value), 1);
+
+  // Top Days & Daily Table
+  const topDays = [...filteredDaily].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 10);
+  const maxTopImp = Math.max(...topDays.map(d => d.impressions || 0), 1);
+  const q = (socialViewUi.searchQuery || '').trim().toLowerCase();
+  const tableRows = [...filteredDaily].reverse().filter(r => !q || r.date.toLowerCase().includes(q));
+
+  const activeTab = (socialViewUi.tableTab === 'posts' && !allPosts.length) ? 'topDays' : socialViewUi.tableTab;
+
+  root.innerHTML = `
+    ${profileTabsHtml}
+
+    <!-- Profile Context & Controls Bar -->
+    <div
+      ondragover="event.preventDefault(); this.classList.add('ring-2','ring-slate-900/20')"
+      ondragleave="this.classList.remove('ring-2','ring-slate-900/20')"
+      ondrop="handleSocialDrop(event)"
+      class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${plat.tint}" style="color:${plat.color};">
+            ${plat.icon}
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-bold text-slate-900 truncate">${escHomeHtml(profile.name)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">${escHomeHtml(profile.kind || 'Page')}</span>
+              ${profile.handle ? `<span class="text-[11px] text-slate-400 truncate">${escHomeHtml(profile.handle)}</span>` : ''}
+            </div>
+            <div class="text-[11px] text-slate-400 truncate">
+              ${escHomeHtml(dateSpanLabel)} · ${filteredDaily.length} day${filteredDaily.length === 1 ? '' : 's'}${profile.lastFileName ? ` · ${escHomeHtml(profile.lastFileName)}` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-medium">
+            ${[
+              ['30d', '30d'],
+              ['90d', '90d'],
+              ['year', activeYr],
+              ['all', 'All']
+            ].map(([id, lbl]) => `
+              <button type="button" onclick="setSocialUiState({ range: '${id}' })" class="px-2.5 h-6 rounded-lg transition-all ${socialViewUi.range === id ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          <button type="button" onclick="openSocialProfileModal('${escHomeHtml(profile.id)}')" title="Edit profile" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors">Edit</button>
+          <button type="button" onclick="exportActiveSocialCsv()" title="Export clean CSV" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors">CSV</button>
+          <button type="button" onclick="clearActiveSocialData()" title="Clear imported data" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-[11px] font-medium text-slate-500 hover:text-rose-600 transition-colors">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5 KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500">Impressions</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">${avgDailyImp.toLocaleString('en-US')}/d</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.impressions).toLocaleString('en-US')}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">
+          ${totals.uniqueImpressions > 0 ? `${Math.round(totals.uniqueImpressions).toLocaleString('en-US')} unique (${uniqueRatio.toFixed(0)}%)` : `${totals.impressionsSponsored > 0 ? `${Math.round(totals.impressionsSponsored).toLocaleString('en-US')} sponsored` : '100% organic'}`}
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500">Clicks</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 tabular-nums">${ctrPct.toFixed(1)}% CTR</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.clicks).toLocaleString('en-US')}</div>
+        <div class="text-[11px] text-slate-400 mt-1 tabular-nums">${filteredDaily.length ? (totals.clicks / filteredDaily.length).toFixed(1) : '0'} avg clicks / day</div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500">Reactions</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.reactions).toLocaleString('en-US')}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${totals.comments} comments · ${totals.reposts} reposts</div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500">Eng. Rate</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 tabular-nums">${totalEngagements.toLocaleString('en-US')}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${engRatePct.toFixed(2)}%</div>
+        <div class="text-[11px] text-slate-400 mt-1">Clicks + reactions + shares</div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow col-span-2 lg:col-span-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-500">Peak Day</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">${peakDay ? peakDay.date.slice(5) : '—'}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${peakDay ? Math.round(peakDay.impressions).toLocaleString('en-US') : '0'}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${peakDay ? `${peakDay.clicks} clicks · ${peakDay.reactions} reactions` : 'No peak yet'}</div>
+      </div>
+    </div>
+
+    <!-- Hero Interactive Trend Chart -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Performance Over Time</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Hover any point to inspect full organic, click, and reaction breakdown</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-medium">
+            ${[
+              ['impressions', 'Impressions'],
+              ['clicks', 'Clicks'],
+              ['engagements', 'Engagements'],
+              ['engRate', 'Eng. Rate']
+            ].map(([id, lbl]) => `
+              <button type="button" onclick="setSocialUiState({ metric: '${id}' })" class="whitespace-nowrap px-2.5 h-6 rounded-lg transition-all ${socialViewUi.metric === id ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-medium">
+            ${[
+              ['daily', 'Day'],
+              ['weekly', 'Week'],
+              ['monthly', 'Month']
+            ].map(([id, lbl]) => `
+              <button type="button" onclick="setSocialUiState({ granularity: '${id}' })" class="px-2 h-6 rounded-lg transition-all ${socialViewUi.granularity === id ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-medium">
+            <button type="button" onclick="setSocialUiState({ chartType: 'area' })" class="px-2 h-6 rounded-lg transition-all ${socialViewUi.chartType === 'area' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'}">Area</button>
+            <button type="button" onclick="setSocialUiState({ chartType: 'bar' })" class="px-2 h-6 rounded-lg transition-all ${socialViewUi.chartType === 'bar' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'}">Bar</button>
+          </div>
+        </div>
+      </div>
+
+      ${buildSocialTrendSvgHtml(series, socialViewUi.metric, socialViewUi.chartType, plat.color)}
+    </div>
+
+    <!-- 2-Column Insights Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Engagement Mix -->
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Engagement Breakdown</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Distribution of clicks, reactions, comments, and reposts</p>
+          </div>
+          <span class="text-xs font-bold text-slate-900 tabular-nums">${totalEngagements.toLocaleString('en-US')} total</span>
+        </div>
+
+        <div class="space-y-3">
+          ${engMix.map(item => {
+            const pctShare = totalEngagements > 0 ? (item.value / totalEngagements) * 100 : 0;
+            const barW = Math.max(item.value > 0 ? 3 : 0, (item.value / maxEngBar) * 100);
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium text-slate-700 inline-flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background:${item.color};"></span>
+                    ${item.label}
+                  </span>
+                  <span class="tabular-nums text-slate-600">
+                    <strong class="text-slate-900">${Math.round(item.value).toLocaleString('en-US')}</strong>
+                    <span class="text-slate-400 ml-1">(${pctShare.toFixed(1)}%)</span>
+                  </span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full transition-all" style="width:${barW.toFixed(1)}%; background:${item.color};"></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs">
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="text-[11px] text-slate-500">Organic vs Sponsored</div>
+            <div class="font-bold text-slate-900 tabular-nums mt-0.5">
+              ${totals.impressions > 0 ? `${Math.round((totals.impressionsOrganic / totals.impressions) * 100)}%` : '0%'} organic
+            </div>
+            <div class="text-[10px] text-slate-400 tabular-nums mt-0.5">${Math.round(totals.impressionsSponsored).toLocaleString('en-US')} sponsored imp.</div>
+          </div>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="text-[11px] text-slate-500">Reach Quality</div>
+            <div class="font-bold text-slate-900 tabular-nums mt-0.5">${uniqueRatio > 0 ? `${uniqueRatio.toFixed(1)}% unique` : '—'}</div>
+            <div class="text-[10px] text-slate-400 tabular-nums mt-0.5">${totals.uniqueImpressions > 0 ? `${Math.round(totals.uniqueImpressions).toLocaleString('en-US')} unique viewers` : 'Not in export'}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Best Days of the Week -->
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Best Days to Post</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Average impressions by day of week across your export</p>
+          </div>
+          ${bestDow && bestDow.avgImp > 0 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">Top: ${bestDow.lbl}</span>` : ''}
+        </div>
+
+        <div class="grid grid-cols-7 gap-2 items-end h-44 pt-4">
+          ${dowStats.map(d => {
+            const hPct = Math.max(d.avgImp > 0 ? 10 : 4, Math.round((d.avgImp / maxDowImp) * 100));
+            const isBest = bestDow && d.lbl === bestDow.lbl && d.avgImp > 0;
+            return `
+              <div class="flex flex-col items-center justify-end h-full gap-1.5" title="${d.lbl}: avg ${d.avgImp.toLocaleString('en-US')} impressions · ${d.avgRate}% eng. rate">
+                <span class="text-[10px] font-semibold tabular-nums ${isBest ? 'text-slate-900' : 'text-slate-400'}">${d.avgImp > 0 ? d.avgImp.toLocaleString('en-US') : '0'}</span>
+                <div class="w-full max-w-[34px] flex-1 flex items-end">
+                  <div class="w-full rounded-t-lg transition-all ${isBest ? '' : 'bg-slate-200/80 hover:bg-slate-300/80'}" style="height:${hPct}%; ${isBest ? `background:${plat.color};` : ''}"></div>
+                </div>
+                <span class="text-[11px] font-medium ${isBest ? 'text-slate-900 font-bold' : 'text-slate-500'}">${d.lbl}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <span>Average daily reach across all 7 weekdays</span>
+          <span class="font-medium text-slate-700 tabular-nums">${bestDow && bestDow.avgImp > 0 ? `${bestDow.lbl} averages ${bestDow.avgImp.toLocaleString('en-US')} imp. (${bestDow.avgRate}% eng.)` : ''}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Explorer: Top Days / All Posts / Daily Table -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+          <button type="button" onclick="setSocialUiState({ tableTab: 'topDays' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'topDays' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Top Days</button>
+          ${allPosts.length ? `<button type="button" onclick="setSocialUiState({ tableTab: 'posts' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'posts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Top Posts (${allPosts.length})</button>` : ''}
+          <button type="button" onclick="setSocialUiState({ tableTab: 'daily' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'daily' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Daily Log (${filteredDaily.length})</button>
+        </div>
+
+        ${activeTab === 'daily' ? `
+          <input
+            type="text"
+            value="${escHomeHtml(socialViewUi.searchQuery || '')}"
+            oninput="setSocialUiState({ searchQuery: this.value })"
+            placeholder="Filter by date (e.g. 2026-02)..."
+            class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-48"
+          />
+        ` : `<span class="text-[11px] text-slate-400">Ranked by highest impressions</span>`}
+      </div>
+
+      ${activeTab === 'topDays' ? `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2.5 px-5 font-medium">Date</th>
+                <th class="py-2.5 px-4 font-medium">Impressions</th>
+                <th class="py-2.5 px-4 font-medium text-right">Unique</th>
+                <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
+                <th class="py-2.5 px-4 font-medium text-right">Reactions</th>
+                <th class="py-2.5 px-5 font-medium text-right">Eng. Rate</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${topDays.map((r, i) => {
+                const wPct = Math.max(4, Math.round((r.impressions / maxTopImp) * 100));
+                const eng = (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0);
+                const rate = r.impressions > 0 ? ((eng / r.impressions) * 100) : (r.engRate || 0);
+                return `
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="py-3 px-5 whitespace-nowrap">
+                      <span class="inline-flex items-center gap-2 font-semibold text-slate-900 tabular-nums">
+                        <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-500 text-[10px] inline-flex items-center justify-center">${i + 1}</span>
+                        ${escHomeHtml(r.date)}
+                      </span>
+                    </td>
+                    <td class="py-3 px-4 min-w-[180px]">
+                      <div class="flex items-center gap-2.5">
+                        <div class="w-28 h-2 rounded-full bg-slate-100 overflow-hidden shrink-0">
+                          <div class="h-full rounded-full" style="width:${wPct}%; background:${plat.color};"></div>
+                        </div>
+                        <span class="font-semibold text-slate-900 tabular-nums">${Math.round(r.impressions).toLocaleString('en-US')}</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-4 text-right tabular-nums text-slate-600">${r.uniqueImpressions > 0 ? Math.round(r.uniqueImpressions).toLocaleString('en-US') : '—'}</td>
+                    <td class="py-3 px-4 text-right tabular-nums font-medium text-slate-900">${Math.round(r.clicks).toLocaleString('en-US')}</td>
+                    <td class="py-3 px-4 text-right tabular-nums text-slate-700">${Math.round(r.reactions).toLocaleString('en-US')}</td>
+                    <td class="py-3 px-5 text-right tabular-nums font-semibold text-sky-700">${rate.toFixed(1)}%</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : activeTab === 'posts' ? `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2.5 px-5 font-medium">Post</th>
+                <th class="py-2.5 px-4 font-medium">Date</th>
+                <th class="py-2.5 px-4 font-medium text-right">Impressions</th>
+                <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
+                <th class="py-2.5 px-4 font-medium text-right">Reactions</th>
+                <th class="py-2.5 px-5 font-medium text-right">Eng. Rate</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${allPosts.slice(0, 50).map(p => `
+                <tr class="hover:bg-slate-50/70 transition-colors">
+                  <td class="py-3 px-5 max-w-md">
+                    ${p.link ? `<a href="${escHomeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="font-medium text-slate-900 hover:underline line-clamp-2">${escHomeHtml(p.title)}</a>` : `<div class="font-medium text-slate-900 line-clamp-2">${escHomeHtml(p.title)}</div>`}
+                  </td>
+                  <td class="py-3 px-4 whitespace-nowrap text-slate-500 tabular-nums">${escHomeHtml(p.date || '—')}</td>
+                  <td class="py-3 px-4 text-right tabular-nums font-semibold text-slate-900">${Math.round(p.impressions).toLocaleString('en-US')}</td>
+                  <td class="py-3 px-4 text-right tabular-nums text-slate-700">${Math.round(p.clicks).toLocaleString('en-US')}</td>
+                  <td class="py-3 px-4 text-right tabular-nums text-slate-700">${Math.round(p.reactions).toLocaleString('en-US')}</td>
+                  <td class="py-3 px-5 text-right tabular-nums font-semibold text-sky-700">${Number(p.engRate || 0).toFixed(1)}%</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : `
+        <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 z-10">
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2.5 px-5 font-medium">Date</th>
+                <th class="py-2.5 px-4 font-medium text-right">Impressions</th>
+                <th class="py-2.5 px-4 font-medium text-right">Unique</th>
+                <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
+                <th class="py-2.5 px-4 font-medium text-right">Reactions</th>
+                <th class="py-2.5 px-4 font-medium text-right">Comments</th>
+                <th class="py-2.5 px-4 font-medium text-right">Reposts</th>
+                <th class="py-2.5 px-5 font-medium text-right">Eng. Rate</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${tableRows.map(r => {
+                const eng = (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0);
+                const rate = r.impressions > 0 ? ((eng / r.impressions) * 100) : (r.engRate || 0);
+                return `
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="py-2.5 px-5 font-medium text-slate-900 tabular-nums whitespace-nowrap">${escHomeHtml(r.date)}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums font-semibold text-slate-900">${Math.round(r.impressions).toLocaleString('en-US')}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums text-slate-600">${r.uniqueImpressions > 0 ? Math.round(r.uniqueImpressions).toLocaleString('en-US') : '—'}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${Math.round(r.clicks).toLocaleString('en-US')}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums text-slate-800">${Math.round(r.reactions).toLocaleString('en-US')}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums text-slate-600">${Math.round(r.comments || 0).toLocaleString('en-US')}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums text-slate-600">${Math.round(r.reposts || 0).toLocaleString('en-US')}</td>
+                    <td class="py-2.5 px-5 text-right tabular-nums font-semibold text-sky-700">${rate.toFixed(1)}%</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+}

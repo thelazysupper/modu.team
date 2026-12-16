@@ -31,6 +31,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"></script>
+  <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script is:inline set:html={supabaseConfigScript}></script>
   <script defer src="/t.js"></script>
 </head>
@@ -3600,6 +3601,53 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
       </section>
 
+      <!-- VIEW: SOCIAL (MARKETING) -->
+      <section id="view-social" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+              </svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Social</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="social-file-input"
+              type="file"
+              accept=".xls,.xlsx,.csv,.tsv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              onchange="handleSocialFileUpload(event)"
+              class="hidden"
+            />
+            <button
+              type="button"
+              onclick="openSocialProfileModal()"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <span>+ Add Profile</span>
+            </button>
+            <button
+              type="button"
+              onclick="triggerSocialFileUpload()"
+              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              <span>Upload Export</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="social-root" class="space-y-5"></div>
+      </section>
+
       <!-- VIEW: NOTES -->
       <section id="view-notes" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div id="notes-overview-wrap" class="space-y-6">
@@ -5430,6 +5478,58 @@ drop policy if exists "Allow anon select traffic" on public.traffic_events;
 create policy "Allow anon select traffic" on public.traffic_events for select to anon, authenticated using (true);
 notify pgrst, 'reload schema';</pre>
       </div>
+    </div>
+  </div>
+
+  <!-- Social Profile Modal -->
+  <div id="social-profile-modal" onclick="if(event.target===this) closeSocialProfileModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
+        <div>
+          <h3 id="social-profile-modal-title" class="text-sm font-bold text-slate-900">Add Social Profile</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Track LinkedIn, Instagram, Facebook, TikTok, YouTube, or X analytics.</p>
+        </div>
+        <button type="button" onclick="closeSocialProfileModal()" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">✕</button>
+      </div>
+      <form onsubmit="event.preventDefault(); saveSocialProfileFromModal();" class="p-5 space-y-4 text-xs">
+        <input type="hidden" id="social-profile-edit-id" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="social-profile-platform" class="block text-[11px] font-medium text-slate-600 mb-1">Platform</label>
+            <select id="social-profile-platform" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="linkedin">LinkedIn</option>
+              <option value="instagram">Instagram</option>
+              <option value="facebook">Facebook</option>
+              <option value="tiktok">TikTok</option>
+              <option value="youtube">YouTube</option>
+              <option value="x">X (Twitter)</option>
+            </select>
+          </div>
+          <div>
+            <label for="social-profile-kind" class="block text-[11px] font-medium text-slate-600 mb-1">Account Type</label>
+            <select id="social-profile-kind" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="Company Page">Company Page</option>
+              <option value="Personal Profile">Personal Profile</option>
+              <option value="Brand Channel">Brand Channel</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="social-profile-name" class="block text-[11px] font-medium text-slate-600 mb-1">Profile Name</label>
+          <input id="social-profile-name" type="text" required placeholder="e.g. BX Logistics LinkedIn" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+        </div>
+        <div>
+          <label for="social-profile-handle" class="block text-[11px] font-medium text-slate-600 mb-1">Handle or Profile URL <span class="text-slate-400 font-normal">(optional)</span></label>
+          <input id="social-profile-handle" type="text" placeholder="e.g. @bxlogistics or linkedin.com/company/bxlogistics" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+        </div>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button id="social-profile-delete-btn" type="button" onclick="deleteSocialProfileFromModal()" class="hidden h-8 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium transition-colors">Delete Profile</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeSocialProfileModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600">Cancel</button>
+            <button type="submit" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Save Profile</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 
