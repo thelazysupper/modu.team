@@ -416,18 +416,25 @@ async function fetchAllTrafficRows(url, key, domain, prevSinceIso, includeMeta =
     const pvFilter = `domain=eq.${domEnc}&created_at=gte.${sinceEnc}&event_type=in.(pageview,duration)&select=${selectCols}&order=created_at.desc`;
     const behFilter = `domain=eq.${domEnc}&created_at=gte.${sinceEnc}&event_type=in.(click,rage_click,dead_click,scroll)&select=${selectCols}&order=created_at.desc`;
 
-    const fetchAllWaves = async (baseFilter, maxPages = 60, waveSize = 5) => {
-      const out = [];
-      for (let startPage = 0; startPage < maxPages; startPage += waveSize) {
+    const fetchWaves = async (baseFilter, maxPages = 25, waveSize = 3) => {
+      const page0 = await fetchSupabaseBatch(url, key, `${baseFilter}&limit=1000&offset=0`);
+      const out = [...page0];
+      if (page0.length < 1000) return out;
+
+      for (let startPage = 1; startPage < maxPages; startPage += waveSize) {
         const offsets = [];
         for (let i = 0; i < waveSize && startPage + i < maxPages; i++) {
           offsets.push((startPage + i) * 1000);
         }
         const batches = await Promise.all(
-          offsets.map(off => fetchSupabaseBatch(url, key, `${baseFilter}&limit=1000&offset=${off}`).catch(() => []))
+          offsets.map(off => fetchSupabaseBatch(url, key, `${baseFilter}&limit=1000&offset=${off}`).catch(() => null))
         );
         let done = false;
         for (const b of batches) {
+          if (!Array.isArray(b)) {
+            done = true;
+            break;
+          }
           out.push(...b);
           if (b.length < 1000) done = true;
         }
@@ -437,8 +444,8 @@ async function fetchAllTrafficRows(url, key, domain, prevSinceIso, includeMeta =
     };
 
     const [pvRows, behRows] = await Promise.all([
-      fetchAllWaves(pvFilter, 60, 6),
-      fetchAllWaves(behFilter, 15, 3)
+      fetchWaves(pvFilter, 25, 3),
+      fetchWaves(behFilter, 3, 2).catch(() => [])
     ]);
 
     const combined = [...pvRows, ...behRows];

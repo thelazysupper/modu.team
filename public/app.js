@@ -15620,9 +15620,15 @@ async function fetchTrafficForActiveDomain(opts = {}) {
           return resSb;
         };
 
-        const fetchAllClientWaves = async (types, maxPages = 60, waveSize = 6) => {
-          const out = [];
-          for (let startPage = 0; startPage < maxPages; startPage += waveSize) {
+        const fetchAllClientWaves = async (types, maxPages = 25, waveSize = 3) => {
+          const page0 = await runQuery(types, 0, 999);
+          if (page0?.error) return { error: page0.error, data: [] };
+          const firstRows = Array.isArray(page0?.data) ? page0.data : [];
+          const out = [...firstRows];
+          if (firstRows.length < 1000 || maxPages <= 1) {
+            return { error: null, data: out };
+          }
+          for (let startPage = 1; startPage < maxPages; startPage += waveSize) {
             const pageIndices = [];
             for (let i = 0; i < waveSize && startPage + i < maxPages; i++) {
               pageIndices.push(startPage + i);
@@ -15630,10 +15636,12 @@ async function fetchTrafficForActiveDomain(opts = {}) {
             const results = await Promise.all(
               pageIndices.map(idx => runQuery(types, idx * 1000, idx * 1000 + 999))
             );
-            const firstErr = results.find(r => r?.error)?.error;
-            if (firstErr && startPage === 0) return { error: firstErr, data: [] };
             let done = false;
             for (const r of results) {
+              if (r?.error) {
+                done = true;
+                break;
+              }
               const rows = Array.isArray(r?.data) ? r.data : [];
               out.push(...rows);
               if (rows.length < 1000) done = true;
@@ -15644,8 +15652,8 @@ async function fetchTrafficForActiveDomain(opts = {}) {
         };
 
         const [pvRes, behRes] = await Promise.all([
-          fetchAllClientWaves(['pageview', 'duration'], 60, 6),
-          fetchAllClientWaves(['click', 'rage_click', 'dead_click', 'scroll'], 15, 3)
+          fetchAllClientWaves(['pageview', 'duration'], 25, 3),
+          fetchAllClientWaves(['click', 'rage_click', 'dead_click', 'scroll'], 3, 2)
         ]);
 
         if (pvRes.error) {
