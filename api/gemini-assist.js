@@ -451,5 +451,44 @@ Return ONLY valid JSON with this exact shape:
     });
   }
 
+  if (action === 'marketing_analysis') {
+    const year = String(body.year || '2026').trim();
+    const sourceLabel = String(body.sourceLabel || 'Marketing Workspace').trim();
+    const summary = body.summary && typeof body.summary === 'object' ? body.summary : {};
+
+    const prompt = `You are a sharp B2B Chief Marketing Officer & Growth Analyst analyzing full-year marketing performance (${year}, source: "${sourceLabel}").
+Here is the exact aggregated marketing data:
+${JSON.stringify(summary)}
+
+Produce 6 concrete, high-signal Findings & Recommendations cards directly grounded in the numbers above (never invent numbers — cite ONLY numbers present in the data).
+Cover categories such as: Budget (planned vs actual pacing & variance), ROI (ROAS & pipeline return per krone spent), Channels (best vs weakest performing channels by CPL/ROAS), Trend (H1 vs H2 or monthly momentum), Funnel (impressions to clicks to leads to wins), and Mix (paid vs organic balance or campaign cadence).
+
+Each card MUST have:
+- "tag": 1-word label (e.g. "Budget", "ROI", "Channels", "Trend", "Funnel", "Mix")
+- "tone": "rose" (warning/inefficiency), "amber" (opportunity/gap), or "emerald" (strength/working well)
+- "title": sharp 4-10 word headline takeaway
+- "body": 2-4 crisp sentences citing exact numbers from the data and ending with a clear "Recommendation: ..." sentence.
+
+Return ONLY valid JSON with this exact shape:
+{
+  "findings": [
+    { "tag": "Budget", "tone": "emerald", "title": "...", "body": "..." }
+  ]
+}`;
+
+    const result = await runInteraction(prompt, apiKey, false);
+    if (!result.ok) return res.status(502).json({ ok: false, error: result.error });
+    const parsed = extractJsonBlock(result.text);
+    const findings = Array.isArray(parsed?.findings) ? parsed.findings.slice(0, 6) : [];
+    if (!findings.length) {
+      return res.status(502).json({ ok: false, error: 'Could not parse marketing analysis insights from Gemini.' });
+    }
+    return res.status(200).json({
+      ok: true,
+      model: result.model,
+      findings
+    });
+  }
+
   return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
 }

@@ -248,6 +248,24 @@ const illustrations = {
       <path d="M52 86 L74 78 L96 81 L118 65 L140 70 L162 54 L186 58" stroke="#0a66c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       <circle cx="162" cy="54" r="3.5" fill="#0a66c2" stroke="#ffffff" stroke-width="1.5"/>
     </svg>
+  `,
+  marketingAnalysis: `
+    <svg class="w-56 h-32" viewBox="0 0 240 120" fill="none">
+      <rect x="36" y="18" width="168" height="84" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+      <rect x="48" y="28" width="54" height="5" rx="2.5" fill="#0f172a"/>
+      <rect x="48" y="37" width="36" height="4" rx="2" fill="#94a3b8"/>
+      <rect x="150" y="28" width="42" height="14" rx="7" fill="#ecfdf5" stroke="#a7f3d0"/>
+      <rect x="158" y="33.5" width="26" height="3" rx="1.5" fill="#059669"/>
+      <rect x="52" y="72" width="14" height="18" rx="3" fill="#1e3a5f"/>
+      <rect x="72" y="64" width="14" height="26" rx="3" fill="#1e3a5f"/>
+      <rect x="92" y="54" width="14" height="36" rx="3" fill="#93c5fd"/>
+      <rect x="112" y="60" width="14" height="30" rx="3" fill="#1e3a5f"/>
+      <rect x="132" y="48" width="14" height="42" rx="3" fill="#93c5fd"/>
+      <rect x="152" y="56" width="14" height="34" rx="3" fill="#1e3a5f"/>
+      <rect x="172" y="44" width="14" height="46" rx="3" fill="#1e3a5f"/>
+      <path d="M59 68 L79 60 L99 58 L119 52 L139 46 L159 50 L179 40" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="179" cy="40" r="3" fill="#ef4444" stroke="#ffffff" stroke-width="1.2"/>
+    </svg>
   `
 };
 
@@ -438,6 +456,15 @@ const apps = [
     status: 'Active',
     description: 'Visual analytics for LinkedIn & social profiles — upload .xls/.xlsx/.csv exports to inspect reach, clicks, and engagement.',
     illustration: illustrations.social,
+    actionType: 'open'
+  },
+  {
+    id: 'marketing-analysis',
+    groupId: 1,
+    title: 'Marketing Analysis',
+    status: 'Active',
+    description: 'Executive annual marketing analysis — spend vs pipeline, channel efficiency, H1/H2 trends, funnel conversion, and Gemini recommendations.',
+    illustration: illustrations.marketingAnalysis,
     actionType: 'open'
   },
   {
@@ -989,7 +1016,7 @@ function setActiveNavHighlight(activeId) {
 
 function hideAllViews() {
   if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-marketing-analysis', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1107,6 +1134,7 @@ function applyConfirmedWorkspaceYear(nextYear) {
   if (!document.getElementById('view-calendar')?.classList.contains('hidden') && typeof renderCalendarView === 'function') renderCalendarView();
   if (!document.getElementById('view-events')?.classList.contains('hidden') && typeof renderEventsView === 'function') renderEventsView();
   if (!document.getElementById('view-social')?.classList.contains('hidden') && typeof renderSocialView === 'function') renderSocialView();
+  if (!document.getElementById('view-marketing-analysis')?.classList.contains('hidden') && typeof renderMarketingAnalysisView === 'function') renderMarketingAnalysisView();
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
@@ -2597,8 +2625,8 @@ function renderHomeOverview() {
       });
     });
   }
-  if (typeof eventsRows !== 'undefined' && Array.isArray(eventsRows)) {
-    eventsRows.forEach(ev => {
+  if (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows)) {
+    eventsState.rows.forEach(ev => {
       const iso = String(ev.time || '').slice(0, 10);
       if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
       if (planItems.some(p => p.title.toLowerCase() === String(ev.name || '').toLowerCase() && p.date === iso)) return;
@@ -4250,6 +4278,11 @@ function openApp(appId) {
     document.getElementById('view-social')?.classList.remove('hidden');
     if (typeof renderSocialView === 'function') renderSocialView();
     syncRouteUrl('/social');
+  } else if (appId === 'marketing-analysis') {
+    document.getElementById('global-year-bar')?.classList.remove('hidden');
+    document.getElementById('view-marketing-analysis')?.classList.remove('hidden');
+    if (typeof renderMarketingAnalysisView === 'function') renderMarketingAnalysisView();
+    syncRouteUrl('/marketing-analysis');
   } else if (appId === 'notes') {
     navHighlightId = 'nav-notes';
     document.getElementById('view-notes')?.classList.remove('hidden');
@@ -19181,7 +19214,7 @@ function applyWorkspaceSnapshot(snap) {
         { id: 2, name: 'Pipeline & CRM', collapsed: false },
         { id: 3, name: 'Web & Behavior', collapsed: false }
       ];
-      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, calendar: 1, timeline: 1, events: 1, social: 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
+      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, calendar: 1, timeline: 1, events: 1, social: 1, 'marketing-analysis': 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
       apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
       appGroupsMigratedV2 = true;
     } else {
@@ -19195,7 +19228,7 @@ function applyWorkspaceSnapshot(snap) {
         apps.forEach(a => {
           if (a.id === 'intent' && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 2;
-          } else if (['budget', 'marketing-reports', 'campaigns', 'calendar', 'timeline', 'events', 'social'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
+          } else if (['budget', 'marketing-reports', 'campaigns', 'calendar', 'timeline', 'events', 'social', 'marketing-analysis'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 1;
           } else if (['company-profile', 'company-pricing', 'company-brand', 'company-icp'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
             a.groupId = 4;
@@ -20737,6 +20770,7 @@ function renderQuickJumpResults(query = '') {
     { label: 'Export Budget PDF', sub: 'Share · Budget Planner', action: () => { openApp('budget'); if (typeof previewBudgetPdf === 'function') previewBudgetPdf(); } },
     { label: 'Export Marketing Plan PDF', sub: 'Share · Calendar & Timeline', action: () => { if (typeof exportMarketingPlanPdf === 'function') exportMarketingPlanPdf(); } },
     { label: 'Export Social Report PDF', sub: 'Share · Social Analytics', action: () => { if (typeof exportSocialPdfReport === 'function') exportSocialPdfReport(); } },
+    { label: 'Export Marketing Analysis PDF', sub: 'Share · Marketing Analysis', action: () => { if (typeof exportMarketingAnalysisPdf === 'function') exportMarketingAnalysisPdf(); } },
     ...apps.filter(a => a.status === 'Active').map(a => ({
       label: a.title,
       sub: 'App',
@@ -32038,8 +32072,8 @@ function exportMarketingPlanPdf() {
       });
     });
   }
-  if (typeof eventsRows !== 'undefined' && Array.isArray(eventsRows)) {
-    eventsRows.forEach(ev => {
+  if (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows)) {
+    eventsState.rows.forEach(ev => {
       const iso = String(ev.time || '').slice(0, 10);
       if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
       if (items.some(i => i.title.toLowerCase() === String(ev.name || '').toLowerCase() && i.date === iso)) return;
@@ -32173,3 +32207,1696 @@ function exportCalendarIcs() {
   if (typeof showToast === 'function') showToast(`Downloaded ${items.length} events as .ics`, 'success');
 }
 
+
+// === MARKETING ANALYSIS APP (EXECUTIVE ANALYTICS, LIKE SOCIAL) ===
+const MARKETING_ANALYSIS_STORAGE_KEY = 'modu_marketing_analysis_v1';
+
+let marketingAnalysisState = (() => {
+  const defaults = {
+    sourceMode: 'live',
+    uploadedRows: [],
+    uploadedCampaigns: [],
+    fileName: '',
+    isSample: false,
+    aiFindings: null,
+    period: 'all',
+    tableTab: 'channels'
+  };
+  try {
+    const raw = window.localStorage.getItem(MARKETING_ANALYSIS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      ...defaults,
+      ...(parsed && typeof parsed === 'object' ? parsed : {}),
+      uploadedRows: Array.isArray(parsed?.uploadedRows) ? parsed.uploadedRows : [],
+      uploadedCampaigns: Array.isArray(parsed?.uploadedCampaigns) ? parsed.uploadedCampaigns : []
+    };
+  } catch {
+    return defaults;
+  }
+})();
+
+let marketingAnalysisAiLoading = false;
+
+function persistMarketingAnalysisLocal() {
+  try {
+    window.localStorage.setItem(MARKETING_ANALYSIS_STORAGE_KEY, JSON.stringify(marketingAnalysisState));
+  } catch {}
+}
+
+function setMarketingAnalysisUi(patch = {}) {
+  Object.assign(marketingAnalysisState, patch);
+  persistMarketingAnalysisLocal();
+  renderMarketingAnalysisView();
+}
+
+function triggerMarketingAnalysisFileUpload() {
+  const inp = document.getElementById('ma-file-input');
+  if (!inp) return;
+  inp.value = '';
+  inp.click();
+}
+
+function handleMarketingAnalysisDrop(e) {
+  e.preventDefault();
+  e.currentTarget?.classList.remove('ring-2', 'ring-slate-900/20');
+  const file = e.dataTransfer?.files?.[0];
+  if (file) ingestMarketingAnalysisFile(file);
+}
+
+function handleMarketingAnalysisFileUpload(e) {
+  const file = e.target?.files?.[0];
+  if (file) ingestMarketingAnalysisFile(file);
+}
+
+function normalizeMaCategory(channelName, rawCat = '') {
+  const combined = `${rawCat} ${channelName}`.toLowerCase();
+  if (/linkedin|meta|facebook|instagram|tiktok|paid social|social ad/.test(combined)) return 'Paid Social';
+  if (/google|bing|sem|ppc|paid search|search ad/.test(combined)) return 'Paid Search';
+  if (/event|expo|summit|conference|webinar|fair|messe|trade/.test(combined)) return 'Events';
+  if (/email|newsletter|outbound|cold|crm/.test(combined)) return 'Outbound';
+  if (/seo|organic|blog|content|direct|referral|pr|press|youtube|social/.test(combined)) return 'Organic';
+  return rawCat ? String(rawCat).trim() : 'Paid Social';
+}
+
+function isMaCategoryPaid(cat, channelName = '') {
+  const s = `${cat} ${channelName}`.toLowerCase();
+  return /paid|ads|ppc|sem|event|expo|sponsor/.test(s) && !/organic|seo|direct|referral/.test(s);
+}
+
+function parseMaMonthIndex(val) {
+  if (val === null || val === undefined || val === '') return -1;
+  if (typeof val === 'number' && val >= 1 && val <= 12) return Math.floor(val) - 1;
+  const s = String(val).trim();
+  const iso = s.match(/^(\d{4})-(\d{1,2})/);
+  if (iso) return Math.max(0, Math.min(11, Number(iso[2]) - 1));
+  const slash = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+  if (slash) {
+    const a = Number(slash[1]);
+    const b = Number(slash[2]);
+    return Math.max(0, Math.min(11, (a > 12 ? b : a) - 1));
+  }
+  const names = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const low = s.toLowerCase();
+  const idx = names.findIndex(n => low.startsWith(n));
+  if (idx >= 0) return idx;
+  const nor = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'];
+  return nor.findIndex(n => low.startsWith(n));
+}
+
+async function ingestMarketingAnalysisFile(file) {
+  try {
+    if (typeof showToast === 'function') showToast(`Reading ${file.name}...`, 'info');
+    await ensureSheetJsLoaded();
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+    const rows = [];
+    const campaigns = [];
+
+    for (const sheetName of wb.SheetNames) {
+      const sheet = wb.Sheets[sheetName];
+      const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+      if (!Array.isArray(matrix) || matrix.length < 2) continue;
+
+      let headerRowIdx = -1;
+      for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+        const line = (matrix[i] || []).map(c => String(c || '').trim().toLowerCase());
+        const hits = line.filter(c => /month|date|channel|source|campaign|spend|cost|budget|leads|pipeline|revenue|impressions|clicks/.test(c)).length;
+        if (hits >= 2) { headerRowIdx = i; break; }
+      }
+      if (headerRowIdx < 0) continue;
+
+      const headers = (matrix[headerRowIdx] || []).map(c => String(c || '').trim().toLowerCase());
+      const findCol = (patterns) => headers.findIndex(h => patterns.some(p => p.test(h)));
+
+      const cMonth = findCol([/^month$/, /^date$/, /period/, /måned/, /dato/]);
+      const cChan = findCol([/channel/, /source/, /platform/, /kanal/, /medium/]);
+      const cCat = findCol([/category/, /^type$/, /group/, /kategori/]);
+      const cCamp = findCol([/campaign/, /activity/, /initiative/, /kampanje/]);
+      const cPlanned = findCol([/planned/, /budget/, /budsjett/]);
+      const cActual = findCol([/actual/, /spend/, /cost/, /kostnad/, /forbruk/]);
+      const cImp = findCol([/impressions/, /reach/, /visninger/]);
+      const cClicks = findCol([/clicks/, /klikk/]);
+      const cLeads = findCol([/leads/, /mql/, /sql/, /inquiries/]);
+      const cWon = findCol([/won/, /deals/, /customers/, /conversions/, /sales/]);
+      const cPipe = findCol([/pipeline/, /revenue/, /value/, /verdi/, /omsetning/]);
+
+      for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+        const line = matrix[r] || [];
+        const rawChan = cChan >= 0 ? String(line[cChan] || '').trim() : (cCamp >= 0 ? String(line[cCamp] || '').trim() : '');
+        const rawMonth = cMonth >= 0 ? line[cMonth] : '';
+        if (!rawChan && rawMonth === '') continue;
+        if (/^total$/i.test(rawChan) || /^total$/i.test(String(rawMonth || ''))) continue;
+
+        const mIdx = parseMaMonthIndex(rawMonth);
+        const channel = rawChan || 'Marketing';
+        const category = normalizeMaCategory(channel, cCat >= 0 ? String(line[cCat] || '') : '');
+        const planned = cPlanned >= 0 ? parseSocialNum(line[cPlanned]) : 0;
+        const actual = cActual >= 0 ? parseSocialNum(line[cActual]) : 0;
+        const impressions = cImp >= 0 ? parseSocialNum(line[cImp]) : 0;
+        const clicks = cClicks >= 0 ? parseSocialNum(line[cClicks]) : 0;
+        const leads = cLeads >= 0 ? parseSocialNum(line[cLeads]) : 0;
+        const won = cWon >= 0 ? parseSocialNum(line[cWon]) : 0;
+        const pipeline = cPipe >= 0 ? parseSocialNum(line[cPipe]) : 0;
+        if (planned === 0 && actual === 0 && impressions === 0 && clicks === 0 && leads === 0 && pipeline === 0) continue;
+
+        rows.push({
+          monthIdx: mIdx >= 0 ? mIdx : (r % 12),
+          channel,
+          category,
+          planned,
+          actual: actual || planned,
+          impressions,
+          clicks,
+          leads,
+          won,
+          pipeline
+        });
+
+        if (cCamp >= 0 && String(line[cCamp] || '').trim()) {
+          campaigns.push({
+            title: String(line[cCamp]).trim(),
+            channel,
+            category,
+            monthIdx: mIdx >= 0 ? mIdx : 0,
+            spend: actual || planned,
+            leads,
+            pipeline
+          });
+        }
+      }
+    }
+
+    if (!rows.length) {
+      if (typeof showToast === 'function') showToast('Could not detect marketing columns (Month/Channel/Spend/Leads/Pipeline).', 'error');
+      return;
+    }
+
+    marketingAnalysisState.uploadedRows = rows;
+    marketingAnalysisState.uploadedCampaigns = campaigns;
+    marketingAnalysisState.fileName = file.name;
+    marketingAnalysisState.isSample = false;
+    marketingAnalysisState.sourceMode = 'upload';
+    marketingAnalysisState.aiFindings = null;
+    persistMarketingAnalysisLocal();
+    renderMarketingAnalysisView();
+    if (typeof showToast === 'function') showToast(`Imported ${rows.length} marketing rows from ${file.name}`, 'success');
+  } catch (err) {
+    console.error('Marketing Analysis upload failed:', err);
+    if (typeof showToast === 'function') showToast(`Failed to parse file: ${err?.message || 'Unknown error'}`, 'error');
+  }
+}
+
+function loadSampleMarketingAnalysisData() {
+  const yr = String(budgetYear || '2026');
+  const sampleChannels = [
+    { channel: 'LinkedIn Ads', category: 'Paid Social', plan: [32000,34000,38000,45000,42000,30000,18000,34000,48000,44000,42000,28000], act: [31500,35200,39800,47600,41200,28900,15400,33100,51200,43800,44100,26400], imp: [42000,46000,54000,68000,59000,39000,21000,44000,72000,61000,64000,38000], clk: [790,880,1040,1290,1110,740,380,820,1360,1140,1190,690], leads: [14,16,19,24,20,13,6,15,27,21,22,12], won: [2,2,3,4,3,2,1,2,4,3,4,2], pipe: [260000,310000,380000,490000,410000,245000,110000,295000,540000,430000,465000,235000] },
+    { channel: 'Google Ads', category: 'Paid Search', plan: [26000,26000,28000,30000,30000,24000,16000,26000,32000,32000,30000,22000], act: [25400,26800,29100,31400,28900,23100,14800,25600,33800,31900,30400,20900], imp: [36000,38000,41000,44000,42000,33000,22000,37000,47000,45000,43000,31000], clk: [1180,1240,1390,1480,1360,1040,680,1210,1590,1510,1440,980], leads: [18,19,22,25,21,16,9,18,28,26,24,15], won: [3,3,4,4,3,2,1,3,5,4,4,2], pipe: [340000,365000,420000,470000,395000,290000,165000,335000,520000,485000,450000,280000] },
+    { channel: 'Meta Ads', category: 'Paid Social', plan: [14000,14000,16000,18000,16000,12000,8000,14000,18000,16000,18000,14000], act: [14200,15100,16900,19200,15800,11400,7200,13900,19800,16400,19100,13600], imp: [88000,92000,105000,118000,98000,71000,46000,85000,124000,102000,116000,82000], clk: [610,640,730,820,690,480,310,590,860,710,790,540], leads: [4,5,5,7,5,3,2,4,7,5,6,3], won: [0,1,0,1,1,0,0,1,1,0,1,0], pipe: [55000,75000,70000,105000,85000,42000,25000,60000,110000,78000,92000,40000] },
+    { channel: 'Organic Search', category: 'Organic', plan: [8000,8000,8000,8000,8000,8000,6000,8000,8000,8000,8000,8000], act: [7500,7800,8200,7900,8100,7600,5800,7900,8400,8100,8300,7400], imp: [52000,56000,61000,64000,67000,62000,51000,65000,74000,78000,82000,75000], clk: [1820,1940,2180,2290,2410,2190,1740,2310,2680,2840,2990,2640], leads: [11,12,15,16,17,14,10,16,20,22,24,19], won: [2,2,3,3,3,2,2,3,4,4,5,3], pipe: [210000,235000,295000,320000,340000,275000,190000,310000,405000,440000,485000,365000] },
+    { channel: 'Events & Expos', category: 'Events', plan: [0,25000,0,45000,55000,0,0,0,48000,35000,42000,0], act: [0,24500,0,48200,59400,0,0,0,51800,34200,44600,0], imp: [0,4200,0,8500,11200,0,0,0,9800,7400,8600,0], clk: [0,210,0,460,590,0,0,0,520,380,440,0], leads: [0,11,0,22,29,0,0,0,26,18,21,0], won: [0,2,0,4,5,0,0,0,4,3,4,0], pipe: [0,215000,0,460000,610000,0,0,0,545000,375000,440000,0] },
+    { channel: 'Email & Outbound', category: 'Outbound', plan: [5000,5000,5000,5000,5000,5000,4000,5000,5000,5000,5000,5000], act: [4800,4900,5100,5000,4900,4700,3800,4900,5200,5100,5000,4600], imp: [14000,14500,15200,16000,15800,14200,9800,15100,17400,17900,18200,15600], clk: [420,450,490,510,495,430,290,470,560,580,610,490], leads: [5,6,7,7,6,5,3,6,8,9,9,6], won: [1,1,1,1,1,1,0,1,2,2,2,1], pipe: [85000,102000,118000,124000,108000,88000,48000,104000,148000,162000,168000,105000] }
+  ];
+
+  const rows = [];
+  sampleChannels.forEach(ch => {
+    for (let m = 0; m < 12; m++) {
+      rows.push({
+        monthIdx: m,
+        channel: ch.channel,
+        category: ch.category,
+        planned: ch.plan[m],
+        actual: ch.act[m],
+        impressions: ch.imp[m],
+        clicks: ch.clk[m],
+        leads: ch.leads[m],
+        won: ch.won[m],
+        pipeline: ch.pipe[m]
+      });
+    }
+  });
+
+  const sampleCampaigns = [
+    { title: 'Nordic Logistics Summit + Booth', channel: 'Events & Expos', category: 'Events', monthIdx: 4, spend: 59400, leads: 29, pipeline: 610000 },
+    { title: 'Q3 Warehouse Automation Push', channel: 'LinkedIn Ads', category: 'Paid Social', monthIdx: 8, spend: 51200, leads: 27, pipeline: 540000 },
+    { title: 'High-Intent WMS Search Capture', channel: 'Google Ads', category: 'Paid Search', monthIdx: 8, spend: 33800, leads: 28, pipeline: 520000 },
+    { title: 'SEO Pillars & Customer Case Library', channel: 'Organic Search', category: 'Organic', monthIdx: 10, spend: 8300, leads: 24, pipeline: 485000 },
+    { title: 'Xledger Partner Conference', channel: 'Events & Expos', category: 'Events', monthIdx: 10, spend: 44600, leads: 21, pipeline: 440000 },
+    { title: 'Spring Retargeting & Video Views', channel: 'Meta Ads', category: 'Paid Social', monthIdx: 3, spend: 19200, leads: 7, pipeline: 105000 }
+  ];
+
+  marketingAnalysisState.uploadedRows = rows;
+  marketingAnalysisState.uploadedCampaigns = sampleCampaigns;
+  marketingAnalysisState.fileName = `marketing_analysis_${yr}_sample.xlsx`;
+  marketingAnalysisState.isSample = true;
+  marketingAnalysisState.sourceMode = 'upload';
+  marketingAnalysisState.aiFindings = null;
+  marketingAnalysisState.period = 'all';
+  persistMarketingAnalysisLocal();
+  renderMarketingAnalysisView();
+  if (typeof showToast === 'function') showToast('Loaded full-year sample Marketing Analysis', 'success');
+}
+
+function clearMarketingAnalysisUpload() {
+  marketingAnalysisState.uploadedRows = [];
+  marketingAnalysisState.uploadedCampaigns = [];
+  marketingAnalysisState.fileName = '';
+  marketingAnalysisState.isSample = false;
+  marketingAnalysisState.sourceMode = 'live';
+  marketingAnalysisState.aiFindings = null;
+  persistMarketingAnalysisLocal();
+  renderMarketingAnalysisView();
+  if (typeof showToast === 'function') showToast('Switched back to live workspace data', 'info');
+}
+
+function buildLiveMarketingAnalysisRows(yr) {
+  const yearObj = (typeof budgetData === 'object' && budgetData[yr]) ? budgetData[yr] : {};
+  const metricsYearObj = (typeof channelMetricsData === 'object' && channelMetricsData[yr]) ? channelMetricsData[yr] : {};
+  const activeLeads = (typeof leadEntries !== 'undefined' && Array.isArray(leadEntries)) ? leadEntries.filter(l => !l.spam) : [];
+  const wonSet = new Set(
+    (typeof leadStages !== 'undefined' && Array.isArray(leadStages) ? leadStages : [])
+      .filter(s => /won|closed won/i.test(String(s.name || s.id || '')))
+      .map(s => String(s.id))
+  );
+
+  const chanNames = new Set([
+    ...Object.keys(yearObj),
+    ...Object.keys(metricsYearObj)
+  ]);
+  activeLeads.forEach(l => { if (l.channel) chanNames.add(String(l.channel).trim()); });
+
+  const rows = [];
+  chanNames.forEach(chName => {
+    const bRow = yearObj[chName] || {};
+    const mRow = metricsYearObj[chName] || {};
+    const chMeta = (typeof channelsList !== 'undefined' && Array.isArray(channelsList))
+      ? channelsList.find(c => String(c.name || '').toLowerCase() === chName.toLowerCase())
+      : null;
+    const category = normalizeMaCategory(chName, chMeta?.type || '');
+
+    for (let m = 0; m < 12; m++) {
+      const planned = Number(bRow?.planned?.[m]) || 0;
+      const actual = Number(bRow?.actual?.[m]) || 0;
+      const imp = Number(mRow?.impressions?.[m]) || 0;
+      const clk = Number(mRow?.clicks?.[m]) || 0;
+      const mLeads = Number(mRow?.leads?.[m]) || 0;
+      const mConv = Number(mRow?.conversions?.[m]) || 0;
+
+      // Also count CRM leads logged for this channel in this year/month
+      let crmLeads = 0;
+      let crmWon = 0;
+      let crmPipe = 0;
+      activeLeads.forEach(l => {
+        if (String(l.channel || '').toLowerCase() !== chName.toLowerCase()) return;
+        const dtStr = String(l.createdAt || l.date || '').slice(0, 10);
+        if (dtStr && dtStr.startsWith(`${yr}-`)) {
+          const lm = Number(dtStr.slice(5, 7)) - 1;
+          if (lm !== m) return;
+        } else if (m !== 0) {
+          return;
+        }
+        crmLeads += 1;
+        crmPipe += Number(l.value) || 0;
+        if (wonSet.has(String(l.stageId || '')) || /won/i.test(String(l.stageId || ''))) crmWon += 1;
+      });
+
+      const leads = Math.max(mLeads, crmLeads);
+      const won = Math.max(mConv, crmWon);
+      if (planned || actual || imp || clk || leads || crmPipe) {
+        rows.push({
+          monthIdx: m,
+          channel: chName,
+          category,
+          planned,
+          actual,
+          impressions: imp,
+          clicks: clk,
+          leads,
+          won,
+          pipeline: crmPipe
+        });
+      }
+    }
+  });
+
+  // Also include Social Analytics organic reach if present for this year
+  const activeSocial = typeof getActiveSocialProfile === 'function' ? getActiveSocialProfile() : null;
+  if (activeSocial && Array.isArray(activeSocial.daily) && activeSocial.daily.length) {
+    const byMo = Array.from({ length: 12 }, () => ({ imp: 0, clk: 0 }));
+    let anySocial = false;
+    activeSocial.daily.forEach(d => {
+      if (!String(d.date || '').startsWith(`${yr}-`)) return;
+      const mi = Number(d.date.slice(5, 7)) - 1;
+      if (mi >= 0 && mi < 12) {
+        byMo[mi].imp += d.impressions || 0;
+        byMo[mi].clk += d.clicks || 0;
+        anySocial = true;
+      }
+    });
+    if (anySocial) {
+      for (let m = 0; m < 12; m++) {
+        if (byMo[m].imp || byMo[m].clk) {
+          rows.push({
+            monthIdx: m,
+            channel: `${activeSocial.name || 'LinkedIn'} (Organic)`,
+            category: 'Organic',
+            planned: 0,
+            actual: 0,
+            impressions: byMo[m].imp,
+            clicks: byMo[m].clk,
+            leads: 0,
+            won: 0,
+            pipeline: 0
+          });
+        }
+      }
+    }
+  }
+
+  return rows;
+}
+
+function getMarketingAnalysisDataset() {
+  const yr = String(budgetYear || '2026');
+  const liveRows = buildLiveMarketingAnalysisRows(yr);
+  const uploadedRows = Array.isArray(marketingAnalysisState.uploadedRows) ? marketingAnalysisState.uploadedRows : [];
+  const hasUpload = uploadedRows.length > 0;
+  const hasLive = liveRows.length > 0;
+
+  let mode = marketingAnalysisState.sourceMode || 'live';
+  if (mode === 'upload' && !hasUpload) mode = 'live';
+  if (mode === 'live' && !hasLive && hasUpload) mode = 'upload';
+
+  const rawRows = mode === 'upload' ? uploadedRows : liveRows;
+  const period = marketingAnalysisState.period || 'all';
+  const periodRange = {
+    all: [0, 11],
+    h1: [0, 5],
+    h2: [6, 11],
+    q1: [0, 2],
+    q2: [3, 5],
+    q3: [6, 8],
+    q4: [9, 11]
+  }[period] || [0, 11];
+
+  const rows = rawRows.filter(r => r.monthIdx >= periodRange[0] && r.monthIdx <= periodRange[1]);
+  const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // Monthly array across selected months
+  const monthly = [];
+  for (let m = periodRange[0]; m <= periodRange[1]; m++) {
+    monthly.push({
+      monthIdx: m,
+      label: monthsShort[m],
+      planned: 0,
+      actual: 0,
+      impressions: 0,
+      clicks: 0,
+      leads: 0,
+      won: 0,
+      pipeline: 0
+    });
+  }
+  const mLookup = new Map(monthly.map(m => [m.monthIdx, m]));
+  const chanMap = new Map();
+  const catMap = new Map();
+  const paidOrgMap = new Map([
+    ['Paid', { name: 'Paid', count: 0, actual: 0, planned: 0, impressions: 0, clicks: 0, leads: 0, won: 0, pipeline: 0 }],
+    ['Organic', { name: 'Organic', count: 0, actual: 0, planned: 0, impressions: 0, clicks: 0, leads: 0, won: 0, pipeline: 0 }]
+  ]);
+
+  const totals = { planned: 0, actual: 0, impressions: 0, clicks: 0, leads: 0, won: 0, pipeline: 0 };
+
+  rows.forEach(r => {
+    const mb = mLookup.get(r.monthIdx);
+    if (mb) {
+      mb.planned += r.planned || 0;
+      mb.actual += r.actual || 0;
+      mb.impressions += r.impressions || 0;
+      mb.clicks += r.clicks || 0;
+      mb.leads += r.leads || 0;
+      mb.won += r.won || 0;
+      mb.pipeline += r.pipeline || 0;
+    }
+    totals.planned += r.planned || 0;
+    totals.actual += r.actual || 0;
+    totals.impressions += r.impressions || 0;
+    totals.clicks += r.clicks || 0;
+    totals.leads += r.leads || 0;
+    totals.won += r.won || 0;
+    totals.pipeline += r.pipeline || 0;
+
+    if (!chanMap.has(r.channel)) {
+      chanMap.set(r.channel, { name: r.channel, category: r.category, isPaid: isMaCategoryPaid(r.category, r.channel), planned: 0, actual: 0, impressions: 0, clicks: 0, leads: 0, won: 0, pipeline: 0 });
+    }
+    const ch = chanMap.get(r.channel);
+    ch.planned += r.planned || 0;
+    ch.actual += r.actual || 0;
+    ch.impressions += r.impressions || 0;
+    ch.clicks += r.clicks || 0;
+    ch.leads += r.leads || 0;
+    ch.won += r.won || 0;
+    ch.pipeline += r.pipeline || 0;
+
+    if (!catMap.has(r.category)) {
+      catMap.set(r.category, { name: r.category, planned: 0, actual: 0, impressions: 0, clicks: 0, leads: 0, won: 0, pipeline: 0 });
+    }
+    const ct = catMap.get(r.category);
+    ct.planned += r.planned || 0;
+    ct.actual += r.actual || 0;
+    ct.impressions += r.impressions || 0;
+    ct.clicks += r.clicks || 0;
+    ct.leads += r.leads || 0;
+    ct.won += r.won || 0;
+    ct.pipeline += r.pipeline || 0;
+
+    const poKey = ch.isPaid ? 'Paid' : 'Organic';
+    const po = paidOrgMap.get(poKey);
+    po.actual += r.actual || 0;
+    po.planned += r.planned || 0;
+    po.impressions += r.impressions || 0;
+    po.clicks += r.clicks || 0;
+    po.leads += r.leads || 0;
+    po.won += r.won || 0;
+    po.pipeline += r.pipeline || 0;
+  });
+
+  monthly.forEach(m => {
+    m.roas = m.actual > 0 && m.pipeline > 0 ? Number((m.pipeline / m.actual).toFixed(1)) : 0;
+    m.cpl = m.leads > 0 && m.actual > 0 ? Math.round(m.actual / m.leads) : 0;
+    m.overspend = m.planned > 0 && m.actual > m.planned * 1.05;
+  });
+
+  const channels = Array.from(chanMap.values()).map(c => ({
+    ...c,
+    utilPct: c.planned > 0 ? Number(((c.actual / c.planned) * 100).toFixed(0)) : 0,
+    cpl: c.leads > 0 && c.actual > 0 ? Math.round(c.actual / c.leads) : 0,
+    ctr: c.impressions > 0 ? Number(((c.clicks / c.impressions) * 100).toFixed(1)) : 0,
+    roas: c.actual > 0 && c.pipeline > 0 ? Number((c.pipeline / c.actual).toFixed(1)) : 0
+  })).sort((a, b) => (b.pipeline - a.pipeline) || (b.actual - a.actual) || (b.impressions - a.impressions));
+
+  const categories = Array.from(catMap.values()).map(c => ({
+    ...c,
+    cpl: c.leads > 0 && c.actual > 0 ? Math.round(c.actual / c.leads) : 0,
+    roas: c.actual > 0 && c.pipeline > 0 ? Number((c.pipeline / c.actual).toFixed(1)) : 0,
+    ctr: c.impressions > 0 ? Number(((c.clicks / c.impressions) * 100).toFixed(1)) : 0
+  })).sort((a, b) => (b.actual - a.actual) || (b.pipeline - a.pipeline));
+
+  const paidVsOrganic = Array.from(paidOrgMap.values())
+    .filter(p => p.actual > 0 || p.leads > 0 || p.impressions > 0)
+    .map(p => ({
+      ...p,
+      cpl: p.leads > 0 && p.actual > 0 ? Math.round(p.actual / p.leads) : 0,
+      ctr: p.impressions > 0 ? Number(((p.clicks / p.impressions) * 100).toFixed(1)) : 0,
+      roas: p.actual > 0 && p.pipeline > 0 ? Number((p.pipeline / p.actual).toFixed(1)) : 0
+    }));
+
+  // H1 vs H2 computed from full rawRows for this source
+  const calcHalf = (lo, hi) => {
+    const subset = rawRows.filter(r => r.monthIdx >= lo && r.monthIdx <= hi);
+    const s = subset.reduce((a, r) => {
+      a.planned += r.planned || 0;
+      a.actual += r.actual || 0;
+      a.leads += r.leads || 0;
+      a.won += r.won || 0;
+      a.pipeline += r.pipeline || 0;
+      a.clicks += r.clicks || 0;
+      a.impressions += r.impressions || 0;
+      return a;
+    }, { planned: 0, actual: 0, leads: 0, won: 0, pipeline: 0, clicks: 0, impressions: 0 });
+    return {
+      ...s,
+      hasData: subset.length > 0 && (s.actual > 0 || s.leads > 0 || s.impressions > 0),
+      cpl: s.leads > 0 && s.actual > 0 ? Math.round(s.actual / s.leads) : 0,
+      roas: s.actual > 0 && s.pipeline > 0 ? Number((s.pipeline / s.actual).toFixed(1)) : 0
+    };
+  };
+  const h1 = calcHalf(0, 5);
+  const h2 = calcHalf(6, 11);
+
+  // Campaigns / Content activity from uploaded OR workspace calendar/events
+  let campaigns = [];
+  if (mode === 'upload' && marketingAnalysisState.uploadedCampaigns.length) {
+    campaigns = marketingAnalysisState.uploadedCampaigns;
+  } else {
+    if (Array.isArray(calendarEventsState?.items)) {
+      calendarEventsState.items.forEach(ev => {
+        if (!ev?.startDate || !ev.startDate.startsWith(`${yr}-`)) return;
+        campaigns.push({
+          title: ev.title || 'Untitled',
+          channel: ev.channel || ev.category || 'Marketing',
+          category: ev.category || 'Campaign',
+          monthIdx: Math.max(0, Math.min(11, Number(ev.startDate.slice(5, 7)) - 1)),
+          date: ev.startDate,
+          status: ev.status || 'Planned',
+          spend: 0,
+          leads: 0,
+          pipeline: 0
+        });
+      });
+    }
+    if (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows)) {
+      eventsState.rows.forEach(ev => {
+        const iso = String(ev.time || '').slice(0, 10);
+        if (!iso.startsWith(`${yr}-`)) return;
+        if (campaigns.some(c => c.title.toLowerCase() === String(ev.name || '').toLowerCase())) return;
+        campaigns.push({
+          title: ev.name || 'Event',
+          channel: ev.location || 'Events',
+          category: 'Event',
+          monthIdx: Math.max(0, Math.min(11, Number(iso.slice(5, 7)) - 1)),
+          date: iso,
+          status: ev.status || 'Planned',
+          spend: 0,
+          leads: 0,
+          pipeline: 0
+        });
+      });
+    }
+  }
+
+  return {
+    yr,
+    mode,
+    hasLive,
+    hasUpload,
+    hasData: rows.length > 0,
+    totals,
+    monthly,
+    channels,
+    categories,
+    paidVsOrganic,
+    h1,
+    h2,
+    campaigns
+  };
+}
+
+function renderMarketingAnalysisView() {
+  const root = document.getElementById('marketing-analysis-root');
+  if (!root) return;
+
+  const ds = getMarketingAnalysisDataset();
+  const cur = (typeof currency !== 'undefined' && currency) ? currency : 'kr';
+  const fmtMoney = (n) => `${Math.round(n || 0).toLocaleString('en-US')} ${cur}`;
+  const fmtCompactMoney = (n) => {
+    const v = Math.round(n || 0);
+    if (v >= 1000000) return `${(v / 1000000).toFixed(1)}M ${cur}`;
+    if (v >= 10000) return `${Math.round(v / 1000)}k ${cur}`;
+    return `${v.toLocaleString('en-US')} ${cur}`;
+  };
+
+  const sourceSwitchHtml = `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-1">
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Marketing Analysis</h2>
+        <p class="text-xs text-slate-500">Executive view of budget spend, channel efficiency, pipeline ROI, and strategic recommendations.</p>
+      </div>
+      <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70 text-xs font-medium">
+        <button type="button" onclick="setMarketingAnalysisUi({ sourceMode: 'live', aiFindings: null })" class="px-3 py-1 rounded-lg transition-all ${ds.mode === 'live' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-900'}">
+          Live Workspace
+        </button>
+        <button type="button" onclick="${ds.hasUpload ? `setMarketingAnalysisUi({ sourceMode: 'upload', aiFindings: null })` : `loadSampleMarketingAnalysisData()`}" class="px-3 py-1 rounded-lg transition-all ${ds.mode === 'upload' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-900'}">
+          ${ds.hasUpload ? (marketingAnalysisState.isSample ? 'Sample Report' : 'Uploaded Report') : 'Load Sample'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  if (!ds.hasData) {
+    root.innerHTML = `
+      ${sourceSwitchHtml}
+
+      <div
+        ondragover="event.preventDefault(); this.classList.add('border-slate-900','bg-slate-50/70')"
+        ondragleave="this.classList.remove('border-slate-900','bg-slate-50/70')"
+        ondrop="handleMarketingAnalysisDrop(event)"
+        class="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-10 sm:p-14 text-center space-y-5 transition-colors card-shadow"
+      >
+        <div class="w-12 h-12 rounded-2xl border border-slate-200 bg-slate-50 mx-auto flex items-center justify-center text-slate-700">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+        </div>
+
+        <div class="space-y-1.5 max-w-md mx-auto">
+          <h3 class="text-base font-bold text-slate-900">Ready to analyze ${escHomeHtml(ds.yr)} marketing performance</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Log budgets &amp; leads in your workspace, drop a marketing export (<strong>.xls, .xlsx, .csv</strong>) from Google Ads, Meta, or HubSpot, or preview with a full-year B2B sample report.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          <button type="button" onclick="triggerMarketingAnalysisFileUpload()" class="h-9 px-4 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-2 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span>Upload Export (.xls / .xlsx / .csv)</span>
+          </button>
+          <button type="button" onclick="loadSampleMarketingAnalysisData()" class="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
+            Load Sample Analysis
+          </button>
+          <button type="button" onclick="openApp('budget')" class="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
+            Configure Budget →
+          </button>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 max-w-lg mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-[11px] text-slate-500">
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="font-semibold text-slate-800 mb-0.5">Live Workspace Sync</div>
+            Pulls directly from Budget, Channels, Leads, Social, and Calendar.
+          </div>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="font-semibold text-slate-800 mb-0.5">Channel ROI &amp; Funnel</div>
+            Compares Paid vs Organic efficiency, CPL, ROAS, and H1 vs H2 trends.
+          </div>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <div class="font-semibold text-slate-800 mb-0.5">Shareable PDF &amp; AI</div>
+            One-click A4 executive PDF plus Gemini strategic recommendations.
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const { totals, monthly, channels, categories, paidVsOrganic, h1, h2, campaigns } = ds;
+  const utilPct = totals.planned > 0 ? Math.round((totals.actual / totals.planned) * 100) : 0;
+  const roas = totals.actual > 0 && totals.pipeline > 0 ? (totals.pipeline / totals.actual) : 0;
+  const avgCpl = totals.leads > 0 && totals.actual > 0 ? Math.round(totals.actual / totals.leads) : 0;
+  const ctrPct = totals.impressions > 0 ? (totals.clicks / totals.impressions) * 100 : 0;
+  const winRate = totals.leads > 0 ? (totals.won / totals.leads) * 100 : 0;
+  const bestRoiChannel = [...channels].filter(c => c.roas > 0).sort((a, b) => b.roas - a.roas)[0] || channels[0] || null;
+  const activeTab = marketingAnalysisState.tableTab || 'channels';
+  const sourceTitle = ds.mode === 'upload'
+    ? (marketingAnalysisState.isSample ? `Full-Year Sample (${ds.yr})` : (marketingAnalysisState.fileName || 'Uploaded Marketing Export'))
+    : `Connected Workspace (${ds.yr})`;
+
+  root.innerHTML = `
+    ${sourceSwitchHtml}
+
+    <!-- Context & Controls Bar -->
+    <div
+      ondragover="event.preventDefault(); this.classList.add('ring-2','ring-slate-900/20')"
+      ondragleave="this.classList.remove('ring-2','ring-slate-900/20')"
+      ondrop="handleMarketingAnalysisDrop(event)"
+      class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-bold text-slate-900 truncate">${escHomeHtml(sourceTitle)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">${ds.mode === 'upload' ? 'Export' : 'Live Sync'}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate">
+              ${monthly.length} month${monthly.length === 1 ? '' : 's'} · ${channels.length} channel${channels.length === 1 ? '' : 's'} · ${totals.leads.toLocaleString('en-US')} leads${campaigns.length ? ` · ${campaigns.length} activities` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-medium">
+            ${[
+              ['all', ds.yr],
+              ['h1', 'H1'],
+              ['h2', 'H2'],
+              ['q1', 'Q1'],
+              ['q2', 'Q2'],
+              ['q3', 'Q3'],
+              ['q4', 'Q4']
+            ].map(([id, lbl]) => `
+              <button type="button" onclick="setMarketingAnalysisUi({ period: '${id}' })" class="px-2 h-6 rounded-lg transition-all ${marketingAnalysisState.period === id ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          <button type="button" onclick="exportMarketingAnalysisCsv()" title="Export clean CSV" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors">CSV</button>
+          ${ds.hasUpload ? `<button type="button" onclick="clearMarketingAnalysisUpload()" title="Clear uploaded data" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-[11px] font-medium text-slate-500 hover:text-rose-600 transition-colors">Clear</button>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <!-- 5 Executive KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Total Spend</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 tabular-nums ${utilPct > 105 ? 'bg-rose-50 text-rose-700' : 'bg-sky-50 text-sky-700'}">${totals.planned > 0 ? `${utilPct}% used` : 'Actual'}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${fmtCompactMoney(totals.actual)}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${totals.planned > 0 ? `Planned ${fmtCompactMoney(totals.planned)}` : 'Across active channels'}</div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Pipeline Value</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 tabular-nums ${roas >= 5 ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}">${roas > 0 ? `${roas.toFixed(1)}x ROAS` : 'Pipeline'}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${fmtCompactMoney(totals.pipeline)}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${totals.won} won deal${totals.won === 1 ? '' : 's'} (${winRate.toFixed(0)}% win)</div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Total Leads</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-slate-100 text-slate-700 tabular-nums">${avgCpl > 0 ? `${avgCpl.toLocaleString('en-US')} ${cur} CPL` : 'Inbound'}</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.leads).toLocaleString('en-US')}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">Avg ${Math.round(totals.leads / Math.max(monthly.length, 1))} leads / month</div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Clicks &amp; Reach</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-indigo-50 text-indigo-700 tabular-nums">${ctrPct.toFixed(1)}% CTR</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.clicks).toLocaleString('en-US')}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${Math.round(totals.impressions).toLocaleString('en-US')} impressions</div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow col-span-2 lg:col-span-1">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Active Channels</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${channels.length}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate">${bestRoiChannel ? `Top ROI: ${escHomeHtml(bestRoiChannel.name)}` : `${campaigns.length} activities`}</div>
+      </div>
+    </div>
+
+    <!-- Spend Month by Month (Planned vs Actual) -->
+    ${monthly.length >= 2 ? buildMaMonthlySpendCardHtml(monthly, cur) : ''}
+
+    <!-- Companion Monthly Charts: Spend vs Leads + Monthly ROAS -->
+    ${monthly.length >= 2 ? `
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+          ${buildMaSpendVsLeadsChartHtml(monthly, cur)}
+        </div>
+        <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+          ${buildMaMonthlyRoasChartHtml(monthly)}
+        </div>
+      </div>
+    ` : ''}
+
+    <!-- What Channels Worked? (Paid vs Organic Efficiency + Channel Pipeline Performance) -->
+    ${buildMaChannelsWorkedHtml(paidVsOrganic, channels, cur)}
+
+    <!-- First Half vs Second Half + Conversion Funnel -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+        ${buildMaH1H2CardHtml(h1, h2, ds.yr, categories, totals.actual, cur)}
+      </div>
+      <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+        ${buildMaFunnelCardHtml(totals)}
+      </div>
+    </div>
+
+    <!-- Findings & Recommendations (3x2 Strategic Cards + Gemini AI) -->
+    ${buildMaFindingsSectionHtml(ds, cur)}
+
+    <!-- Bottom Explorer: Channel Performance / Monthly Breakdown / Campaigns -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+          <button type="button" onclick="setMarketingAnalysisUi({ tableTab: 'channels' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'channels' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Channels (${channels.length})</button>
+          <button type="button" onclick="setMarketingAnalysisUi({ tableTab: 'monthly' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'monthly' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Monthly (${monthly.length})</button>
+          ${campaigns.length ? `<button type="button" onclick="setMarketingAnalysisUi({ tableTab: 'campaigns' })" class="px-3 py-1 rounded-lg text-xs font-medium transition-colors ${activeTab === 'campaigns' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Campaigns &amp; Events (${campaigns.length})</button>` : ''}
+        </div>
+        <span class="text-[11px] text-slate-400">${activeTab === 'channels' ? 'Ranked by pipeline generated &amp; spend' : (activeTab === 'monthly' ? `Month-by-month performance (${ds.yr})` : 'Key initiatives &amp; deliverables')}</span>
+      </div>
+
+      ${activeTab === 'channels' ? `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2.5 px-5 font-medium">Channel</th>
+                <th class="py-2.5 px-3 font-medium">Category</th>
+                <th class="py-2.5 px-4 font-medium text-right">Planned</th>
+                <th class="py-2.5 px-4 font-medium text-right">Actual</th>
+                <th class="py-2.5 px-4 font-medium text-right">Leads</th>
+                <th class="py-2.5 px-4 font-medium text-right">CPL</th>
+                <th class="py-2.5 px-4 font-medium text-right">Pipeline</th>
+                <th class="py-2.5 px-5 font-medium text-right">ROAS</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              ${channels.map(c => {
+                const catCls = c.isPaid
+                  ? 'bg-sky-50 text-sky-700 border-sky-200/70'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200/70';
+                return `
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="py-3 px-5 font-semibold text-slate-900 whitespace-nowrap">${escHomeHtml(c.name)}</td>
+                    <td class="py-3 px-3 whitespace-nowrap"><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${catCls}">${escHomeHtml(c.category)}</span></td>
+                    <td class="py-3 px-4 text-right text-slate-500 whitespace-nowrap">${c.planned > 0 ? fmtMoney(c.planned) : '—'}</td>
+                    <td class="py-3 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${c.actual > 0 ? fmtMoney(c.actual) : '—'}</td>
+                    <td class="py-3 px-4 text-right text-slate-700">${c.leads}</td>
+                    <td class="py-3 px-4 text-right text-slate-600 whitespace-nowrap">${c.cpl > 0 ? fmtMoney(c.cpl) : '—'}</td>
+                    <td class="py-3 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${c.pipeline > 0 ? fmtMoney(c.pipeline) : '—'}</td>
+                    <td class="py-3 px-5 text-right font-semibold text-sky-700 whitespace-nowrap">${c.roas > 0 ? `${c.roas.toFixed(1)}x` : '—'}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+        ${bestRoiChannel && bestRoiChannel.roas > 0 ? `
+          <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/60 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+            <span>Highest pipeline return: <strong class="text-slate-900">${escHomeHtml(bestRoiChannel.name)}</strong> (${escHomeHtml(bestRoiChannel.category)})</span>
+            <span class="font-semibold text-sky-700 tabular-nums">${fmtMoney(bestRoiChannel.pipeline)} pipeline · ${bestRoiChannel.leads} leads · ${bestRoiChannel.roas.toFixed(1)}x ROAS</span>
+          </div>
+        ` : ''}
+      ` : activeTab === 'monthly' ? `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2.5 px-5 font-medium">Month</th>
+                <th class="py-2.5 px-4 font-medium text-right">Planned</th>
+                <th class="py-2.5 px-4 font-medium text-right">Actual</th>
+                <th class="py-2.5 px-4 font-medium text-right">Clicks</th>
+                <th class="py-2.5 px-4 font-medium text-right">Leads</th>
+                <th class="py-2.5 px-4 font-medium text-right">CPL</th>
+                <th class="py-2.5 px-4 font-medium text-right">Pipeline</th>
+                <th class="py-2.5 px-5 font-medium text-right">ROAS</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              ${monthly.map(m => `
+                <tr class="hover:bg-slate-50/70 transition-colors">
+                  <td class="py-2.5 px-5 font-semibold text-slate-900 whitespace-nowrap">${escHomeHtml(m.label)} ${escHomeHtml(ds.yr)}</td>
+                  <td class="py-2.5 px-4 text-right text-slate-500 whitespace-nowrap">${fmtMoney(m.planned)}</td>
+                  <td class="py-2.5 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${fmtMoney(m.actual)}</td>
+                  <td class="py-2.5 px-4 text-right text-slate-700">${Math.round(m.clicks).toLocaleString('en-US')}</td>
+                  <td class="py-2.5 px-4 text-right font-medium text-slate-900">${m.leads}</td>
+                  <td class="py-2.5 px-4 text-right text-slate-600 whitespace-nowrap">${m.cpl > 0 ? fmtMoney(m.cpl) : '—'}</td>
+                  <td class="py-2.5 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${m.pipeline > 0 ? fmtMoney(m.pipeline) : '—'}</td>
+                  <td class="py-2.5 px-5 text-right font-semibold text-sky-700 whitespace-nowrap">${m.roas > 0 ? `${m.roas.toFixed(1)}x` : '—'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2.5 px-5 font-medium">Initiative / Campaign</th>
+                <th class="py-2.5 px-4 font-medium">Channel</th>
+                <th class="py-2.5 px-3 font-medium">Category</th>
+                <th class="py-2.5 px-4 font-medium text-right">Spend</th>
+                <th class="py-2.5 px-4 font-medium text-right">Leads</th>
+                <th class="py-2.5 px-5 font-medium text-right">Pipeline</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              ${campaigns.map(cp => `
+                <tr class="hover:bg-slate-50/70 transition-colors">
+                  <td class="py-3 px-5 font-semibold text-slate-900">${escHomeHtml(cp.title)}</td>
+                  <td class="py-3 px-4 text-slate-600">${escHomeHtml(cp.channel)}</td>
+                  <td class="py-3 px-3"><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">${escHomeHtml(cp.category)}</span></td>
+                  <td class="py-3 px-4 text-right text-slate-700 whitespace-nowrap">${cp.spend > 0 ? fmtMoney(cp.spend) : '—'}</td>
+                  <td class="py-3 px-4 text-right text-slate-700">${cp.leads || '—'}</td>
+                  <td class="py-3 px-5 text-right font-semibold text-slate-900 whitespace-nowrap">${cp.pipeline > 0 ? fmtMoney(cp.pipeline) : '—'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+
+    <!-- Methodology Note -->
+    <div class="rounded-2xl border border-slate-200/70 bg-white/70 px-5 py-3.5 text-[11px] text-slate-500 space-y-1">
+      <div class="font-semibold text-slate-700">How metrics are calculated</div>
+      <div class="flex flex-wrap gap-x-5 gap-y-1 leading-relaxed">
+        <span>• ROAS = pipeline value / actual spend.</span>
+        <span>• CPL = actual spend / total leads; CTR = clicks / impressions.</span>
+        <span>• Live mode aggregates Budget Planner, Channels, Leads &amp; Pipeline, Channel Metrics, and Social Analytics for ${escHomeHtml(ds.yr)}.</span>
+        <span>• Export mode parses uploaded .xls/.xlsx/.csv marketing sheets with automatic channel categorization.</span>
+      </div>
+    </div>
+  `;
+}
+
+function buildMaMonthlySpendCardHtml(monthly, cur) {
+  const maxVal = Math.max(...monthly.map(m => Math.max(m.actual, m.planned)), 1);
+  const W = 880;
+  const H = 220;
+  const padL = 52;
+  const padR = 14;
+  const padT = 24;
+  const padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const slot = plotW / Math.max(monthly.length, 1);
+  const pairW = Math.min(46, Math.max(14, slot * 0.68));
+  const barW = Math.max(6, (pairW - 3) / 2);
+
+  const gridLines = [];
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxVal / 4) * i;
+    const y = padT + plotH - (i / 4) * plotH;
+    const lbl = val >= 1000 ? `${Math.round(val / 1000)}k` : String(Math.round(val));
+    gridLines.push(`
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="currentColor" class="text-slate-200/80" stroke-dasharray="3 3" stroke-width="1"/>
+      <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[10px] tabular-nums">${lbl}</text>
+    `);
+  }
+
+  const bars = monthly.map((m, idx) => {
+    const cx = padL + idx * slot + slot / 2;
+    const xPlan = cx - pairW / 2;
+    const xAct = xPlan + barW + 3;
+    const hPlan = (m.planned / maxVal) * plotH;
+    const hAct = (m.actual / maxVal) * plotH;
+    const yPlan = padT + plotH - hPlan;
+    const yAct = padT + plotH - hAct;
+    const topY = Math.min(yPlan, yAct);
+    const topVal = m.actual > 0 ? m.actual : m.planned;
+    const topLbl = topVal >= 1000 ? `${Math.round(topVal / 1000)}k` : String(Math.round(topVal));
+    return `
+      <g>
+        <title>${m.label}: Planned ${Math.round(m.planned).toLocaleString('en-US')} ${cur} · Actual ${Math.round(m.actual).toLocaleString('en-US')} ${cur}</title>
+        ${hPlan > 0 ? `<rect x="${xPlan.toFixed(1)}" y="${yPlan.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, hPlan).toFixed(1)}" rx="2.5" fill="var(--social-bar-secondary)"/>` : ''}
+        ${hAct > 0 ? `<rect x="${xAct.toFixed(1)}" y="${yAct.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, hAct).toFixed(1)}" rx="2.5" fill="var(--social-bar-primary)"/>` : ''}
+        <text x="${cx.toFixed(1)}" y="${(topY - 6).toFixed(1)}" text-anchor="middle" fill="currentColor" class="text-slate-500 text-[10px] font-medium tabular-nums">${topLbl}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="currentColor" class="text-slate-500 text-[10px]">${escHomeHtml(m.label)}</text>
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Spend Month by Month</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Planned budget (light blue) compared with actual spend (primary) in ${escHomeHtml(cur)}</p>
+        </div>
+        <div class="flex items-center gap-4 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs" style="background:var(--social-bar-secondary);"></span>Planned</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs" style="background:var(--social-bar-primary);"></span>Actual</span>
+        </div>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" class="w-full h-[210px] sm:h-[230px] overflow-visible">
+        ${gridLines.join('')}
+        ${bars}
+      </svg>
+    </div>
+  `;
+}
+
+function buildMaSpendVsLeadsChartHtml(monthly, cur) {
+  const maxSpend = Math.max(...monthly.map(m => m.actual), 1);
+  const maxLeads = Math.max(...monthly.map(m => m.leads), 1);
+  const W = 440;
+  const H = 190;
+  const padL = 38;
+  const padR = 32;
+  const padT = 18;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const slot = plotW / Math.max(monthly.length, 1);
+  const barW = Math.min(22, Math.max(8, slot * 0.58));
+
+  const bars = [];
+  const pts = [];
+  monthly.forEach((m, idx) => {
+    const cx = padL + idx * slot + slot / 2;
+    const h = (m.actual / maxSpend) * plotH;
+    const y = padT + plotH - h;
+    bars.push(`
+      <rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(m.actual > 0 ? 2 : 0, h).toFixed(1)}" rx="2.5" fill="var(--social-bar-primary)" opacity="0.88">
+        <title>${m.label}: ${Math.round(m.actual).toLocaleString('en-US')} ${cur} spend · ${m.leads} leads</title>
+      </rect>
+      <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="currentColor" class="text-slate-400 text-[9px]">${escHomeHtml(m.label)}</text>
+    `);
+    const ly = padT + plotH - (m.leads / maxLeads) * plotH;
+    pts.push({ x: cx, y: ly, label: m.label, leads: m.leads });
+  });
+
+  const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const dots = pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="#ef4444" stroke="#ffffff" stroke-width="1.2"><title>${p.label}: ${p.leads} leads</title></circle>`).join('');
+
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-slate-900">Spend vs. Leads / Month</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Monthly investment compared to inbound lead volume</p>
+      </div>
+      <div class="flex items-center gap-3 text-[10px] text-slate-500">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs" style="background:var(--social-bar-primary);"></span>Spend</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-red-500 inline-block"></span>Leads</span>
+      </div>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-[185px] overflow-visible">
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="currentColor" class="text-slate-200/80" stroke-width="1"/>
+      <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">${Math.round(maxSpend / 1000)}k</text>
+      <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">0</text>
+      <text x="${W - padR + 6}" y="${padT + 4}" text-anchor="start" fill="currentColor" class="text-red-500 text-[9px] tabular-nums">${maxLeads}</text>
+      <text x="${W - padR + 6}" y="${padT + plotH}" text-anchor="start" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">0</text>
+      ${bars.join('')}
+      ${pathD ? `<path d="${pathD}" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${dots}
+    </svg>
+  `;
+}
+
+function buildMaMonthlyRoasChartHtml(monthly) {
+  const maxRoas = Math.max(...monthly.map(m => m.roas), 4);
+  const avgRoas = monthly.filter(m => m.roas > 0).reduce((a, m) => a + m.roas, 0) / Math.max(1, monthly.filter(m => m.roas > 0).length);
+  const W = 440;
+  const H = 190;
+  const padL = 32;
+  const padR = 12;
+  const padT = 20;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const slot = plotW / Math.max(monthly.length, 1);
+  const barW = Math.min(24, Math.max(8, slot * 0.62));
+
+  const bars = monthly.map((m, idx) => {
+    const cx = padL + idx * slot + slot / 2;
+    const h = (m.roas / maxRoas) * plotH;
+    const y = padT + plotH - h;
+    const belowAvg = m.roas > 0 && m.roas < avgRoas * 0.9;
+    const fill = belowAvg ? 'var(--social-bar-muted)' : 'var(--social-bar-primary)';
+    return `
+      <g>
+        <title>${m.label}: ${m.roas.toFixed(1)}x pipeline ROAS</title>
+        <rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(m.roas > 0 ? 2 : 0, h).toFixed(1)}" rx="2.5" fill="${fill}"/>
+        <text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="currentColor" class="${belowAvg ? 'text-slate-400' : 'text-slate-600'} text-[9px] font-medium tabular-nums">${m.roas > 0 ? `${m.roas.toFixed(0)}x` : '0'}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="currentColor" class="text-slate-400 text-[9px]">${escHomeHtml(m.label)}</text>
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-slate-900">Pipeline Return (ROAS) by Month</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Pipeline generated per krone spent (muted = below ${avgRoas.toFixed(1)}x avg)</p>
+      </div>
+      <span class="text-[10px] text-slate-400 inline-flex items-center gap-1.5"><span class="w-2.5 h-2 rounded-xs inline-block" style="background:var(--social-bar-muted);"></span>Below avg</span>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-[185px] overflow-visible">
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="currentColor" class="text-slate-200/80" stroke-width="1"/>
+      <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">${Math.round(maxRoas)}x</text>
+      <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="currentColor" class="text-slate-400 text-[9px] tabular-nums">0x</text>
+      ${bars}
+    </svg>
+  `;
+}
+
+function buildMaChannelsWorkedHtml(paidVsOrganic, channels, cur) {
+  const groups = paidVsOrganic.slice(0, 2);
+  const colors = ['var(--social-bar-primary)', 'var(--social-bar-secondary)'];
+  const metrics = [
+    { key: 'leads', label: 'Leads', fmt: (v) => String(Math.round(v)) },
+    { key: 'pipeline', label: 'Pipeline', fmt: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : `${Math.round(v / 1000)}k` },
+    { key: 'ctr', label: 'CTR', fmt: (v) => `${v}%` },
+    { key: 'roas', label: 'ROAS', fmt: (v) => `${v}x` }
+  ];
+
+  let takeaway = 'Add spend and pipeline across both Paid and Organic channels to compare acquisition efficiency.';
+  if (groups.length >= 2) {
+    const paid = groups.find(g => g.name === 'Paid') || groups[0];
+    const org = groups.find(g => g.name === 'Organic') || groups[1];
+    takeaway = `Paid channels generated ${paid.leads} leads (${(paid.pipeline / 1000000).toFixed(1)}M ${cur} pipeline at ${paid.roas}x ROAS), while Organic delivered ${org.leads} leads with ${org.roas > 0 ? `${org.roas}x return` : `${org.ctr}% CTR`} and ${org.cpl > 0 ? `${org.cpl.toLocaleString('en-US')} ${cur} CPL` : 'minimal direct spend'}.`;
+  }
+
+  const maxPipe = Math.max(...channels.map(c => c.pipeline || c.actual || c.impressions), 1);
+  const topCh = channels[0];
+
+  return `
+    <div class="space-y-3.5">
+      <div>
+        <h3 class="text-sm font-bold tracking-tight text-slate-900">What Channels Worked?</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Paid vs. organic acquisition efficiency alongside per-channel pipeline impact</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold text-slate-900">Paid vs. Organic Efficiency</h4>
+              <p class="text-[11px] text-slate-500 mt-0.5">${groups.map(g => `${g.name} (${g.leads} leads)`).join(' vs ')}</p>
+            </div>
+            <div class="flex items-center gap-3 text-[10px] text-slate-500">
+              ${groups.map((g, i) => `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs" style="background:${colors[i % colors.length]};"></span>${escHomeHtml(g.name)}</span>`).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+            ${metrics.map(m => {
+              const maxM = Math.max(...groups.map(g => Number(g[m.key]) || 0), 1);
+              return `
+                <div class="flex flex-col items-center gap-2">
+                  <span class="text-[11px] font-semibold text-slate-700">${m.label}</span>
+                  <div class="w-full h-28 flex items-end justify-center gap-2.5 px-1 border-b border-slate-200/70">
+                    ${groups.map((g, idx) => {
+                      const val = Number(g[m.key]) || 0;
+                      const hPct = Math.max(val > 0 ? 12 : 4, Math.round((val / maxM) * 82));
+                      return `
+                        <div class="flex flex-col items-center justify-end h-full flex-1 max-w-[40px] gap-1">
+                          <span class="text-[10px] font-semibold text-slate-700 tabular-nums whitespace-nowrap">${m.fmt(val)}</span>
+                          <div class="w-full rounded-t-md" style="height:${hPct}%; background:${colors[idx % colors.length]};"></div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="w-full flex items-center justify-center gap-2 text-[9px] text-slate-400">
+                    ${groups.map(g => `<span class="truncate text-center flex-1">${escHomeHtml(g.name)}</span>`).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-600 leading-relaxed">
+            ${escHomeHtml(takeaway)}
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col justify-between space-y-4">
+          <div>
+            <h4 class="text-xs font-bold text-slate-900">Channel Pipeline Impact</h4>
+            <p class="text-[11px] text-slate-500 mt-0.5">Ranked by pipeline generated (leads in parentheses)</p>
+          </div>
+
+          <div class="space-y-3.5 my-auto">
+            ${channels.slice(0, 6).map((c, idx) => {
+              const score = c.pipeline || c.actual || c.impressions;
+              const wPct = Math.max(8, Math.round((score / maxPipe) * 100));
+              const valLbl = c.pipeline > 0
+                ? (c.pipeline >= 1000000 ? `${(c.pipeline / 1000000).toFixed(2)}M ${cur}` : `${Math.round(c.pipeline / 1000)}k ${cur}`)
+                : (c.actual > 0 ? `${Math.round(c.actual).toLocaleString('en-US')} ${cur}` : `${Math.round(c.impressions).toLocaleString('en-US')} imp`);
+              return `
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-xs gap-2">
+                    <span class="font-medium text-slate-800 truncate">${escHomeHtml(c.name)}</span>
+                    <span class="tabular-nums text-slate-600 shrink-0">
+                      <strong class="text-slate-900">${valLbl}</strong>
+                      <span class="text-slate-400 text-[11px] ml-1">(${c.leads})</span>
+                    </span>
+                  </div>
+                  <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full rounded-full transition-all" style="width:${wPct}%; background:${idx === 0 ? 'var(--social-bar-primary)' : 'var(--social-bar-topic-alt)'}; opacity:${idx === 0 ? 1 : 0.85};"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+            ${topCh ? `<strong class="text-slate-800">${escHomeHtml(topCh.name)}</strong> leads with <strong class="text-slate-800 tabular-nums">${topCh.pipeline > 0 ? `${Math.round(topCh.pipeline).toLocaleString('en-US')} ${cur}` : `${topCh.leads} leads`}</strong>${topCh.roas > 0 ? ` (${topCh.roas}x ROAS)` : ''}.` : ''}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function buildMaH1H2CardHtml(h1, h2, yr, categories, totalActual, cur) {
+  const hasBoth = h1.hasData && h2.hasData;
+  const pipeDelta = h1.pipeline > 0 ? Math.round(((h2.pipeline - h1.pipeline) / h1.pipeline) * 100) : 0;
+  const catColors = ['#0A66C2', '#10B981', '#6366F1', '#F59E0B'];
+  const fmtM = (n) => n >= 1000000 ? `${(n / 1000000).toFixed(2)}M` : `${Math.round(n / 1000)}k`;
+
+  return `
+    <div class="space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">First Half vs Second Half</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">H1 (Jan–Jun) vs H2 (Jul–Dec) spend, leads, and pipeline return</p>
+        </div>
+        ${hasBoth && h1.pipeline > 0 ? `
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums whitespace-nowrap shrink-0 ${pipeDelta >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+            ${pipeDelta >= 0 ? '+' : ''}${pipeDelta}% pipeline
+          </span>
+        ` : ''}
+      </div>
+
+      ${hasBoth ? `
+        <div class="overflow-x-auto rounded-xl border border-slate-200/70">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#fbfcfd] border-b border-slate-200/70 text-[11px] text-slate-500">
+                <th class="py-2 px-3 font-medium">Period</th>
+                <th class="py-2 px-3 font-medium text-right">Spend</th>
+                <th class="py-2 px-3 font-medium text-right">Leads</th>
+                <th class="py-2 px-3 font-medium text-right">CPL</th>
+                <th class="py-2 px-3 font-medium text-right">Pipeline</th>
+                <th class="py-2 px-3 font-medium text-right">ROAS</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">H1 ${escHomeHtml(yr)}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${fmtM(h1.actual)}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${h1.leads}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h1.cpl > 0 ? h1.cpl.toLocaleString('en-US') : '—'}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${fmtM(h1.pipeline)}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-sky-700">${h1.roas > 0 ? `${h1.roas}x` : '—'}</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">H2 ${escHomeHtml(yr)}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${fmtM(h2.actual)}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${h2.leads}</td>
+                <td class="py-2.5 px-3 text-right text-slate-700">${h2.cpl > 0 ? h2.cpl.toLocaleString('en-US') : '—'}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${fmtM(h2.pipeline)}</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-sky-700">${h2.roas > 0 ? `${h2.roas}x` : '—'}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="rounded-xl bg-slate-50/80 p-3 text-[11px] text-slate-500">Record data across both H1 (Jan–Jun) and H2 (Jul–Dec) to compare half-year performance.</div>`}
+
+      <div class="pt-2 border-t border-slate-100 space-y-2">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-semibold text-slate-700">Spend Mix by Category</span>
+          <span class="text-slate-400 tabular-nums">${Math.round(totalActual).toLocaleString('en-US')} ${escHomeHtml(cur)}</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          ${categories.slice(0, 4).map((c, idx) => {
+            const pct = totalActual > 0 ? Math.round((c.actual / totalActual) * 100) : 0;
+            return `
+              <div class="rounded-xl bg-slate-50/80 p-2.5">
+                <div class="flex items-center gap-1.5 text-[10px] text-slate-500">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${catColors[idx % catColors.length]};"></span>
+                  <span class="truncate">${escHomeHtml(c.name)}</span>
+                </div>
+                <div class="text-xs font-bold text-slate-900 tabular-nums mt-0.5">${fmtM(c.actual)} <span class="text-[10px] font-normal text-slate-400">${pct}%</span></div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function buildMaFunnelCardHtml(totals) {
+  const ctr = totals.impressions > 0 ? ((totals.clicks / totals.impressions) * 100).toFixed(2) : '0.00';
+  const clkToLead = totals.clicks > 0 ? ((totals.leads / totals.clicks) * 100).toFixed(2) : '0.00';
+  const leadToWin = totals.leads > 0 ? ((totals.won / totals.leads) * 100).toFixed(1) : '0.0';
+  const steps = [
+    { label: 'Impressions', value: totals.impressions, rate: '100% top of funnel', pct: 100, color: 'var(--social-bar-primary)' },
+    { label: 'Clicks', value: totals.clicks, rate: `${ctr}% CTR`, pct: totals.impressions > 0 ? Math.max(18, Math.min(82, Math.sqrt(totals.clicks / totals.impressions) * 240)) : 0, color: 'var(--social-bar-topic-alt)' },
+    { label: 'Leads', value: totals.leads, rate: `${clkToLead}% click → lead`, pct: totals.clicks > 0 ? Math.max(12, Math.min(58, Math.sqrt(totals.leads / totals.clicks) * 160)) : 0, color: 'var(--social-bar-secondary)' },
+    { label: 'Won Deals', value: totals.won, rate: `${leadToWin}% lead → win`, pct: totals.leads > 0 ? Math.max(8, Math.min(36, (totals.won / totals.leads) * 120)) : 0, color: '#10b981' }
+  ];
+
+  return `
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-slate-900">Marketing Funnel Conversion</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Stage-by-stage progression from reach to closed revenue</p>
+      </div>
+      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">${leadToWin}% close</span>
+    </div>
+
+    <div class="space-y-3.5 my-auto pt-1">
+      ${steps.map(s => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs gap-2">
+            <span class="font-medium text-slate-800">${s.label}</span>
+            <span class="tabular-nums text-slate-600">
+              <strong class="text-slate-900">${Math.round(s.value).toLocaleString('en-US')}</strong>
+              <span class="text-slate-400 text-[11px] ml-1.5">${s.rate}</span>
+            </span>
+          </div>
+          <div class="h-3 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full transition-all" style="width:${s.value > 0 ? Math.max(6, Math.round(s.pct)) : 0}%; background:${s.color};"></div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+      <span>Overall click-to-lead efficiency</span>
+      <span class="font-medium text-slate-700 tabular-nums">${clkToLead}% · ${totals.won} won</span>
+    </div>
+  `;
+}
+
+function computeMaFindings(ds, cur) {
+  const { totals, channels, monthly, h1, h2, paidVsOrganic } = ds;
+  const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
+  const findings = [];
+
+  // 1. Budget pacing
+  const util = totals.planned > 0 ? Math.round((totals.actual / totals.planned) * 100) : 100;
+  const variance = totals.actual - totals.planned;
+  findings.push({
+    tag: 'Budget',
+    tone: util > 105 ? 'rose' : (util < 80 ? 'amber' : 'emerald'),
+    title: util > 105 ? `Spend ran ${util - 100}% over planned budget` : (util < 85 ? `Under-utilized budget (${util}% spent)` : `Disciplined budget pacing at ${util}%`),
+    body: totals.planned > 0
+      ? `Actual spend reached ${fmt(totals.actual)} ${cur} against ${fmt(totals.planned)} ${cur} planned (${variance >= 0 ? '+' : ''}${fmt(variance)} ${cur} variance). Recommendation: ${util > 105 ? 'cap underperforming ad sets and re-allocate toward top-ROAS channels.' : 'reinvest remaining headroom into your highest-converting acquisition channels.'}`
+      : `Total recorded spend was ${fmt(totals.actual)} ${cur}. Recommendation: set monthly planned targets in Budget Planner to unlock variance alerts.`
+  });
+
+  // 2. ROI / Channel efficiency
+  const paidChs = channels.filter(c => c.actual > 0 && c.pipeline > 0);
+  const bestCh = [...paidChs].sort((a, b) => b.roas - a.roas)[0];
+  const worstCh = [...paidChs].sort((a, b) => a.roas - b.roas)[0];
+  if (bestCh && worstCh && bestCh.name !== worstCh.name) {
+    findings.push({
+      tag: 'ROI',
+      tone: worstCh.roas < bestCh.roas * 0.45 ? 'rose' : 'emerald',
+      title: `${bestCh.name} outperforms ${worstCh.name} by ${(bestCh.roas / Math.max(worstCh.roas, 0.1)).toFixed(1)}x`,
+      body: `${bestCh.name} delivered ${bestCh.roas}x pipeline return (${fmt(bestCh.pipeline)} ${cur} from ${fmt(bestCh.actual)} ${cur}), while ${worstCh.name} returned ${worstCh.roas}x (${worstCh.cpl > 0 ? `${fmt(worstCh.cpl)} ${cur} CPL` : `${worstCh.leads} leads`}). Recommendation: shift 15–25% of ${worstCh.name} spend into ${bestCh.name} and test landing page conversion.`
+    });
+  } else {
+    const overallRoas = totals.actual > 0 ? (totals.pipeline / totals.actual).toFixed(1) : '0.0';
+    findings.push({
+      tag: 'ROI',
+      tone: Number(overallRoas) >= 5 ? 'emerald' : 'amber',
+      title: `Blended pipeline return sits at ${overallRoas}x`,
+      body: `Marketing generated ${fmt(totals.pipeline)} ${cur} in pipeline from ${fmt(totals.actual)} ${cur} spend across ${channels.length} channels. Recommendation: attribute every inbound deal to a source channel in Leads to pinpoint highest-ROI spend.`
+    });
+  }
+
+  // 3. Trend (H1 vs H2)
+  if (h1.hasData && h2.hasData) {
+    const delta = h1.pipeline > 0 ? Math.round(((h2.pipeline - h1.pipeline) / h1.pipeline) * 100) : 0;
+    findings.push({
+      tag: 'Trend',
+      tone: delta >= 5 ? 'emerald' : (delta < -5 ? 'rose' : 'amber'),
+      title: delta >= 0 ? `H2 pipeline momentum grew +${delta}%` : `H2 pipeline dipped ${delta}% vs H1`,
+      body: `H2 delivered ${h2.leads} leads and ${fmt(h2.pipeline)} ${cur} pipeline (${h2.roas}x ROAS) vs ${h1.leads} leads and ${fmt(h1.pipeline)} ${cur} in H1 (${h1.roas}x ROAS). Recommendation: double down on the Q3–Q4 campaigns that drove peak efficiency and front-load Q1 planning.`
+    });
+  } else {
+    findings.push({
+      tag: 'Trend',
+      tone: 'amber',
+      title: 'Full-year comparison requires both H1 and H2 data',
+      body: `Only one half-year currently contains recorded spend and lead data. Recommendation: keep logging monthly actuals to track seasonal momentum across H1 and H2.`
+    });
+  }
+
+  // 4. Paid vs Organic Mix
+  const paid = paidVsOrganic.find(p => p.name === 'Paid');
+  const org = paidVsOrganic.find(p => p.name === 'Organic');
+  if (paid && org) {
+    const orgLeadShare = totals.leads > 0 ? Math.round((org.leads / totals.leads) * 100) : 0;
+    findings.push({
+      tag: 'Mix',
+      tone: orgLeadShare >= 25 ? 'emerald' : 'amber',
+      title: orgLeadShare >= 25 ? `Organic drives ${orgLeadShare}% of leads at low cost` : `Heavy paid reliance (${100 - orgLeadShare}% paid leads)`,
+      body: `Organic channels contributed ${org.leads} leads (${orgLeadShare}% share) with ${org.cpl > 0 ? `${fmt(org.cpl)} ${cur} CPL` : 'minimal ad spend'}, compared to ${paid.leads} paid leads at ${fmt(paid.cpl)} ${cur} CPL. Recommendation: protect compounding SEO & content investment to lower blended CAC.`
+    });
+  } else {
+    findings.push({
+      tag: 'Mix',
+      tone: 'amber',
+      title: 'Diversify across Paid and Organic channels',
+      body: `Current data is concentrated in a single acquisition tier. Recommendation: pair targeted paid demand capture with compounding organic content and SEO.`
+    });
+  }
+
+  // 5. Funnel conversion
+  const ctr = totals.impressions > 0 ? ((totals.clicks / totals.impressions) * 100) : 0;
+  const clkToLead = totals.clicks > 0 ? ((totals.leads / totals.clicks) * 100) : 0;
+  findings.push({
+    tag: 'Funnel',
+    tone: clkToLead >= 2.0 ? 'emerald' : 'amber',
+    title: clkToLead >= 2.0 ? `Strong ${clkToLead.toFixed(1)}% click-to-lead conversion` : `Conversion leak between clicks and leads (${clkToLead.toFixed(1)}%)`,
+    body: `${fmt(totals.impressions)} impressions converted into ${fmt(totals.clicks)} clicks (${ctr.toFixed(1)}% CTR), ${fmt(totals.leads)} leads, and ${totals.won} won deals. Recommendation: ${clkToLead >= 2.0 ? 'scale top-of-funnel volume on winning creatives while keeping landing page friction low.' : 'audit top landing pages in Clarity and simplify lead-capture CTAs.'}`
+  });
+
+  // 6. Quietest / Peak Month Cadence
+  const activeMonths = monthly.filter(m => m.actual > 0 || m.leads > 0);
+  if (activeMonths.length >= 3) {
+    const bestM = [...activeMonths].sort((a, b) => (b.pipeline - a.pipeline) || (b.leads - a.leads))[0];
+    const quietM = [...activeMonths].sort((a, b) => (a.leads - b.leads) || (a.actual - b.actual))[0];
+    findings.push({
+      tag: 'Cadence',
+      tone: 'amber',
+      title: `${bestM.label} peaked; ${quietM.label} was quietest`,
+      body: `${bestM.label} led the year with ${bestM.leads} leads and ${fmt(bestM.pipeline)} ${cur} pipeline, while ${quietM.label} logged ${quietM.leads} leads (${fmt(quietM.actual)} ${cur} spend). Recommendation: schedule evergreen campaigns and nurture sequences ahead of ${quietM.label} to prevent pipeline dips.`
+    });
+  } else {
+    findings.push({
+      tag: 'Cadence',
+      tone: 'emerald',
+      title: 'Connect monthly actuals to uncover seasonality',
+      body: `Tracking 12 months of spend and leads highlights peak buying windows and slow months. Recommendation: review pacing monthly alongside the Marketing Calendar.`
+    });
+  }
+
+  return findings;
+}
+
+function buildMaFindingsSectionHtml(ds, cur) {
+  const autoFindings = computeMaFindings(ds, cur);
+  const usingAi = Array.isArray(marketingAnalysisState.aiFindings) && marketingAnalysisState.aiFindings.length > 0;
+  const items = usingAi ? marketingAnalysisState.aiFindings : autoFindings;
+
+  const toneBadge = {
+    rose: 'bg-rose-50 text-rose-700 border-rose-200/80',
+    amber: 'bg-amber-50 text-amber-700 border-amber-200/80',
+    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+  };
+
+  return `
+    <div class="space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-bold tracking-tight text-slate-900">Findings &amp; Recommendations</h3>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${usingAi ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/70' : 'bg-slate-100 text-slate-500'}">${usingAi ? '✦ Gemini AI' : 'Auto-analyzed'}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          ${usingAi ? `<button type="button" onclick="setMarketingAnalysisUi({ aiFindings: null })" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors">Reset to Auto</button>` : ''}
+          <button
+            type="button"
+            onclick="generateMarketingAnalysisAiFindings()"
+            ${marketingAnalysisAiLoading ? 'disabled' : ''}
+            class="h-7 px-3 rounded-lg border border-indigo-200/80 bg-indigo-50/70 hover:bg-indigo-100/80 text-[11px] font-semibold text-indigo-700 inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+          >
+            <span class="${marketingAnalysisAiLoading ? 'animate-spin inline-block' : ''}">✦</span>
+            <span>${marketingAnalysisAiLoading ? 'Analyzing...' : (usingAi ? 'Refresh with Gemini' : 'Deepen with Gemini')}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        ${items.slice(0, 6).map(item => {
+          const badgeCls = toneBadge[item.tone] || toneBadge.amber;
+          return `
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow flex flex-col gap-2.5">
+              <div>
+                <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${badgeCls}">${escHomeHtml(item.tag || 'Insight')}</span>
+              </div>
+              <h4 class="text-xs font-bold text-slate-900 leading-snug">${escHomeHtml(item.title || '')}</h4>
+              <p class="text-[11px] text-slate-600 leading-relaxed">${escHomeHtml(item.body || '')}</p>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+async function generateMarketingAnalysisAiFindings() {
+  if (marketingAnalysisAiLoading) return;
+  const ds = getMarketingAnalysisDataset();
+  if (!ds.hasData) return;
+
+  marketingAnalysisAiLoading = true;
+  renderMarketingAnalysisView();
+  try {
+    const resp = await fetch('/api/gemini-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'marketing_analysis',
+        year: ds.yr,
+        sourceLabel: ds.mode === 'upload' ? (marketingAnalysisState.fileName || 'Uploaded Export') : 'Live Workspace',
+        summary: {
+          totals: ds.totals,
+          h1: ds.h1,
+          h2: ds.h2,
+          paidVsOrganic: ds.paidVsOrganic,
+          channels: ds.channels.slice(0, 10),
+          monthly: ds.monthly
+        }
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok || !Array.isArray(data.findings) || !data.findings.length) {
+      throw new Error(data?.error || 'Could not generate Gemini marketing insights');
+    }
+    marketingAnalysisState.aiFindings = data.findings;
+    persistMarketingAnalysisLocal();
+    if (typeof showToast === 'function') showToast('Generated Gemini Marketing Findings', 'success');
+  } catch (err) {
+    console.error('Marketing Analysis AI findings error:', err);
+    if (typeof showToast === 'function') showToast(err?.message || 'Gemini analysis unavailable — showing auto-analyzed findings.', 'error');
+  } finally {
+    marketingAnalysisAiLoading = false;
+    renderMarketingAnalysisView();
+  }
+}
+
+function exportMarketingAnalysisCsv() {
+  const ds = getMarketingAnalysisDataset();
+  if (!ds.hasData) {
+    if (typeof showToast === 'function') showToast('No marketing data to export.', 'info');
+    return;
+  }
+  const header = ['Channel', 'Category', 'Planned', 'Actual', 'Impressions', 'Clicks', 'CTR (%)', 'Leads', 'CPL', 'Won Deals', 'Pipeline', 'ROAS'];
+  const lines = [header.join(',')];
+  ds.channels.forEach(c => {
+    lines.push([`"${String(c.name).replace(/"/g, '""')}"`, `"${c.category}"`, Math.round(c.planned), Math.round(c.actual), Math.round(c.impressions), Math.round(c.clicks), c.ctr, c.leads, c.cpl, c.won, Math.round(c.pipeline), c.roas].join(','));
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `marketing_analysis_${ds.yr}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+  if (typeof showToast === 'function') showToast(`Exported ${ds.channels.length} channels to CSV`, 'success');
+}
+
+function exportMarketingAnalysisPdf() {
+  const ds = getMarketingAnalysisDataset();
+  if (!ds.hasData) {
+    if (typeof showToast === 'function') showToast('Load data or configure your budget first to export a PDF report.', 'info');
+    return;
+  }
+  const cur = (typeof currency !== 'undefined' && currency) ? currency : 'kr';
+  const { totals, monthly, channels, paidVsOrganic, h1, h2 } = ds;
+  const utilPct = totals.planned > 0 ? Math.round((totals.actual / totals.planned) * 100) : 0;
+  const roas = totals.actual > 0 && totals.pipeline > 0 ? (totals.pipeline / totals.actual).toFixed(1) : '0.0';
+  const cpl = totals.leads > 0 && totals.actual > 0 ? Math.round(totals.actual / totals.leads) : 0;
+  const ctr = totals.impressions > 0 ? ((totals.clicks / totals.impressions) * 100).toFixed(1) : '0.0';
+  const maxMonthVal = Math.max(...monthly.map(m => Math.max(m.actual, m.planned)), 1);
+  const findings = (Array.isArray(marketingAnalysisState.aiFindings) && marketingAnalysisState.aiFindings.length)
+    ? marketingAnalysisState.aiFindings
+    : computeMaFindings(ds, cur);
+  const companyTitle = (workspaceSettings?.companyName || '').trim();
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fmtM = (n) => `${Math.round(n || 0).toLocaleString('en-US')} ${cur}`;
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>${esc(companyTitle ? `${companyTitle} · ` : '')}Marketing Analysis ${esc(ds.yr)}</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; font-size: 11px; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .header { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 1.5px solid #0f172a; margin-bottom: 14px; }
+  .title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .sub { font-size: 10.5px; color: #64748b; margin-top: 3px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+  .kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; background: #f8fafc; }
+  .kpi-l { font-size: 9.5px; color: #64748b; font-weight: 600; }
+  .kpi-v { font-size: 15px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi-s { font-size: 9px; color: #64748b; margin-top: 2px; }
+  h2 { font-size: 12px; font-weight: 700; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  th { font-size: 9.5px; color: #64748b; font-weight: 600; background: #f8fafc; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-bg { height: 7px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+  .bar-fill { background: #1e3a5f; height: 100%; border-radius: 4px; }
+  .findings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .f-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; break-inside: avoid; }
+  .f-tag { display: inline-block; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 99px; background: #f1f5f9; color: #334155; margin-bottom: 3px; }
+  .f-title { font-weight: 700; font-size: 10.5px; margin-bottom: 3px; }
+  .f-body { font-size: 9.5px; color: #475569; margin: 0; }
+  .foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 9px; color: #64748b; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">${esc(companyTitle ? `${companyTitle} — ` : '')}Marketing Performance Analysis (${esc(ds.yr)})</h1>
+      <div class="sub">${monthly.length} months · ${channels.length} channels · ${totals.leads} leads · ${roas}x blended ROAS</div>
+    </div>
+    <div class="sub">Generated ${new Date().toISOString().slice(0, 10)}</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">Total Spend</div><div class="kpi-v">${fmtM(totals.actual)}</div><div class="kpi-s">${totals.planned > 0 ? `${utilPct}% of ${fmtM(totals.planned)}` : 'Actual spend'}</div></div>
+    <div class="kpi"><div class="kpi-l">Pipeline Value</div><div class="kpi-v">${fmtM(totals.pipeline)}</div><div class="kpi-s">${roas}x ROAS · ${totals.won} won</div></div>
+    <div class="kpi"><div class="kpi-l">Total Leads</div><div class="kpi-v">${totals.leads.toLocaleString('en-US')}</div><div class="kpi-s">${cpl > 0 ? `Avg ${fmtM(cpl)} CPL` : 'Inbound leads'}</div></div>
+    <div class="kpi"><div class="kpi-l">Clicks &amp; Reach</div><div class="kpi-v">${Math.round(totals.clicks).toLocaleString('en-US')}</div><div class="kpi-s">${ctr}% CTR · ${Math.round(totals.impressions).toLocaleString('en-US')} imp</div></div>
+    <div class="kpi"><div class="kpi-l">Channels</div><div class="kpi-v">${channels.length}</div><div class="kpi-s">Active mix</div></div>
+  </div>
+
+  <h2>Spend &amp; Pipeline Month by Month</h2>
+  <table>
+    <thead><tr><th>Month</th><th class="num">Planned</th><th class="num">Actual</th><th class="num">Leads</th><th class="num">Pipeline</th><th class="num">ROAS</th><th style="width:24%">Spend</th></tr></thead>
+    <tbody>
+      ${monthly.map(m => `<tr><td><strong>${esc(m.label)}</strong></td><td class="num">${fmtM(m.planned)}</td><td class="num"><strong>${fmtM(m.actual)}</strong></td><td class="num">${m.leads}</td><td class="num">${fmtM(m.pipeline)}</td><td class="num">${m.roas > 0 ? `${m.roas}x` : '—'}</td><td><div class="bar-bg"><div class="bar-fill" style="width:${((m.actual / maxMonthVal) * 100).toFixed(1)}%"></div></div></td></tr>`).join('')}
+    </tbody>
+  </table>
+
+  <div class="two-col">
+    <div>
+      <h2>Paid vs. Organic</h2>
+      <table>
+        <thead><tr><th>Tier</th><th class="num">Spend</th><th class="num">Leads</th><th class="num">CPL</th><th class="num">ROAS</th></tr></thead>
+        <tbody>${paidVsOrganic.map(p => `<tr><td><strong>${esc(p.name)}</strong></td><td class="num">${fmtM(p.actual)}</td><td class="num">${p.leads}</td><td class="num">${p.cpl > 0 ? fmtM(p.cpl) : '—'}</td><td class="num">${p.roas > 0 ? `${p.roas}x` : '—'}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <div>
+      <h2>H1 vs. H2 Comparison</h2>
+      <table>
+        <thead><tr><th>Half</th><th class="num">Spend</th><th class="num">Leads</th><th class="num">Pipeline</th><th class="num">ROAS</th></tr></thead>
+        <tbody>
+          <tr><td><strong>H1 ${esc(ds.yr)}</strong></td><td class="num">${fmtM(h1.actual)}</td><td class="num">${h1.leads}</td><td class="num">${fmtM(h1.pipeline)}</td><td class="num">${h1.roas > 0 ? `${h1.roas}x` : '—'}</td></tr>
+          <tr><td><strong>H2 ${esc(ds.yr)}</strong></td><td class="num">${fmtM(h2.actual)}</td><td class="num">${h2.leads}</td><td class="num">${fmtM(h2.pipeline)}</td><td class="num">${h2.roas > 0 ? `${h2.roas}x` : '—'}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>Findings &amp; Recommendations</h2>
+  <div class="findings">
+    ${findings.slice(0, 6).map(f => `<div class="f-card"><span class="f-tag">${esc(f.tag || 'Insight')}</span><div class="f-title">${esc(f.title)}</div><p class="f-body">${esc(f.body)}</p></div>`).join('')}
+  </div>
+
+  <div class="page-break"></div>
+  <h2>Channel Performance Breakdown</h2>
+  <table>
+    <thead><tr><th>Channel</th><th>Category</th><th class="num">Planned</th><th class="num">Actual</th><th class="num">Leads</th><th class="num">CPL</th><th class="num">Pipeline</th><th class="num">ROAS</th></tr></thead>
+    <tbody>
+      ${channels.map(c => `<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(c.category)}</td><td class="num">${c.planned > 0 ? fmtM(c.planned) : '—'}</td><td class="num"><strong>${c.actual > 0 ? fmtM(c.actual) : '—'}</strong></td><td class="num">${c.leads}</td><td class="num">${c.cpl > 0 ? fmtM(c.cpl) : '—'}</td><td class="num"><strong>${c.pipeline > 0 ? fmtM(c.pipeline) : '—'}</strong></td><td class="num">${c.roas > 0 ? `${c.roas}x` : '—'}</td></tr>`).join('')}
+    </tbody>
+  </table>
+
+  <div class="foot">Methodology: ROAS = pipeline value / actual spend. CPL = actual spend / total leads. CTR = clicks / impressions.</div>
+</body>
+</html>`;
+
+  const w = window.open('', '_blank', 'width=960,height=900');
+  if (!w) {
+    if (typeof showToast === 'function') showToast('Please allow pop-ups to print or save the PDF report.', 'error');
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 350);
+}

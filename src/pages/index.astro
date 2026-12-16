@@ -3701,6 +3701,64 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <div id="social-root" class="space-y-5"></div>
       </section>
 
+      <!-- VIEW: MARKETING ANALYSIS (MARKETING) -->
+      <section id="view-marketing-analysis" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+              </svg>
+              <span>Apps</span>
+            </button>
+            <span class="text-slate-300">/</span>
+            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
+            <span class="text-slate-300">/</span>
+            <span class="font-semibold text-slate-900">Marketing Analysis</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="ma-file-input"
+              type="file"
+              accept=".xls,.xlsx,.csv,.tsv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              onchange="handleMarketingAnalysisFileUpload(event)"
+              class="hidden"
+            />
+            <button
+              type="button"
+              onclick="exportMarketingAnalysisPdf()"
+              title="Export clean A4 executive PDF report"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+              <span>Export PDF</span>
+            </button>
+            <button
+              type="button"
+              onclick="openApp('budget')"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <span>Budget Planner</span>
+            </button>
+            <button
+              type="button"
+              onclick="triggerMarketingAnalysisFileUpload()"
+              class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              <span>Upload Export</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="marketing-analysis-root" class="space-y-5"></div>
+      </section>
+
       <!-- VIEW: NOTES -->
       <section id="view-notes" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div id="notes-overview-wrap" class="space-y-6">
