@@ -3738,10 +3738,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             </button>
             <button
               type="button"
-              onclick="openApp('budget')"
+              onclick="openMaAccountModal()"
               class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
             >
-              <span>Budget Planner</span>
+              <span>+ Add Ad Account</span>
             </button>
             <button
               type="button"
@@ -5669,6 +5669,60 @@ notify pgrst, 'reload schema';</pre>
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" onclick="closeSocialProfileModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600">Cancel</button>
             <button type="submit" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Save Profile</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Marketing Analysis Ad Account Modal -->
+  <div id="ma-account-modal" onclick="if(event.target===this) closeMaAccountModal()" style="width:100vw;height:100vh;" class="hidden fixed inset-0 z-50 w-screen h-screen flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
+        <div>
+          <h3 id="ma-account-modal-title" class="text-sm font-bold text-slate-900">Add Ad Account</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Upload exports from Google Ads, Meta Ads, LinkedIn Ads, TikTok Ads, or Microsoft Ads.</p>
+        </div>
+        <button type="button" onclick="closeMaAccountModal()" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">✕</button>
+      </div>
+      <form onsubmit="event.preventDefault(); saveMaAccountFromModal();" class="p-5 space-y-4 text-xs">
+        <input type="hidden" id="ma-account-edit-id" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="ma-account-platform" class="block text-[11px] font-medium text-slate-600 mb-1">Ad Platform</label>
+            <select id="ma-account-platform" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="google_ads">Google Ads</option>
+              <option value="meta_ads">Meta Ads</option>
+              <option value="linkedin_ads">LinkedIn Ads</option>
+              <option value="tiktok_ads">TikTok Ads</option>
+              <option value="microsoft_ads">Microsoft Ads</option>
+              <option value="other_ads">Other Ad Platform</option>
+            </select>
+          </div>
+          <div>
+            <label for="ma-account-currency" class="block text-[11px] font-medium text-slate-600 mb-1">Currency</label>
+            <select id="ma-account-currency" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="kr">NOK (kr)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="SEK">SEK</option>
+              <option value="DKK">DKK</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="ma-account-name" class="block text-[11px] font-medium text-slate-600 mb-1">Account Name</label>
+          <input id="ma-account-name" type="text" required placeholder="e.g. Google Ads — Norway" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+        </div>
+        <div>
+          <label for="ma-account-handle" class="block text-[11px] font-medium text-slate-600 mb-1">Account ID or Note <span class="text-slate-400 font-normal">(optional)</span></label>
+          <input id="ma-account-handle" type="text" placeholder="e.g. 123-456-7890 or Main B2B Ads" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+        </div>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button id="ma-account-delete-btn" type="button" onclick="deleteMaAccountFromModal()" class="hidden h-8 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium transition-colors">Delete Account</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeMaAccountModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600">Cancel</button>
+            <button type="submit" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Save Account</button>
           </div>
         </div>
       </form>

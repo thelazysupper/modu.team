@@ -452,27 +452,28 @@ Return ONLY valid JSON with this exact shape:
   }
 
   if (action === 'marketing_analysis') {
-    const year = String(body.year || '2026').trim();
-    const sourceLabel = String(body.sourceLabel || 'Marketing Workspace').trim();
+    const accountName = String(body.accountName || body.sourceLabel || 'Ad Account').trim();
+    const platform = String(body.platform || 'ads').trim();
+    const currency = String(body.currency || 'kr').trim();
     const summary = body.summary && typeof body.summary === 'object' ? body.summary : {};
 
-    const prompt = `You are a sharp B2B Chief Marketing Officer & Growth Analyst analyzing full-year marketing performance (${year}, source: "${sourceLabel}").
-Here is the exact aggregated marketing data:
+    const prompt = `You are a sharp B2B performance marketing & paid-media strategist analyzing exported ${platform} ad performance for "${accountName}" (currency: ${currency}).
+Here is the exact aggregated data from the user's uploaded ad export:
 ${JSON.stringify(summary)}
 
 Produce 6 concrete, high-signal Findings & Recommendations cards directly grounded in the numbers above (never invent numbers — cite ONLY numbers present in the data).
-Cover categories such as: Budget (planned vs actual pacing & variance), ROI (ROAS & pipeline return per krone spent), Channels (best vs weakest performing channels by CPL/ROAS), Trend (H1 vs H2 or monthly momentum), Funnel (impressions to clicks to leads to wins), and Mix (paid vs organic balance or campaign cadence).
+Cover categories such as: Efficiency (spend vs conversions / ROAS), CPA (cost per conversion / lead across campaigns or months), Format (ad format or campaign objective performance — e.g. Search vs Video vs Lead Gen), Campaign (best vs weakest campaigns / wasted spend with 0 conversions), Trend (first half vs second half or monthly momentum), and Cadence (best weekdays or quiet/expensive months).
 
 Each card MUST have:
-- "tag": 1-word label (e.g. "Budget", "ROI", "Channels", "Trend", "Funnel", "Mix")
-- "tone": "rose" (warning/inefficiency), "amber" (opportunity/gap), or "emerald" (strength/working well)
+- "tag": 1-word label (e.g. "Efficiency", "CPA", "Format", "Campaign", "Trend", "Cadence")
+- "tone": "rose" (warning/wasted spend), "amber" (opportunity/optimization), or "emerald" (strength/winning lever)
 - "title": sharp 4-10 word headline takeaway
 - "body": 2-4 crisp sentences citing exact numbers from the data and ending with a clear "Recommendation: ..." sentence.
 
 Return ONLY valid JSON with this exact shape:
 {
   "findings": [
-    { "tag": "Budget", "tone": "emerald", "title": "...", "body": "..." }
+    { "tag": "Efficiency", "tone": "emerald", "title": "...", "body": "..." }
   ]
 }`;
 
@@ -481,7 +482,7 @@ Return ONLY valid JSON with this exact shape:
     const parsed = extractJsonBlock(result.text);
     const findings = Array.isArray(parsed?.findings) ? parsed.findings.slice(0, 6) : [];
     if (!findings.length) {
-      return res.status(502).json({ ok: false, error: 'Could not parse marketing analysis insights from Gemini.' });
+      return res.status(502).json({ ok: false, error: 'Could not parse ad insights from Gemini.' });
     }
     return res.status(200).json({
       ok: true,
