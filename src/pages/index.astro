@@ -351,22 +351,43 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
           <div>
             <h1 class="text-xl font-bold tracking-tight text-slate-900">Overview</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Workspace snapshot across traffic, budget, pipeline, and SEO.</p>
+            <p class="text-xs text-slate-500 mt-0.5">See, plan, and share your marketing, content, and budget.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onclick="openCalendarEventModal()"
+              class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
+              <span>Plan</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="openApp('notes'); if (typeof createNewNote === 'function') createNewNote();"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+              </svg>
+              <span>New Note</span>
+            </button>
 
             <button
               type="button"
               onclick="openCustomReportModal()"
-              title="Export Custom Report"
-              aria-label="Export Custom Report"
+              title="Export & Share Report"
+              aria-label="Export & Share Report"
               class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
               </svg>
-              <span>Export</span>
+              <span>Share / Export</span>
             </button>
           </div>
         </div>
@@ -523,10 +544,10 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- UNIFIED CHANNELS & PERFORMANCE HUB BAR -->
       <div id="channels-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Channels &amp; Share</button>
-          <button type="button" id="ch-hub-tab-reports" onclick="switchChannelsHubTab('reports')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Reports &amp; KPIs</button>
-          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget Planner</button>
+        <div class="inline-flex w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="flex-1 sm:flex-initial whitespace-nowrap shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Channels</button>
+          <button type="button" id="ch-hub-tab-reports" onclick="switchChannelsHubTab('reports')" class="flex-1 sm:flex-initial whitespace-nowrap shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Reports &amp; KPIs</button>
+          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="flex-1 sm:flex-initial whitespace-nowrap shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget Planner</button>
         </div>
       </div>
 
@@ -586,13 +607,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               id="ch-budget-toggle-btn"
               type="button"
               onclick="toggleChannelsQuickBudget()"
-              title="Budget & Cost Control"
-              aria-label="Budget & Cost Control"
-              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
+              title="Quick Budget & Cost Control"
+              aria-label="Quick Budget & Cost Control"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
               </svg>
+              <span>Quick Budget</span>
             </button>
 
             <button
@@ -600,11 +622,12 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               onclick="toggleChannelForm(true)"
               title="Add Channel"
               aria-label="Add Channel"
-              class="h-8 w-8 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white inline-flex items-center justify-center transition-colors"
+              class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
               </svg>
+              <span>Add Channel</span>
             </button>
           </div>
         </div>
@@ -1005,11 +1028,12 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               onclick="triggerCsvImport('budget')"
               title="Import CSV"
               aria-label="Import CSV"
-              class="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors"
+              class="h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
               </svg>
+              <span class="hidden sm:inline">Import CSV</span>
             </button>
 
             <button
@@ -1021,7 +1045,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
               </svg>
-              <span class="hidden sm:inline">Add Budget</span>
+              <span>Add Budget</span>
             </button>
           </div>
         </div>
@@ -1039,12 +1063,12 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
 
         <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" data-budget-tab="summary" onclick="setBudgetSubView('summary')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors bg-[#0f172a] text-white shadow-xs">Summary</button>
-          <button type="button" data-budget-tab="total" onclick="setBudgetSubView('total')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Total Budget</button>
-          <button type="button" data-budget-tab="allocated" onclick="setBudgetSubView('allocated')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Allocated</button>
-          <button type="button" data-budget-tab="actual" onclick="setBudgetSubView('actual')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Actual</button>
-          <button type="button" data-budget-tab="variance" onclick="setBudgetSubView('variance')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Variance</button>
-          <button type="button" data-budget-tab="hypothesis" onclick="setBudgetSubView('hypothesis')" class="budget-flow-tab whitespace-nowrap h-7 px-3 rounded-lg text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Hypothesis</button>
+          <button type="button" data-budget-tab="summary" onclick="setBudgetSubView('summary')" class="budget-flow-tab whitespace-nowrap shrink-0 h-7 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-colors bg-[#0f172a] text-white shadow-xs">Summary</button>
+          <button type="button" data-budget-tab="total" onclick="setBudgetSubView('total')" class="budget-flow-tab whitespace-nowrap shrink-0 h-7 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Total Budget</button>
+          <button type="button" data-budget-tab="allocated" onclick="setBudgetSubView('allocated')" class="budget-flow-tab whitespace-nowrap shrink-0 h-7 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Allocated</button>
+          <button type="button" data-budget-tab="actual" onclick="setBudgetSubView('actual')" class="budget-flow-tab whitespace-nowrap shrink-0 h-7 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Actual</button>
+          <button type="button" data-budget-tab="variance" onclick="setBudgetSubView('variance')" class="budget-flow-tab whitespace-nowrap shrink-0 h-7 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Variance</button>
+          <button type="button" data-budget-tab="hypothesis" onclick="setBudgetSubView('hypothesis')" class="budget-flow-tab whitespace-nowrap shrink-0 h-7 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70">Hypothesis</button>
         </div>
 
         <div id="budget-form-panel" class="hidden rounded-2xl border border-slate-200 bg-[#fbfcfd] p-5 space-y-4 animate-fade">
@@ -3480,8 +3504,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <button type="button" onclick="openApp('timeline')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
               Timeline
             </button>
+            <button type="button" onclick="exportCalendarIcs()" title="Download .ics calendar file" class="h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+              <span>.ics</span>
+            </button>
+            <button type="button" onclick="exportMarketingPlanPdf()" title="Export clean printable marketing plan" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+              <span>Export Plan</span>
+            </button>
             <button type="button" onclick="openCalendarEventModal()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
-              <span>+ Add Event</span>
+              <span>+ Add to Plan</span>
             </button>
           </div>
         </div>
@@ -3509,8 +3542,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <button type="button" onclick="openApp('calendar')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
               Calendar
             </button>
+            <button type="button" onclick="exportMarketingPlanPdf()" title="Export clean printable roadmap PDF" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+              <span>Export Plan</span>
+            </button>
             <button type="button" onclick="openCampaignYearBudget(timelineState.year)" class="h-8 px-3 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition-colors">
               <span id="tl-budget-shortcut-label">2026 Budget →</span>
+            </button>
+            <button type="button" onclick="openCalendarEventModal()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+              <span>+ Add to Plan</span>
             </button>
           </div>
         </div>
@@ -3625,6 +3667,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               onchange="handleSocialFileUpload(event)"
               class="hidden"
             />
+            <button
+              type="button"
+              onclick="exportSocialPdfReport()"
+              title="Export clean A4 PDF report"
+              class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+              <span>Export PDF</span>
+            </button>
             <button
               type="button"
               onclick="openSocialProfileModal()"
@@ -4043,7 +4096,9 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <span>Apps</span>
             </button>
             <span class="text-slate-300">/</span>
-            <button onclick="closeReportChannelDetail()" class="font-semibold text-slate-900 hover:underline underline-offset-2">Marketing Reports</button>
+            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
+            <span class="text-slate-300">/</span>
+            <button onclick="closeReportChannelDetail()" class="font-semibold text-slate-900 hover:underline underline-offset-2">Reports &amp; KPIs</button>
             <span id="mr-crumb-sep" class="hidden text-slate-300">/</span>
             <span id="mr-crumb-channel" class="hidden font-semibold text-slate-900"></span>
           </div>
@@ -4051,6 +4106,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div class="flex flex-wrap items-center gap-2">
             <button id="mr-back-btn" onclick="closeReportChannelDetail()" class="hidden h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
               ← Back to Overview
+            </button>
+            <button type="button" onclick="previewBudgetPdf()" title="Export clean annual budget &amp; spend PDF" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+              <span>Export PDF</span>
+            </button>
+            <button type="button" onclick="switchChannelsHubTab('budget')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">
+              Budget Planner →
             </button>
           </div>
         </div>
@@ -4181,12 +4245,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
                 </select>
               </div>
             </div>
-            <div class="w-full pt-1">
+            <div id="mr-chart-canvas-wrap" class="w-full pt-1">
               <canvas id="marketingReportsChart" height="220" class="w-full"></canvas>
             </div>
-            <p id="mr-chart-empty-note" class="hidden text-[11px] text-slate-400 text-center pt-1">
-              No data recorded for this view yet — click any channel card below to add monthly data.
-            </p>
+            <div id="mr-chart-empty-note" class="hidden rounded-xl border border-dashed border-slate-200 bg-[#fbfcfd] p-8 text-center space-y-2.5">
+              <div class="text-xs font-semibold text-slate-800">No monthly spend or KPI data recorded yet</div>
+              <p class="text-[11px] text-slate-500 max-w-sm mx-auto">Set your channel budgets or click any channel card below to log monthly spend, leads, and performance.</p>
+              <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button type="button" onclick="switchChannelsHubTab('budget')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Configure Budget →</button>
+                <button type="button" onclick="switchChannelsHubTab('channels')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">Manage Channels</button>
+              </div>
+            </div>
           </div>
 
           <div class="space-y-3">
@@ -5046,9 +5115,24 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Status</label>
             <select id="cal-input-status" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="Idea">Idea</option>
               <option value="Planned">Planned</option>
               <option value="Active">Active</option>
               <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Channel / Format <span class="text-slate-400 font-normal">(optional)</span></label>
+            <select id="cal-input-channel" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="">— None —</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="Blog / SEO">Blog / SEO</option>
+              <option value="Newsletter">Newsletter</option>
+              <option value="Video / YouTube">Video / YouTube</option>
+              <option value="Meta / Paid Ads">Meta / Paid Ads</option>
+              <option value="Google Ads">Google Ads</option>
+              <option value="Webinar / Trade Show">Webinar / Trade Show</option>
+              <option value="Press / PR">Press / PR</option>
             </select>
           </div>
           <div>

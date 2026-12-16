@@ -2577,14 +2577,81 @@ function renderHomeOverview() {
   const curLabel = typeof currency !== 'undefined' && currency ? currency : 'NOK';
   const fmtMoney = (n) => `${Math.round(n || 0).toLocaleString('en-US')} ${curLabel}`;
   const visitsVal = trafficRec ? Number(trafficRec.totalVisits || 0).toLocaleString('en-US') : '—';
-  const uniqueVal = trafficRec ? `${Number(trafficRec.uniqueVisitors || 0).toLocaleString('en-US')} unique` : `Fetching ${escHomeHtml(dom)}...`;
+  const uniqueVal = trafficRec ? `${Number(trafficRec.uniqueVisitors || 0).toLocaleString('en-US')} unique` : 'Fetching traffic...';
+
+  // Upcoming Marketing & Content Plan (Calendar + Events + Milestones)
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const planItems = [];
+  if (typeof calendarEventsState !== 'undefined' && Array.isArray(calendarEventsState?.items)) {
+    calendarEventsState.items.forEach(ev => {
+      if (!ev || !ev.startDate) return;
+      planItems.push({
+        id: ev.id,
+        title: ev.title || 'Untitled',
+        category: ev.category || 'Campaign',
+        channel: ev.channel || '',
+        status: ev.status || 'Planned',
+        date: ev.startDate,
+        endDate: ev.endDate || ev.startDate,
+        onclick: `openCalendarEventModal('${escHomeHtml(ev.id)}')`
+      });
+    });
+  }
+  if (typeof eventsRows !== 'undefined' && Array.isArray(eventsRows)) {
+    eventsRows.forEach(ev => {
+      const iso = String(ev.time || '').slice(0, 10);
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+      if (planItems.some(p => p.title.toLowerCase() === String(ev.name || '').toLowerCase() && p.date === iso)) return;
+      planItems.push({
+        id: `ev_${ev.id}`,
+        title: ev.name || 'Event',
+        category: 'Event',
+        channel: ev.location || '',
+        status: ev.status || 'Planned',
+        date: iso,
+        endDate: iso,
+        onclick: `openApp('events')`
+      });
+    });
+  }
+  const upcomingPlan = planItems
+    .filter(p => p.date >= todayIso || p.endDate >= todayIso || p.date.startsWith(`${budgetYear}-`))
+    .sort((a, b) => {
+      const aUp = a.endDate >= todayIso ? 0 : 1;
+      const bUp = b.endDate >= todayIso ? 0 : 1;
+      if (aUp !== bUp) return aUp - bUp;
+      return a.date.localeCompare(b.date);
+    })
+    .slice(0, 6);
+
+  // Social Snapshot
+  const activeSocialProf = typeof getActiveSocialProfile === 'function' ? getActiveSocialProfile() : null;
+  const socialDaily = Array.isArray(activeSocialProf?.daily) ? activeSocialProf.daily : [];
+  const socialPosts = Array.isArray(activeSocialProf?.posts) ? activeSocialProf.posts.filter(p => (p.distribution || 'Organic') !== 'Sponsored') : [];
+  const socialTotalImp = socialDaily.reduce((a, r) => a + (r.impressions || 0), 0);
+
+  // Recent Notes
+  const recentNotes = (typeof notesState !== 'undefined' && Array.isArray(notesState?.items))
+    ? [...notesState.items].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))).slice(0, 3)
+    : [];
+
+  const planBadgeCls = (cat) => {
+    if (cat === 'Campaign') return 'bg-indigo-50 text-indigo-700';
+    if (cat === 'Event') return 'bg-amber-50 text-amber-800';
+    return 'bg-emerald-50 text-emerald-700';
+  };
+  const planDotCls = (cat) => {
+    if (cat === 'Campaign') return 'bg-indigo-500';
+    if (cat === 'Event') return 'bg-amber-500';
+    return 'bg-emerald-500';
+  };
 
   root.innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div onclick="openApp('traffic')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Traffic (30d)</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${trafficRec?.hasEvents ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${trafficRec?.hasEvents ? 'Live' : 'Tracker'}</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${trafficRec?.hasEvents ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${trafficRec?.hasEvents ? 'Live' : 'Tracker'}</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${visitsVal}</div>
         <div class="text-[11px] text-slate-400 mt-1.5 truncate">${uniqueVal} · ${escHomeHtml(dom)}</div>
@@ -2593,7 +2660,7 @@ function renderHomeOverview() {
       <div onclick="openApp('budget')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Spend (${budgetYear})</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 tabular-nums">${utilPct}% used</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-slate-100 text-slate-700 tabular-nums">${utilPct}% used</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${fmtMoney(totalActual)}</div>
         <div class="text-[11px] text-slate-400 mt-1.5">${fmtMoney(remainingBudget)} remaining</div>
@@ -2602,7 +2669,7 @@ function renderHomeOverview() {
       <div onclick="openApp('leads')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Active Leads</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">${wonLeads.length} won</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-sky-50 text-sky-700 tabular-nums">${wonLeads.length} won</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${activeLeads.length}</div>
         <div class="text-[11px] text-slate-400 mt-1.5">${fmtMoney(totalPipelineVal)} pipeline</div>
@@ -2611,7 +2678,7 @@ function renderHomeOverview() {
       <div onclick="openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('catcher');" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Tracked Keywords</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 tabular-nums">${kwYes} covered</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-indigo-50 text-indigo-700 tabular-nums">${kwYes} covered</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${kwList.length}</div>
         <div class="text-[11px] text-slate-400 mt-1.5">${kwUpdate} needs update · ${kwNo} missing</div>
@@ -2625,7 +2692,10 @@ function renderHomeOverview() {
             <h2 class="text-sm font-semibold text-slate-900">Channels &amp; Spend (${budgetYear})</h2>
             <p class="text-[11px] text-slate-500 mt-0.5">Planned vs actual spend across active marketing channels</p>
           </div>
-          <button type="button" onclick="openApp('channels')" class="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">Open Channels →</button>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="openApp('budget')" class="text-xs font-medium text-slate-500 hover:text-slate-900 whitespace-nowrap transition-colors">Budget</button>
+            <button type="button" onclick="openApp('channels')" class="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">Open Channels →</button>
+          </div>
         </div>
         ${channelRows.length ? `
           <div class="overflow-x-auto">
@@ -2679,6 +2749,13 @@ function renderHomeOverview() {
           <button type="button" onclick="openHub()" class="text-xs font-medium text-slate-600 hover:text-slate-900">All Apps →</button>
         </div>
         <div class="divide-y divide-slate-100 text-xs flex-1">
+          <button type="button" onclick="openApp('social')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+            <div>
+              <div class="font-medium text-slate-900">Social Analytics</div>
+              <div class="text-[11px] text-slate-500">${socialDaily.length ? `${escHomeHtml(activeSocialProf?.name || 'Social')} · ${socialPosts.length} posts` : 'Upload LinkedIn or social export'}</div>
+            </div>
+            <span class="font-semibold text-slate-900 tabular-nums">${socialTotalImp > 0 ? socialTotalImp.toLocaleString('en-US') : '—'}</span>
+          </button>
           <button type="button" onclick="openApp('traffic')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
             <div>
               <div class="font-medium text-slate-900">Website Traffic</div>
@@ -2700,13 +2777,6 @@ function renderHomeOverview() {
             </div>
             <span class="font-semibold text-slate-900 tabular-nums">${compCount}</span>
           </button>
-          <button type="button" onclick="openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('catcher');" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
-            <div>
-              <div class="font-medium text-slate-900">Keyword Catcher</div>
-              <div class="text-[11px] text-slate-500">${kwNo} missing · ${kwUpdate} needs update</div>
-            </div>
-            <span class="font-semibold text-slate-900 tabular-nums">${kwList.length}</span>
-          </button>
           <button type="button" onclick="openSection('settings', 'ai-usage')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
             <div>
               <div class="font-medium text-slate-900">AI Usage</div>
@@ -2715,6 +2785,80 @@ function renderHomeOverview() {
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${aiPaused ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${aiPaused ? 'Paused' : 'Active'}</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Marketing & Content Plan + Recent Notes -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Content &amp; Marketing Plan</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Upcoming campaigns, events, and scheduled content across ${budgetYear}</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs font-medium">
+            <button type="button" onclick="openApp('calendar')" class="text-slate-500 hover:text-slate-900 transition-colors">Calendar</button>
+            <button type="button" onclick="openApp('timeline')" class="text-slate-500 hover:text-slate-900 transition-colors">Timeline</button>
+            <button type="button" onclick="openCalendarEventModal()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors">+ Add</button>
+          </div>
+        </div>
+        ${upcomingPlan.length ? `
+          <div class="divide-y divide-slate-100 text-xs">
+            ${upcomingPlan.map(item => `
+              <button type="button" onclick="${item.onclick}" class="w-full px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 text-left transition-colors">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0 ${planDotCls(item.category)}"></span>
+                  <div class="min-w-0">
+                    <div class="font-medium text-slate-900 truncate">${escHomeHtml(item.title)}</div>
+                    <div class="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap mt-0.5">
+                      <span class="tabular-nums">${escHomeHtml(item.date)}${item.endDate && item.endDate !== item.date ? ` → ${escHomeHtml(item.endDate)}` : ''}</span>
+                      ${item.channel ? `<span>·</span><span class="text-slate-500">${escHomeHtml(item.channel)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${planBadgeCls(item.category)}">${escHomeHtml(item.category)}</span>
+                  <span class="hidden sm:inline text-[11px] text-slate-400">${escHomeHtml(item.status)}</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="p-8 text-center space-y-2">
+            <div class="text-xs font-semibold text-slate-800">Nothing scheduled yet</div>
+            <p class="text-[11px] text-slate-500">Plan your next campaign, trade show, or LinkedIn post to see your roadmap here.</p>
+            <button type="button" onclick="openCalendarEventModal()" class="mt-1 h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add to Plan</button>
+          </div>
+        `}
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Recent Notes</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Briefs, drafts &amp; meeting docs</p>
+          </div>
+          <button type="button" onclick="openApp('notes')" class="text-xs font-medium text-slate-600 hover:text-slate-900">All Notes →</button>
+        </div>
+        ${recentNotes.length ? `
+          <div class="divide-y divide-slate-100 text-xs flex-1">
+            ${recentNotes.map(n => `
+              <button type="button" onclick="openApp('notes'); if (typeof openNoteDetail === 'function') openNoteDetail('${escHomeHtml(n.id)}');" class="w-full px-5 py-3.5 text-left hover:bg-slate-50/80 transition-colors space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-slate-900 truncate">${escHomeHtml(n.title || 'Untitled Note')}</span>
+                  ${n.category ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] shrink-0">${escHomeHtml(n.category)}</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">${escHomeHtml(String(n.contentHtml || n.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Empty document')}</div>
+              </button>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="flex-1 p-8 flex flex-col items-center justify-center text-center gap-2">
+            <div class="text-xs font-semibold text-slate-800">No notes yet</div>
+            <p class="text-[11px] text-slate-500">Draft campaign briefs, content ideas, or strategy notes.</p>
+            <button type="button" onclick="openApp('notes'); if (typeof createNewNote === 'function') createNewNote();" class="mt-1 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">+ New Note</button>
+          </div>
+        `}
       </div>
     </div>
   `;
@@ -18374,15 +18518,19 @@ function renderMarketingReportsView() {
   }
 
   const hasChartData = seriesA.some(v => v > 0) || (seriesB ? seriesB.some(v => v > 0) : false);
-  if (reportsChartType === 'line') {
-    const lineSeries = [{ label: chartOpts.seriesALabel || metricLabel, color: chartOpts.colorA || primaryColor, values: seriesA }];
-    if (seriesB) {
-      lineSeries.push({ label: chartOpts.seriesBLabel || 'Compare', color: chartOpts.colorB || compareColor, values: seriesB });
+  const canvasWrap = document.getElementById('mr-chart-canvas-wrap');
+  if (canvasWrap) canvasWrap.classList.toggle('hidden', !hasChartData);
+  if (hasChartData) {
+    if (reportsChartType === 'line') {
+      const lineSeries = [{ label: chartOpts.seriesALabel || metricLabel, color: chartOpts.colorA || primaryColor, values: seriesA }];
+      if (seriesB) {
+        lineSeries.push({ label: chartOpts.seriesBLabel || 'Compare', color: chartOpts.colorB || compareColor, values: seriesB });
+      }
+      const maxVal = Math.max(10, ...seriesA, ...(seriesB || [])) * 1.15;
+      drawMultiLineChart('marketingReportsChart', labels, lineSeries, { maxVal, suffix: '' });
+    } else {
+      drawReportsBarChart('marketingReportsChart', reportsMetric, seriesA, seriesB, 220, chartOpts);
     }
-    const maxVal = Math.max(10, ...seriesA, ...(seriesB || [])) * 1.15;
-    drawMultiLineChart('marketingReportsChart', labels, lineSeries, { maxVal, suffix: '' });
-  } else {
-    drawReportsBarChart('marketingReportsChart', reportsMetric, seriesA, seriesB, 220, chartOpts);
   }
   document.getElementById('mr-chart-empty-note')?.classList.toggle('hidden', hasChartData);
 
@@ -20584,6 +20732,11 @@ function renderQuickJumpResults(query = '') {
   const items = [
     { label: 'Home', sub: 'Workspace overview', action: () => openHome() },
     { label: 'Apps Hub', sub: 'All workspace apps', action: () => openHub() },
+    { label: '+ Plan Campaign, Event or Content', sub: 'Quick Action · Calendar', action: () => openCalendarEventModal() },
+    { label: '+ New Note', sub: 'Quick Action · Notes', action: () => { openApp('notes'); if (typeof createNewNote === 'function') createNewNote(); } },
+    { label: 'Export Budget PDF', sub: 'Share · Budget Planner', action: () => { openApp('budget'); if (typeof previewBudgetPdf === 'function') previewBudgetPdf(); } },
+    { label: 'Export Marketing Plan PDF', sub: 'Share · Calendar & Timeline', action: () => { if (typeof exportMarketingPlanPdf === 'function') exportMarketingPlanPdf(); } },
+    { label: 'Export Social Report PDF', sub: 'Share · Social Analytics', action: () => { if (typeof exportSocialPdfReport === 'function') exportSocialPdfReport(); } },
     ...apps.filter(a => a.status === 'Active').map(a => ({
       label: a.title,
       sub: 'App',
@@ -23443,41 +23596,52 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
     </div>
   `;
 
+  const msOpen = !!timelineState.milestoneFormOpen;
+
   return `
     <div class="space-y-4">
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-            <button type="button" id="tl-mode-gantt" onclick="setTimelineViewMode('gantt', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${viewMode === 'gantt' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Timeline</button>
-            <button type="button" id="tl-mode-calendar" onclick="setTimelineViewMode('calendar', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${viewMode === 'calendar' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Calendar</button>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 card-shadow space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+              <button type="button" id="tl-mode-gantt" onclick="setTimelineViewMode('gantt', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${viewMode === 'gantt' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Gantt</button>
+              <button type="button" id="tl-mode-calendar" onclick="setTimelineViewMode('calendar', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${viewMode === 'calendar' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Board</button>
+            </div>
+
+            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+              <button type="button" id="tl-scale-year" onclick="setTimelineGranularity('year', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'year' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Year</button>
+              <button type="button" id="tl-scale-quarter" onclick="setTimelineGranularity('quarter', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'quarter' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Quarter</button>
+              <button type="button" id="tl-scale-month" onclick="setTimelineGranularity('month', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'month' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Month</button>
+            </div>
+
+            ${gran === 'quarter' ? `
+              <select id="tl-quarter-select" onchange="setTimelineQuarter(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
+                <option value="1" ${qNum === 1 ? 'selected' : ''}>Q1 (Jan–Mar)</option>
+                <option value="2" ${qNum === 2 ? 'selected' : ''}>Q2 (Apr–Jun)</option>
+                <option value="3" ${qNum === 3 ? 'selected' : ''}>Q3 (Jul–Sep)</option>
+                <option value="4" ${qNum === 4 ? 'selected' : ''}>Q4 (Oct–Dec)</option>
+              </select>
+            ` : ''}
+
+            ${gran === 'month' ? `
+              <select id="tl-month-select" onchange="setTimelineMonth(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
+                ${months.map((m, idx) => `<option value="${idx}" ${mNum === idx ? 'selected' : ''}>${m} ${yr}</option>`).join('')}
+              </select>
+            ` : ''}
+
+            <select onchange="setTimelineSort(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 cursor-pointer">
+              <option value="date" ${sortBy === 'date' ? 'selected' : ''}>Sort: Start Date</option>
+              <option value="title" ${sortBy === 'title' ? 'selected' : ''}>Sort: Title</option>
+            </select>
           </div>
 
-          <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-            <button type="button" id="tl-scale-year" onclick="setTimelineGranularity('year', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'year' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Year</button>
-            <button type="button" id="tl-scale-quarter" onclick="setTimelineGranularity('quarter', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'quarter' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Quarter</button>
-            <button type="button" id="tl-scale-month" onclick="setTimelineGranularity('month', ${isCampBool})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${gran === 'month' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}">Month</button>
-          </div>
+          <button type="button" onclick="timelineState.milestoneFormOpen=!timelineState.milestoneFormOpen;${rerenderCall}" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>${msOpen ? 'Close Milestone' : '+ Milestone'}</span>
+          </button>
+        </div>
 
-          ${gran === 'quarter' ? `
-            <select id="tl-quarter-select" onchange="setTimelineQuarter(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
-              <option value="1" ${qNum === 1 ? 'selected' : ''}>Q1 (Jan–Mar)</option>
-              <option value="2" ${qNum === 2 ? 'selected' : ''}>Q2 (Apr–Jun)</option>
-              <option value="3" ${qNum === 3 ? 'selected' : ''}>Q3 (Jul–Sep)</option>
-              <option value="4" ${qNum === 4 ? 'selected' : ''}>Q4 (Oct–Dec)</option>
-            </select>
-          ` : ''}
-
-          ${gran === 'month' ? `
-            <select id="tl-month-select" onchange="setTimelineMonth(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer">
-              ${months.map((m, idx) => `<option value="${idx}" ${mNum === idx ? 'selected' : ''}>${m} ${yr}</option>`).join('')}
-            </select>
-          ` : ''}
-
-          <select onchange="setTimelineSort(this.value, ${isCampBool})" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 cursor-pointer">
-            <option value="date" ${sortBy === 'date' ? 'selected' : ''}>Sort: Start Date</option>
-            <option value="title" ${sortBy === 'title' ? 'selected' : ''}>Sort: Title</option>
-          </select>
-
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
           <div class="flex flex-wrap items-center gap-1.5">
             ${[
               ['all', `All (${allEntries.length})`],
@@ -23489,29 +23653,32 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
               <button type="button" onclick="timelineState.filter='${id}';${rerenderCall}" class="h-7 px-2.5 rounded-full text-[11px] font-medium transition-colors border ${timelineState.filter === id ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">${lbl}</button>
             `).join('')}
           </div>
+          <span class="text-[11px] text-slate-400">Click any bar to inspect or edit</span>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5">
-          ${scope === 'campaign' && activeCamp ? `
-            <input id="camp-ms-title" type="text" placeholder="Add milestone..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCampaignMilestone('${activeCamp.id}');}" class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-36 focus:outline-none focus:border-slate-400" />
-            <input id="camp-ms-date" type="date" value="${yr}-03-15" class="h-7 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
-            <select id="camp-ms-kind" class="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white">
-              <option value="Launch">Launch</option>
-              <option value="Deadline">Deadline</option>
-              <option value="Review">Review</option>
-            </select>
-            <button type="button" onclick="addCampaignMilestone('${activeCamp.id}')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Milestone</button>
-          ` : `
-            <input id="tl-ms-title" type="text" placeholder="Add milestone..." onkeydown="if(event.key==='Enter'){event.preventDefault();addGlobalTimelineMilestone();}" class="h-7 px-2.5 rounded-lg border border-slate-200 text-xs w-36 focus:outline-none focus:border-slate-400" />
-            <input id="tl-ms-date" type="date" value="${yr}-03-15" class="h-7 px-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
-            <select id="tl-ms-kind" class="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white">
-              <option value="Launch">Launch</option>
-              <option value="Deadline">Deadline</option>
-              <option value="Review">Review</option>
-            </select>
-            <button type="button" onclick="addGlobalTimelineMilestone()" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium">+ Milestone</button>
-          `}
-        </div>
+        ${msOpen ? `
+          <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2 animate-fade">
+            ${scope === 'campaign' && activeCamp ? `
+              <input id="camp-ms-title" type="text" placeholder="Milestone title..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCampaignMilestone('${activeCamp.id}');}" class="h-8 px-3 rounded-lg border border-slate-200 text-xs flex-1 min-w-[180px] focus:outline-none focus:border-slate-400" />
+              <input id="camp-ms-date" type="date" value="${yr}-03-15" class="h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+              <select id="camp-ms-kind" class="h-8 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+                <option value="Launch">Launch</option>
+                <option value="Deadline">Deadline</option>
+                <option value="Review">Review</option>
+              </select>
+              <button type="button" onclick="addCampaignMilestone('${activeCamp.id}')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Add Milestone</button>
+            ` : `
+              <input id="tl-ms-title" type="text" placeholder="Milestone title..." onkeydown="if(event.key==='Enter'){event.preventDefault();addGlobalTimelineMilestone();}" class="h-8 px-3 rounded-lg border border-slate-200 text-xs flex-1 min-w-[180px] focus:outline-none focus:border-slate-400" />
+              <input id="tl-ms-date" type="date" value="${yr}-03-15" class="h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400" />
+              <select id="tl-ms-kind" class="h-8 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+                <option value="Launch">Launch</option>
+                <option value="Deadline">Deadline</option>
+                <option value="Review">Review</option>
+              </select>
+              <button type="button" onclick="addGlobalTimelineMilestone()" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Add Milestone</button>
+            `}
+          </div>
+        ` : ''}
       </div>
 
       ${viewMode === 'calendar' ? calendarBodyHtml : ganttBodyHtml}
@@ -23696,11 +23863,13 @@ function openCalendarEventModal(editId = null, presetDate = null, presetHour = n
   const item = editId ? (calendarEventsState.items || []).find(ev => String(ev.id) === String(editId)) : null;
   const defaultDate = presetDate || calendarViewState.anchorDate || calFormatDateIso(new Date());
 
-  document.getElementById('cal-modal-title').textContent = item ? 'Edit Calendar Event' : 'Add Calendar Event';
+  document.getElementById('cal-modal-title').textContent = item ? 'Edit Plan Item' : 'Add to Marketing Plan';
   document.getElementById('cal-edit-id').value = item ? item.id : '';
   document.getElementById('cal-input-title').value = item ? (item.title || '') : '';
   document.getElementById('cal-input-category').value = item ? (item.category || 'Campaign') : 'Campaign';
   document.getElementById('cal-input-status').value = item ? (item.status || 'Planned') : 'Planned';
+  const chEl = document.getElementById('cal-input-channel');
+  if (chEl) chEl.value = item ? (item.channel || '') : '';
   document.getElementById('cal-input-start-date').value = item ? (item.startDate || defaultDate) : defaultDate;
   document.getElementById('cal-input-end-date').value = item ? (item.endDate || item.startDate || defaultDate) : defaultDate;
   const allDay = item ? !!item.allDay : (presetHour === null);
@@ -23730,6 +23899,7 @@ function saveCalendarEventFromModal() {
   }
   const category = document.getElementById('cal-input-category')?.value || 'Campaign';
   const status = document.getElementById('cal-input-status')?.value || 'Planned';
+  const channel = (document.getElementById('cal-input-channel')?.value || '').trim();
   const startDate = document.getElementById('cal-input-start-date')?.value || calFormatDateIso(new Date());
   const rawEnd = document.getElementById('cal-input-end-date')?.value || startDate;
   const endDate = rawEnd < startDate ? startDate : rawEnd;
@@ -23742,7 +23912,7 @@ function saveCalendarEventFromModal() {
   if (editId) {
     const existing = calendarEventsState.items.find(ev => String(ev.id) === String(editId));
     if (existing) {
-      Object.assign(existing, { title, category, status, startDate, endDate, allDay, startTime, endTime, notes });
+      Object.assign(existing, { title, category, status, channel, startDate, endDate, allDay, startTime, endTime, notes });
     }
   } else {
     calendarEventsState.items.push({
@@ -23750,6 +23920,7 @@ function saveCalendarEventFromModal() {
       title,
       category,
       status,
+      channel,
       startDate,
       endDate,
       allDay,
@@ -23761,6 +23932,8 @@ function saveCalendarEventFromModal() {
   persistCalendarEventsLocal();
   closeCalendarEventModal();
   renderCalendarView();
+  if (typeof renderTimelineView === 'function') renderTimelineView();
+  if (typeof renderHomeOverview === 'function') renderHomeOverview();
 }
 
 function deleteCalendarEventFromModal() {
@@ -23770,6 +23943,8 @@ function deleteCalendarEventFromModal() {
   persistCalendarEventsLocal();
   closeCalendarEventModal();
   renderCalendarView();
+  if (typeof renderTimelineView === 'function') renderTimelineView();
+  if (typeof renderHomeOverview === 'function') renderHomeOverview();
 }
 
 function getFilteredCalendarEvents() {
@@ -23779,7 +23954,10 @@ function getFilteredCalendarEvents() {
   return items.filter(ev => {
     if (cat !== 'All' && ev.category !== cat) return false;
     if (!q) return true;
-    return String(ev.title || '').toLowerCase().includes(q) || String(ev.notes || '').toLowerCase().includes(q) || String(ev.category || '').toLowerCase().includes(q);
+    return String(ev.title || '').toLowerCase().includes(q)
+      || String(ev.notes || '').toLowerCase().includes(q)
+      || String(ev.channel || '').toLowerCase().includes(q)
+      || String(ev.category || '').toLowerCase().includes(q);
   });
 }
 
@@ -23994,6 +24172,15 @@ function renderCalendarView() {
       `);
     }
 
+    const ymPrefix = `${yr}-${String(mIdx + 1).padStart(2, '0')}`;
+    const monthAgendaItems = filtered
+      .filter(ev => {
+        const s = ev.startDate || '';
+        const e = ev.endDate || s;
+        return s.startsWith(ymPrefix) || e.startsWith(ymPrefix) || (s <= `${ymPrefix}-01` && e >= `${ymPrefix}-28`);
+      })
+      .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+
     bodyHtml = `
       <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
         <div class="grid grid-cols-7 border-b border-slate-200/80 bg-[#fbfcfd]">
@@ -24002,6 +24189,33 @@ function renderCalendarView() {
         <div class="grid grid-cols-7 border-l border-t border-transparent">
           ${cellsHtml.join('')}
         </div>
+      </div>
+
+      <!-- Mobile Month Schedule Agenda -->
+      <div class="sm:hidden rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-900">${escHomeHtml(monthNames[mIdx])} Schedule</span>
+          <span class="text-[11px] text-slate-400 tabular-nums">${monthAgendaItems.length} item${monthAgendaItems.length === 1 ? '' : 's'}</span>
+        </div>
+        ${monthAgendaItems.length ? `
+          <div class="divide-y divide-slate-100">
+            ${monthAgendaItems.map(ev => {
+              const st = getCalendarCategoryStyle(ev.category);
+              return `
+                <button type="button" onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 transition-colors">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0 ${st.dot}"></span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(ev.title)}</div>
+                      <div class="text-[11px] text-slate-400 tabular-nums">${escHomeHtml(ev.startDate)}${ev.endDate && ev.endDate !== ev.startDate ? ` → ${escHomeHtml(ev.endDate)}` : ''}${ev.channel ? ` · ${escHomeHtml(ev.channel)}` : ''}</div>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${st.badge}">${escHomeHtml(ev.category)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="p-6 text-center text-xs text-slate-400">No items scheduled in ${escHomeHtml(monthNames[mIdx])}.</div>`}
       </div>
     `;
   } else if (mode === 'week') {
@@ -30538,18 +30752,18 @@ function renderSocialView() {
     <!-- 5 KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Total Impressions</span>
-          ${paidSharePct > 0 ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">${paidSharePct.toFixed(0)}% paid</span>` : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Organic</span>`}
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Total Impressions</span>
+          ${paidSharePct > 0 ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-sky-50 text-sky-700 tabular-nums">${paidSharePct.toFixed(0)}% paid</span>` : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-50 text-emerald-700">Organic</span>`}
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.impressions).toLocaleString('en-US')}</div>
         <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${Math.round(totals.impressionsOrganic).toLocaleString('en-US')} organic</div>
       </div>
 
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Unique Reached</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">${uniqueRatio > 0 ? `${uniqueRatio.toFixed(0)}%` : 'Organic'}</span>
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Unique Reached</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-slate-100 text-slate-600 tabular-nums">${uniqueRatio > 0 ? `${uniqueRatio.toFixed(0)}%` : 'Organic'}</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totals.uniqueImpressions).toLocaleString('en-US')}</div>
         <div class="text-[11px] text-slate-400 mt-1 truncate">Sum of unique organic views</div>
@@ -30557,18 +30771,18 @@ function renderSocialView() {
 
       ${organicPosts.length ? `
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-slate-500">Organic Posts</span>
-            ${sponsoredPosts.length ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 tabular-nums">+${sponsoredPosts.length} paid</span>` : `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>`}
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-xs font-medium text-slate-500 truncate">Organic Posts</span>
+            ${sponsoredPosts.length ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-amber-50 text-amber-700 tabular-nums">+${sponsoredPosts.length} paid</span>` : `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>`}
           </div>
           <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${organicPosts.length}</div>
           <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">Avg ${avgViewsPerPost.toLocaleString('en-US')} views / post</div>
         </div>
       ` : `
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-slate-500">Peak Day</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">${peakDay ? peakDay.date.slice(5) : '—'}</span>
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-xs font-medium text-slate-500 truncate">Peak Day</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-slate-100 text-slate-600 tabular-nums">${peakDay ? peakDay.date.slice(5) : '—'}</span>
           </div>
           <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${peakDay ? Math.round(peakDay.impressions).toLocaleString('en-US') : '0'}</div>
           <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${peakDay ? `${peakDay.clicks} clicks · ${peakDay.reactions} likes` : 'No peak yet'}</div>
@@ -30576,9 +30790,9 @@ function renderSocialView() {
       `}
 
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500">Actions</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 tabular-nums">${ctrPct.toFixed(1)}% CTR</span>
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-xs font-medium text-slate-500 truncate">Actions</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-indigo-50 text-indigo-700 tabular-nums">${ctrPct.toFixed(1)}% CTR</span>
         </div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1.5">${Math.round(totalEngagements).toLocaleString('en-US')}</div>
         <div class="text-[11px] text-slate-400 mt-1 truncate tabular-nums">${Math.round(totals.clicks).toLocaleString('en-US')} clicks · ${Math.round(totals.reactions).toLocaleString('en-US')} likes · ${totals.comments} cmts</div>
@@ -31575,5 +31789,387 @@ async function generateSocialAiFindings() {
     socialAiFindingsLoading = false;
     renderSocialView();
   }
+}
+
+// === CLEAN SHAREABLE EXPORTS: SOCIAL REPORT PDF, MARKETING PLAN PDF, AND .ICS ===
+function exportSocialPdfReport() {
+  const profile = typeof getActiveSocialProfile === 'function' ? getActiveSocialProfile() : null;
+  const allDaily = Array.isArray(profile?.daily) ? profile.daily : [];
+  const allPosts = Array.isArray(profile?.posts) ? profile.posts : [];
+  if (!profile || (!allDaily.length && !allPosts.length)) {
+    if (typeof showToast === 'function') showToast('Upload a social export first to generate a PDF report.', 'info');
+    return;
+  }
+
+  const activeYr = String(budgetYear || '2026');
+  const latestDateStr = allDaily.length ? allDaily[allDaily.length - 1].date : `${activeYr}-12-31`;
+  const latestDate = new Date(`${latestDateStr}T00:00:00`);
+  let daily = allDaily;
+  let posts = allPosts;
+  if (socialViewUi.range === '30d') {
+    const cutoff = new Date(latestDate.getTime() - 29 * 86400000);
+    daily = allDaily.filter(r => new Date(`${r.date}T00:00:00`) >= cutoff);
+    posts = allPosts.filter(p => !p.date || new Date(`${p.date}T00:00:00`) >= cutoff);
+  } else if (socialViewUi.range === '90d') {
+    const cutoff = new Date(latestDate.getTime() - 89 * 86400000);
+    daily = allDaily.filter(r => new Date(`${r.date}T00:00:00`) >= cutoff);
+    posts = allPosts.filter(p => !p.date || new Date(`${p.date}T00:00:00`) >= cutoff);
+  } else if (socialViewUi.range === 'year') {
+    daily = allDaily.filter(r => r.date.startsWith(`${activeYr}-`));
+    posts = allPosts.filter(p => !p.date || p.date.startsWith(`${activeYr}-`));
+  }
+
+  const organicPosts = posts.filter(p => (p.distribution || 'Organic') !== 'Sponsored');
+  const sponsoredPosts = posts.filter(p => p.distribution === 'Sponsored');
+
+  const totals = daily.reduce((acc, r) => {
+    acc.impressions += r.impressions || 0;
+    acc.impressionsOrganic += r.impressionsOrganic || 0;
+    acc.impressionsSponsored += r.impressionsSponsored || 0;
+    acc.uniqueImpressions += r.uniqueImpressions || 0;
+    acc.clicks += r.clicks || 0;
+    acc.clicksOrganic += r.clicksOrganic || 0;
+    acc.clicksSponsored += r.clicksSponsored || 0;
+    acc.reactions += r.reactions || 0;
+    acc.reactionsOrganic += r.reactionsOrganic || 0;
+    acc.comments += r.comments || 0;
+    acc.reposts += r.reposts || 0;
+    return acc;
+  }, { impressions: 0, impressionsOrganic: 0, impressionsSponsored: 0, uniqueImpressions: 0, clicks: 0, clicksOrganic: 0, clicksSponsored: 0, reactions: 0, reactionsOrganic: 0, comments: 0, reposts: 0 });
+
+  const totalEng = totals.clicks + totals.reactions + totals.comments + totals.reposts;
+  const orgEng = totals.clicksOrganic + totals.reactionsOrganic + totals.comments + totals.reposts;
+  const engRate = totals.impressions > 0 ? ((totalEng / totals.impressions) * 100).toFixed(1) : '0.0';
+  const orgEngRate = totals.impressionsOrganic > 0 ? ((orgEng / totals.impressionsOrganic) * 100).toFixed(1) : engRate;
+  const paidShare = totals.impressions > 0 ? ((totals.impressionsSponsored / totals.impressions) * 100).toFixed(0) : '0';
+  const avgViewsPost = organicPosts.length ? Math.round(organicPosts.reduce((a, p) => a + (p.impressions || 0), 0) / organicPosts.length) : 0;
+
+  // Monthly table
+  const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const mMap = new Map();
+  daily.forEach(r => {
+    const ym = r.date.slice(0, 7);
+    if (!mMap.has(ym)) mMap.set(ym, { ym, label: monthsShort[Number(ym.slice(5, 7)) - 1] || ym, org: 0, spon: 0, tot: 0, clicks: 0, likes: 0, eng: 0, posts: 0 });
+    const m = mMap.get(ym);
+    m.org += r.impressionsOrganic || 0;
+    m.spon += r.impressionsSponsored || 0;
+    m.tot += r.impressions || 0;
+    m.clicks += r.clicks || 0;
+    m.likes += r.reactions || 0;
+    m.eng += (r.clicks || 0) + (r.reactions || 0) + (r.comments || 0) + (r.reposts || 0);
+  });
+  organicPosts.forEach(p => {
+    if (!p.date) return;
+    const ym = p.date.slice(0, 7);
+    if (mMap.has(ym)) mMap.get(ym).posts += 1;
+  });
+  const monthly = Array.from(mMap.values()).sort((a, b) => a.ym.localeCompare(b.ym));
+  const maxMonthTot = Math.max(...monthly.map(m => m.tot), 1);
+
+  // Format & Topic stats
+  const fmtMap = new Map();
+  const topMap = new Map();
+  organicPosts.forEach(p => {
+    const fn = normalizeSocialFormat(p.format || p.type || '');
+    const tn = p.topic || classifySocialPostTopic(p.title);
+    if (!fmtMap.has(fn)) fmtMap.set(fn, { name: fn, count: 0, imp: 0, clicks: 0, likes: 0, eng: 0 });
+    const f = fmtMap.get(fn);
+    f.count += 1; f.imp += p.impressions || 0; f.clicks += p.clicks || 0; f.likes += p.reactions || 0;
+    f.eng += (p.clicks || 0) + (p.reactions || 0) + (p.comments || 0) + (p.reposts || 0);
+    if (!topMap.has(tn)) topMap.set(tn, { name: tn, count: 0, imp: 0 });
+    const t = topMap.get(tn);
+    t.count += 1; t.imp += p.impressions || 0;
+  });
+  const formats = Array.from(fmtMap.values()).map(f => ({
+    ...f,
+    avgImp: Math.round(f.imp / f.count),
+    avgClicks: (f.clicks / f.count).toFixed(1),
+    avgLikes: (f.likes / f.count).toFixed(1),
+    engRate: f.imp > 0 ? ((f.eng / f.imp) * 100).toFixed(1) : '0.0'
+  })).sort((a, b) => b.count - a.count);
+  const topics = Array.from(topMap.values()).map(t => ({ ...t, avgImp: Math.round(t.imp / t.count) })).sort((a, b) => b.avgImp - a.avgImp);
+
+  const dowBuckets = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(lbl => ({ lbl, sum: 0, n: 0 }));
+  daily.forEach(r => {
+    const idx = (new Date(`${r.date}T00:00:00`).getDay() + 6) % 7;
+    dowBuckets[idx].sum += r.impressionsOrganic || r.impressions || 0;
+    dowBuckets[idx].n += 1;
+  });
+  const bestDow = dowBuckets.map(b => ({ lbl: b.lbl, avgImp: b.n ? Math.round(b.sum / b.n) : 0 })).reduce((a, b) => (b.avgImp > a.avgImp ? b : a), { lbl: 'Mon', avgImp: 0 });
+  const findings = Array.isArray(profile.aiFindings) && profile.aiFindings.length
+    ? profile.aiFindings
+    : computeSocialFindings(profile, daily, organicPosts, totals, bestDow, { sponsoredPosts, formatStats: formats, topicStats: topics });
+
+  const topPosts = [...organicPosts].sort((a, b) => (b.impressions || 0) - (a.impressions || 0)).slice(0, 15);
+  const companyTitle = (workspaceSettings?.companyName || '').trim();
+  const dateRangeText = daily.length ? `${daily[0].date} — ${daily[daily.length - 1].date}` : activeYr;
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>${esc(companyTitle ? `${companyTitle} · ` : '')}${esc(profile.name)} Report</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm 14mm 14mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; font-size: 11px; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .header { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 1.5px solid #0f172a; margin-bottom: 14px; }
+  .title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .sub { font-size: 10.5px; color: #64748b; margin-top: 3px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+  .kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; background: #f8fafc; }
+  .kpi-l { font-size: 9.5px; color: #64748b; font-weight: 600; }
+  .kpi-v { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi-s { font-size: 9px; color: #64748b; margin-top: 2px; }
+  h2 { font-size: 12px; font-weight: 700; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  th { font-size: 9.5px; color: #64748b; font-weight: 600; background: #f8fafc; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-bg { height: 7px; background: #e2e8f0; border-radius: 4px; overflow: hidden; display: flex; }
+  .bar-org { background: #1e3a5f; height: 100%; }
+  .bar-spon { background: #93c5fd; height: 100%; }
+  .findings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .f-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; break-inside: avoid; }
+  .f-tag { display: inline-block; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 99px; background: #f1f5f9; color: #334155; margin-bottom: 3px; }
+  .f-title { font-weight: 700; font-size: 10.5px; margin-bottom: 3px; }
+  .f-body { font-size: 9.5px; color: #475569; margin: 0; }
+  .pill { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: 9px; font-weight: 600; background: #eff6ff; color: #1d4ed8; }
+  .foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 9px; color: #64748b; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">${esc(companyTitle ? `${companyTitle} — ` : '')}${esc(profile.name)} Performance Analysis</h1>
+      <div class="sub">${esc(dateRangeText)} · ${daily.length} days · ${organicPosts.length} organic posts${sponsoredPosts.length ? ` · ${sponsoredPosts.length} sponsored` : ''}</div>
+    </div>
+    <div class="sub">Generated ${new Date().toISOString().slice(0, 10)}</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">Total Impressions</div><div class="kpi-v">${Math.round(totals.impressions).toLocaleString('en-US')}</div><div class="kpi-s">${Math.round(totals.impressionsOrganic).toLocaleString('en-US')} organic (${paidShare}% paid)</div></div>
+    <div class="kpi"><div class="kpi-l">Unique Reached</div><div class="kpi-v">${Math.round(totals.uniqueImpressions).toLocaleString('en-US')}</div><div class="kpi-s">Unique organic views</div></div>
+    <div class="kpi"><div class="kpi-l">Organic Posts</div><div class="kpi-v">${organicPosts.length}</div><div class="kpi-s">Avg ${avgViewsPost.toLocaleString('en-US')} views/post</div></div>
+    <div class="kpi"><div class="kpi-l">Total Actions</div><div class="kpi-v">${Math.round(totalEng).toLocaleString('en-US')}</div><div class="kpi-s">${Math.round(totals.clicks).toLocaleString('en-US')} clicks · ${Math.round(totals.reactions).toLocaleString('en-US')} likes</div></div>
+    <div class="kpi"><div class="kpi-l">Engagement Rate</div><div class="kpi-v">${engRate}%</div><div class="kpi-s">Organic: ${orgEngRate}%</div></div>
+  </div>
+
+  <h2>Reach Month by Month (Organic vs Sponsored)</h2>
+  <table>
+    <thead><tr><th>Month</th><th class="num">Posts</th><th class="num">Organic</th><th class="num">Sponsored</th><th class="num">Total</th><th class="num">Eng. Rate</th><th style="width:28%">Distribution</th></tr></thead>
+    <tbody>
+      ${monthly.map(m => {
+        const orgW = (m.org / maxMonthTot) * 100;
+        const sponW = (m.spon / maxMonthTot) * 100;
+        const er = m.tot > 0 ? ((m.eng / m.tot) * 100).toFixed(1) : '0.0';
+        return `<tr><td><strong>${esc(m.label)}</strong></td><td class="num">${m.posts}</td><td class="num">${Math.round(m.org).toLocaleString('en-US')}</td><td class="num">${Math.round(m.spon).toLocaleString('en-US')}</td><td class="num"><strong>${Math.round(m.tot).toLocaleString('en-US')}</strong></td><td class="num">${er}%</td><td><div class="bar-bg"><div class="bar-org" style="width:${orgW.toFixed(1)}%"></div><div class="bar-spon" style="width:${sponW.toFixed(1)}%"></div></div></td></tr>`;
+      }).join('')}
+    </tbody>
+  </table>
+
+  ${(formats.length || topics.length) ? `
+    <div class="two-col">
+      <div>
+        <h2>Media Format (Avg. per Organic Post)</h2>
+        <table>
+          <thead><tr><th>Format</th><th class="num">Posts</th><th class="num">Views</th><th class="num">Clicks</th><th class="num">Likes</th><th class="num">Eng.</th></tr></thead>
+          <tbody>${formats.map(f => `<tr><td><strong>${esc(f.name)}</strong></td><td class="num">${f.count}</td><td class="num">${f.avgImp.toLocaleString('en-US')}</td><td class="num">${f.avgClicks}</td><td class="num">${f.avgLikes}</td><td class="num">${f.engRate}%</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <div>
+        <h2>Topic Performance (Avg. Views)</h2>
+        <table>
+          <thead><tr><th>Topic</th><th class="num">Posts</th><th class="num">Avg. Views</th></tr></thead>
+          <tbody>${topics.map(t => `<tr><td><strong>${esc(t.name)}</strong></td><td class="num">${t.count}</td><td class="num"><strong>${t.avgImp.toLocaleString('en-US')}</strong></td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+  ` : ''}
+
+  <h2>Findings &amp; Recommendations</h2>
+  <div class="findings">
+    ${findings.slice(0, 6).map(f => `<div class="f-card"><span class="f-tag">${esc(f.tag || 'Insight')}</span><div class="f-title">${esc(f.title)}</div><p class="f-body">${esc(f.body)}</p></div>`).join('')}
+  </div>
+
+  ${topPosts.length ? `
+    <div class="page-break"></div>
+    <h2>Top Organic Posts</h2>
+    <table>
+      <thead><tr><th>Date</th><th>Post</th><th>Format</th><th>Topic</th><th class="num">Views</th><th class="num">Clicks</th><th class="num">Likes</th><th class="num">Eng.</th></tr></thead>
+      <tbody>
+        ${topPosts.map(p => `<tr><td style="white-space:nowrap">${esc(p.date || '—')}</td><td>${esc(String(p.title || '').slice(0, 95))}</td><td><span class="pill">${esc(normalizeSocialFormat(p.format || p.type || ''))}</span></td><td style="white-space:nowrap">${esc(p.topic || classifySocialPostTopic(p.title))}</td><td class="num"><strong>${Math.round(p.impressions).toLocaleString('en-US')}</strong></td><td class="num">${Math.round(p.clicks).toLocaleString('en-US')}</td><td class="num">${Math.round(p.reactions).toLocaleString('en-US')}</td><td class="num">${Number(p.engRate || 0).toFixed(1)}%</td></tr>`).join('')}
+      </tbody>
+    </table>
+  ` : ''}
+
+  <div class="foot">Methodology: Daily reach, clicks, reactions, comments &amp; reposts are summed from daily metrics. Engagement rate = (clicks + reactions + comments + reposts) / impressions. Post analysis excludes Total summary rows and separates Sponsored distribution.</div>
+</body>
+</html>`;
+
+  const w = window.open('', '_blank', 'width=960,height=900');
+  if (!w) {
+    if (typeof showToast === 'function') showToast('Please allow pop-ups to print or save the PDF report.', 'error');
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 350);
+}
+
+function exportMarketingPlanPdf() {
+  const yr = String(budgetYear || timelineState?.year || '2026');
+  const items = [];
+  if (Array.isArray(calendarEventsState?.items)) {
+    calendarEventsState.items.forEach(ev => {
+      if (!ev || !ev.startDate) return;
+      items.push({
+        date: ev.startDate,
+        endDate: ev.endDate || ev.startDate,
+        title: ev.title || 'Untitled',
+        category: ev.category || 'Campaign',
+        channel: ev.channel || '—',
+        status: ev.status || 'Planned',
+        notes: ev.notes || ''
+      });
+    });
+  }
+  if (typeof eventsRows !== 'undefined' && Array.isArray(eventsRows)) {
+    eventsRows.forEach(ev => {
+      const iso = String(ev.time || '').slice(0, 10);
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+      if (items.some(i => i.title.toLowerCase() === String(ev.name || '').toLowerCase() && i.date === iso)) return;
+      items.push({ date: iso, endDate: iso, title: ev.name || 'Event', category: 'Event', channel: ev.location || '—', status: ev.status || 'Planned', notes: '' });
+    });
+  }
+  if (typeof globalTimelineMilestones !== 'undefined' && Array.isArray(globalTimelineMilestones)) {
+    globalTimelineMilestones.forEach(ms => {
+      if (!ms?.date) return;
+      items.push({ date: ms.date, endDate: ms.date, title: ms.title || 'Milestone', category: 'Milestone', channel: ms.kind || 'Launch', status: ms.done ? 'Completed' : 'Planned', notes: '' });
+    });
+  }
+
+  const yrItems = items.filter(i => i.date.startsWith(`${yr}-`) || i.endDate.startsWith(`${yr}-`)).sort((a, b) => a.date.localeCompare(b.date));
+  const list = yrItems.length ? yrItems : items.sort((a, b) => a.date.localeCompare(b.date));
+  if (!list.length) {
+    if (typeof showToast === 'function') showToast('Add items to your Calendar or Timeline first to export a plan.', 'info');
+    return;
+  }
+
+  const counts = { Campaign: 0, Event: 0, Content: 0, Milestone: 0 };
+  list.forEach(i => { if (counts[i.category] !== undefined) counts[i.category] += 1; });
+  const companyTitle = (workspaceSettings?.companyName || '').trim();
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const badgeColor = (c) => c === 'Campaign' ? '#eef2ff;color:#4338ca' : (c === 'Event' ? '#fffbeb;color:#b45309' : (c === 'Content' ? '#ecfdf5;color:#047857' : '#f0f9ff;color:#0369a1'));
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>${esc(companyTitle ? `${companyTitle} · ` : '')}Marketing & Content Plan ${esc(yr)}</title>
+<style>
+  @page { size: A4 landscape; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; font-size: 11px; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .header { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 1.5px solid #0f172a; margin-bottom: 14px; }
+  .title { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+  .sub { font-size: 10.5px; color: #64748b; margin-top: 3px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 12px; background: #f8fafc; }
+  .kpi-l { font-size: 9.5px; color: #64748b; font-weight: 600; }
+  .kpi-v { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+  th { font-size: 9.5px; color: #64748b; font-weight: 600; background: #f8fafc; text-transform: uppercase; letter-spacing: 0.03em; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 9.5px; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">${esc(companyTitle ? `${companyTitle} — ` : '')}Marketing &amp; Content Plan (${esc(yr)})</h1>
+      <div class="sub">${list.length} scheduled item${list.length === 1 ? '' : 's'} across campaigns, events, content &amp; milestones</div>
+    </div>
+    <div class="sub">Updated ${new Date().toISOString().slice(0, 10)}</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">Campaigns</div><div class="kpi-v">${counts.Campaign}</div></div>
+    <div class="kpi"><div class="kpi-l">Events</div><div class="kpi-v">${counts.Event}</div></div>
+    <div class="kpi"><div class="kpi-l">Content Pieces</div><div class="kpi-v">${counts.Content}</div></div>
+    <div class="kpi"><div class="kpi-l">Milestones</div><div class="kpi-v">${counts.Milestone}</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th style="width:15%">Dates</th><th style="width:11%">Category</th><th style="width:26%">Activity / Deliverable</th><th style="width:14%">Channel / Location</th><th style="width:10%">Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      ${list.map(i => `<tr><td style="white-space:nowrap;font-variant-numeric:tabular-nums">${esc(i.date)}${i.endDate && i.endDate !== i.date ? ` → ${esc(i.endDate)}` : ''}</td><td><span class="pill" style="background:${badgeColor(i.category)}">${esc(i.category)}</span></td><td><strong>${esc(i.title)}</strong></td><td>${esc(i.channel || '—')}</td><td>${esc(i.status)}</td><td style="color:#475569">${esc(i.notes || '')}</td></tr>`).join('')}
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+  const w = window.open('', '_blank', 'width=1050,height=780');
+  if (!w) {
+    if (typeof showToast === 'function') showToast('Please allow pop-ups to print or save the plan PDF.', 'error');
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 350);
+}
+
+function exportCalendarIcs() {
+  const items = Array.isArray(calendarEventsState?.items) ? calendarEventsState.items : [];
+  if (!items.length) {
+    if (typeof showToast === 'function') showToast('No calendar events to export.', 'info');
+    return;
+  }
+  const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const toYmd = (iso) => String(iso || '').replace(/-/g, '').slice(0, 8);
+  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Marketing Calendar//EN',
+    'CALSCALE:GREGORIAN'
+  ];
+  items.forEach(ev => {
+    if (!ev.startDate) return;
+    const endD = calParseDateIso(ev.endDate || ev.startDate);
+    endD.setDate(endD.getDate() + 1);
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:${escIcs(ev.id)}@marketing-plan`);
+    lines.push(`DTSTAMP:${nowStamp}`);
+    if (ev.allDay) {
+      lines.push(`DTSTART;VALUE=DATE:${toYmd(ev.startDate)}`);
+      lines.push(`DTEND;VALUE=DATE:${toYmd(calFormatDateIso(endD))}`);
+    } else {
+      const st = String(ev.startTime || '09:00').replace(':', '') + '00';
+      const et = String(ev.endTime || '10:00').replace(':', '') + '00';
+      lines.push(`DTSTART:${toYmd(ev.startDate)}T${st}`);
+      lines.push(`DTEND:${toYmd(ev.endDate || ev.startDate)}T${et}`);
+    }
+    lines.push(`SUMMARY:${escIcs(`[${ev.category || 'Plan'}] ${ev.title || 'Untitled'}`)}`);
+    const descParts = [ev.channel ? `Channel: ${ev.channel}` : '', ev.status ? `Status: ${ev.status}` : '', ev.notes || ''].filter(Boolean);
+    if (descParts.length) lines.push(`DESCRIPTION:${escIcs(descParts.join(' | '))}`);
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `marketing-plan-${budgetYear || '2026'}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+  if (typeof showToast === 'function') showToast(`Downloaded ${items.length} events as .ics`, 'success');
 }
 
