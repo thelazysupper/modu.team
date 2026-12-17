@@ -32555,14 +32555,73 @@ function parseAdDate(val) {
   return '';
 }
 
+function decodeTextBufferSmart(buf) {
+  const bytes = new Uint8Array(buf);
+  if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+    return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+    return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  }
+  // Heuristic: many null bytes in first 200 bytes indicates UTF-16LE without BOM
+  let nulls = 0;
+  const checkLen = Math.min(bytes.length, 200);
+  for (let i = 0; i < checkLen; i++) if (bytes[i] === 0) nulls++;
+  if (checkLen > 20 && nulls > checkLen * 0.25) {
+    return new TextDecoder('utf-16le').decode(bytes);
+  }
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+function parseAdDelimitedText(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const lines = clean.split(/\r?\n/);
+  // Scan up to 25 non-empty lines to detect delimiter (skips 1–6 preamble rows in Google Ads & LinkedIn Campaign Manager)
+  const sampleLines = lines.filter(l => l.trim()).slice(0, 25);
+  const sample = sampleLines.join('\n');
+  const tabCount = (sample.match(/\t/g) || []).length;
+  const semiCount = (sample.match(/;/g) || []).length;
+  const commaCount = (sample.match(/,/g) || []).length;
+  const delim = tabCount >= Math.max(commaCount, semiCount) && tabCount > 0
+    ? '\t'
+    : (semiCount > commaCount ? ';' : ',');
+
+  const rows = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const cells = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delim && !inQuotes) {
+        cells.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    cells.push(cur.trim());
+    rows.push(cells);
+  }
+  return rows;
+}
+
 function extractAdExportFromMatrix(matrix) {
   if (!Array.isArray(matrix) || matrix.length < 2) return { daily: [], campaigns: [], detectedCurrency: '' };
 
-  // Find real header row (Google Ads / LinkedIn Campaign Manager / Meta Ads often have 1–6 preamble rows)
+  // Find real header row (Google Ads / LinkedIn Campaign Manager / Meta Ads often have 1–10 preamble rows)
   let headerIdx = -1;
-  for (let i = 0; i < Math.min(matrix.length, 20); i++) {
+  for (let i = 0; i < Math.min(matrix.length, 30); i++) {
     const row = (matrix[i] || []).map(c => String(c || '').trim().toLowerCase());
-    const hits = row.filter(c => /day|date|reporting starts|start date|month|campaign|ad set|ad group|spend|cost|amount spent|impressions|clicks|conversions|results|leads|ctr|cpc/.test(c)).length;
+    const hits = row.filter(c => /day|date|reporting starts|start date|month|campaign|ad set|ad group|spend|cost|amount spent|total spent|impressions|clicks|conversions|results|leads|ctr|cpc/.test(c)).length;
     if (hits >= 3) { headerIdx = i; break; }
   }
   if (headerIdx < 0) return { daily: [], campaigns: [], detectedCurrency: '' };
@@ -32570,19 +32629,21 @@ function extractAdExportFromMatrix(matrix) {
   const headers = (matrix[headerIdx] || []).map(c => String(c || '').trim().toLowerCase());
   const findCol = (patterns) => headers.findIndex(h => patterns.some(p => p.test(h)));
 
-  const cDate = findCol([/^day$/, /^date$/, /reporting starts/, /start date/, /^week$/, /^month$/, /dato/, /dag/]);
-  const cCamp = findCol([/^campaign$/, /campaign name/, /kampanje/, /ad set name/, /ad group/, /ad name/]);
+  const cDate = findCol([/^day$/, /^date$/, /reporting starts/, /^start date/, /^week$/, /^month$/, /dato/, /dag/]);
+  const cCamp = findCol([/^campaign name$/, /^campaign$/, /campaign group name/, /kampanje/, /ad set name/, /ad group/, /ad name/]);
   const cType = findCol([/campaign type/, /ad format/, /format/, /channel type/, /network/, /placement/]);
-  const cObj = findCol([/objective/, /goal/, /buying type/, /campaign group/]);
+  const cObj = findCol([/campaign objective/, /objective/, /goal/, /buying type/, /campaign group/]);
   const cStatus = findCol([/campaign status/, /^status$/, /delivery/]);
-  const cSpend = findCol([/amount spent/, /^cost$/, /^spend$/, /total spent/, /^cost \(/, /kostnad/, /beløp/, /forbruk/]);
+  const cCur = findCol([/^currency$/, /currency code/]);
+  const cSpend = findCol([/amount spent/, /^total spent/, /^cost$/, /^spend$/, /^cost \(/, /total spend/, /kostnad/, /beløp/, /forbruk/]);
   const cImp = findCol([/^impressions$/, /impressions/, /visninger/]);
   const cReach = findCol([/^reach$/, /unique impressions/, /rekkevidde/]);
-  const cClicks = findCol([/link clicks/, /^clicks$/, /clicks \(all\)/, /klikk/]);
-  const cConv = findCol([/^conversions$/, /^results$/, /^leads$/, /website leads/, /on-facebook leads/, /key events/, /konverteringer/]);
-  const cVal = findCol([/conv\. value/, /conversion value/, /purchase.*value/, /revenue/, /return/, /pipeline/, /verdi/]);
+  const cClicks = findCol([/^clicks$/, /link clicks/, /clicks \(all\)/, /klikk/]);
+  const cConv = findCol([/^conversions$/, /^results$/, /^leads$/, /lead form completions/, /website leads/, /on-facebook leads/, /key events/, /konverteringer/]);
+  const cLeadsAlt = findCol([/^leads$/, /lead form completions/, /leads \(form\)/]);
+  const cVal = findCol([/conv\. value/, /conversion value/, /purchase.*value/, /total conversion value/, /revenue/, /return/, /pipeline/, /verdi/]);
 
-  const detectedCurrency = detectAdCurrencyFromHeaders(headers, matrix.slice(headerIdx + 1, headerIdx + 8));
+  let detectedCurrency = detectAdCurrencyFromHeaders(headers, matrix.slice(headerIdx + 1, headerIdx + 8));
 
   const dailyMap = new Map();
   const campMap = new Map();
@@ -32598,6 +32659,12 @@ function extractAdExportFromMatrix(matrix) {
       continue;
     }
 
+    if (!detectedCurrency && cCur >= 0) {
+      const curCell = String(line[cCur] || '').trim().toUpperCase();
+      if (curCell === 'NOK') detectedCurrency = 'kr';
+      else if (/^(USD|EUR|SEK|DKK|GBP)$/.test(curCell)) detectedCurrency = curCell;
+    }
+
     const rawDate = cDate >= 0 ? line[cDate] : '';
     const dateIso = rawDate !== '' ? parseAdDate(rawDate) : '';
     const campName = cCamp >= 0 ? String(line[cCamp] || '').trim() : '';
@@ -32609,7 +32676,9 @@ function extractAdExportFromMatrix(matrix) {
     const impressions = cImp >= 0 ? parseAdNum(line[cImp]) : 0;
     const reach = cReach >= 0 ? parseAdNum(line[cReach]) : 0;
     const clicks = cClicks >= 0 ? parseAdNum(line[cClicks]) : 0;
-    const conversions = cConv >= 0 ? parseAdNum(line[cConv]) : 0;
+    const convMain = cConv >= 0 ? parseAdNum(line[cConv]) : 0;
+    const convLeads = (cLeadsAlt >= 0 && cLeadsAlt !== cConv) ? parseAdNum(line[cLeadsAlt]) : 0;
+    const conversions = Math.max(convMain, convLeads);
     const convValue = cVal >= 0 ? parseAdNum(line[cVal]) : 0;
 
     if (spend === 0 && impressions === 0 && clicks === 0 && conversions === 0) continue;
@@ -32676,22 +32745,33 @@ async function ingestMarketingAnalysisFile(file) {
       if (!acc) return;
       maAccountsState.activeAccountId = acc.id;
     }
-    if (typeof showToast === 'function') showToast(`Reading ${file.name}...`, 'info');
-    await ensureSheetJsLoaded();
-    const buf = await file.arrayBuffer();
-    const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+    const fileName = file.name || 'ads-export';
+    const ext = fileName.split('.').pop()?.toLowerCase() || '';
+    if (typeof showToast === 'function') showToast(`Reading ${fileName}...`, 'info');
 
     let allDaily = [];
     let allCamps = [];
     let detectedCur = '';
 
-    for (const sheetName of wb.SheetNames) {
-      const sheet = wb.Sheets[sheetName];
-      const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+    if ((ext === 'xls' || ext === 'xlsx' || ext === 'xlsm' || ext === 'ods') && typeof window.XLSX !== 'undefined') {
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+      for (const sheetName of wb.SheetNames) {
+        const sheet = wb.Sheets[sheetName];
+        const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+        const res = extractAdExportFromMatrix(matrix);
+        if (res.daily.length) allDaily = allDaily.concat(res.daily);
+        if (res.campaigns.length) allCamps = allCamps.concat(res.campaigns);
+        if (!detectedCur && res.detectedCurrency) detectedCur = res.detectedCurrency;
+      }
+    } else {
+      const buf = await file.arrayBuffer();
+      const text = decodeTextBufferSmart(buf);
+      const matrix = parseAdDelimitedText(text);
       const res = extractAdExportFromMatrix(matrix);
-      if (res.daily.length) allDaily = allDaily.concat(res.daily);
-      if (res.campaigns.length) allCamps = allCamps.concat(res.campaigns);
-      if (!detectedCur && res.detectedCurrency) detectedCur = res.detectedCurrency;
+      allDaily = res.daily;
+      allCamps = res.campaigns;
+      detectedCur = res.detectedCurrency;
     }
 
     if (!allDaily.length && !allCamps.length) {
@@ -32699,7 +32779,7 @@ async function ingestMarketingAnalysisFile(file) {
       return;
     }
 
-    // Smart merge daily by date
+    // Smart merge daily by date (replaces overlapping dates from previous imports cleanly)
     const dMap = new Map((acc.daily || []).map(r => [r.date, r]));
     allDaily.forEach(r => dMap.set(r.date, r));
     acc.daily = Array.from(dMap.values()).sort((a, b) => a.date.localeCompare(b.date));
@@ -32710,7 +32790,7 @@ async function ingestMarketingAnalysisFile(file) {
     acc.campaigns = Array.from(cMap.values());
 
     if (detectedCur) acc.currency = detectedCur;
-    acc.lastFileName = file.name;
+    acc.lastFileName = fileName;
     acc.lastImportedAt = new Date().toISOString();
     acc.aiFindings = null;
     if (acc.campaigns.length) maViewUi.tableTab = 'campaigns';
