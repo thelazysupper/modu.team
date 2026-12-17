@@ -1697,7 +1697,8 @@ const UNIVERSAL_CHART_SCHEMAS = {
     { key: 'view', label: 'Chart Type', options: [['donut', 'Donut'], ['bar', 'Bar']] }
   ],
   'budget-compare': [
-    { key: 'period', label: 'Shown Period', options: [['full', 'Full Year'], ['h1', 'H1 (Jan–Jun)'], ['h2', 'H2 (Jul–Dec)'], ['quarterly', 'Quarterly']] },
+    { key: 'period', label: 'Shown Period', options: [['full', 'Full Year'], ['h1', 'H1 (Jan–Jun)'], ['h2', 'H2 (Jul–Dec)'], ['q1', 'Q1'], ['q2', 'Q2'], ['q3', 'Q3'], ['q4', 'Q4'], ['quarterly', 'Quarterly']] },
+    { key: 'series', label: 'Data Series', options: [['both', 'Planned vs Actual'], ['planned', 'Planned Only'], ['actual', 'Actual Only'], ['variance', 'Variance (Δ)']] },
     { key: 'view', label: 'Chart Type', options: [['bars', 'Bars'], ['line', 'Line'], ['cumulative', 'Cumulative']] }
   ],
   'budget-channel': [
@@ -1736,6 +1737,12 @@ function setUniversalChartOpt(chartId, key, val) {
     if (chartId === 'channels-right' && key === 'metric') channelsRightChartMode = val;
     renderChannelsView();
   } else if (chartId === 'budget-compare' || chartId === 'budget-channel') {
+    if (chartId === 'budget-compare' && key === 'period' && typeof budgetFilters === 'object') {
+      budgetFilters.period = val;
+    }
+    if (chartId === 'budget-compare' && key === 'series') {
+      budgetChartSeries = val;
+    }
     if (typeof renderBudgetView === 'function') renderBudgetView();
   } else if (chartId === 'leads-pie') {
     if (typeof renderLeadsView === 'function') renderLeadsView();
@@ -8268,6 +8275,126 @@ let budgetYear = '2026';
 let budgetSubView = 'summary';
 const budgetCurrency = 'kr';
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+let budgetFilters = {
+  period: 'full',
+  category: 'all',
+  channel: 'all',
+  status: 'all',
+  query: ''
+};
+let budgetChartSeries = 'both';
+let budgetPlanOverviewMode = 'channel';
+
+function getBudgetPeriodInfo(periodKey = budgetFilters.period) {
+  const key = String(periodKey || 'full');
+  if (key === 'h1') return { key, label: 'H1 (Jan–Jun)', shortLabel: 'H1', monthIndices: [0, 1, 2, 3, 4, 5], isQuarterly: false };
+  if (key === 'h2') return { key, label: 'H2 (Jul–Dec)', shortLabel: 'H2', monthIndices: [6, 7, 8, 9, 10, 11], isQuarterly: false };
+  if (key === 'q1') return { key, label: 'Q1 (Jan–Mar)', shortLabel: 'Q1', monthIndices: [0, 1, 2], isQuarterly: false };
+  if (key === 'q2') return { key, label: 'Q2 (Apr–Jun)', shortLabel: 'Q2', monthIndices: [3, 4, 5], isQuarterly: false };
+  if (key === 'q3') return { key, label: 'Q3 (Jul–Sep)', shortLabel: 'Q3', monthIndices: [6, 7, 8], isQuarterly: false };
+  if (key === 'q4') return { key, label: 'Q4 (Oct–Dec)', shortLabel: 'Q4', monthIndices: [9, 10, 11], isQuarterly: false };
+  if (key === 'quarterly') return { key, label: 'Quarterly (Q1–Q4)', shortLabel: 'Quarterly', monthIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], isQuarterly: true };
+  if (/^m(1[01]|[0-9])$/.test(key)) {
+    const idx = parseInt(key.slice(1), 10);
+    return { key, label: fullMonthNames[idx] || monthNames[idx], shortLabel: monthNames[idx], monthIndices: [idx], isQuarterly: false };
+  }
+  return { key: 'full', label: 'Full Year', shortLabel: 'Full Year', monthIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], isQuarterly: false };
+}
+
+function getBudgetChannelCategory(channelName) {
+  const found = (channelsList || []).find(c => String(c.name || '').toLowerCase() === String(channelName || '').toLowerCase());
+  return (found && found.type) ? found.type : 'Other';
+}
+
+function hasActiveBudgetFilters() {
+  return (
+    budgetFilters.period !== 'full' ||
+    budgetFilters.category !== 'all' ||
+    budgetFilters.channel !== 'all' ||
+    budgetFilters.status !== 'all' ||
+    Boolean((budgetFilters.query || '').trim())
+  );
+}
+
+function setBudgetFilter(key, val) {
+  if (!Object.prototype.hasOwnProperty.call(budgetFilters, key)) return;
+  budgetFilters[key] = val;
+  if (key === 'period' && universalChartConfigs['budget-compare']) {
+    universalChartConfigs['budget-compare'].period = val;
+  }
+  if (key === 'category' && budgetFilters.channel !== 'all') {
+    if (val !== 'all' && getBudgetChannelCategory(budgetFilters.channel) !== val) {
+      budgetFilters.channel = 'all';
+    }
+  }
+  renderBudgetView();
+}
+
+function resetBudgetFilters() {
+  budgetFilters = { period: 'full', category: 'all', channel: 'all', status: 'all', query: '' };
+  if (universalChartConfigs['budget-compare']) {
+    universalChartConfigs['budget-compare'].period = 'full';
+  }
+  renderBudgetView();
+}
+
+function toggleBudgetChannelFilter(channelName) {
+  budgetFilters.channel = budgetFilters.channel === channelName ? 'all' : channelName;
+  renderBudgetView();
+}
+
+function toggleBudgetPeriodFocus(periodKey) {
+  const next = budgetFilters.period === periodKey ? 'full' : periodKey;
+  setBudgetFilter('period', next);
+}
+
+function setBudgetChartSeries(series) {
+  const valid = ['both', 'planned', 'actual', 'variance'];
+  budgetChartSeries = valid.includes(series) ? series : 'both';
+  if (!universalChartConfigs['budget-compare']) universalChartConfigs['budget-compare'] = { period: budgetFilters.period, view: 'bars' };
+  universalChartConfigs['budget-compare'].series = budgetChartSeries;
+  renderBudgetView();
+}
+
+function setBudgetChartView(view) {
+  const valid = ['bars', 'line', 'cumulative'];
+  const next = valid.includes(view) ? view : 'bars';
+  if (!universalChartConfigs['budget-compare']) universalChartConfigs['budget-compare'] = { period: budgetFilters.period, view: next };
+  universalChartConfigs['budget-compare'].view = next;
+  renderBudgetView();
+}
+
+function setBudgetPieMetric(metric) {
+  const next = metric === 'actual' ? 'actual' : 'planned';
+  if (!universalChartConfigs['budget-channel']) universalChartConfigs['budget-channel'] = { metric: next };
+  universalChartConfigs['budget-channel'].metric = next;
+  renderBudgetView();
+}
+
+function setBudgetPlanOverviewMode(mode) {
+  const valid = ['channel', 'month', 'grid'];
+  budgetPlanOverviewMode = valid.includes(mode) ? mode : 'channel';
+  renderBudgetView();
+}
+
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function fmtBudgetCompact(v) {
+  const n = Number(v || 0);
+  const abs = Math.abs(n);
+  if (abs >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+  if (abs >= 1000) return `${Math.round(n / 1000)}k`;
+  return String(Math.round(n));
+}
 
 function ensureMonthlyCaps(year) {
   if (!budgetMonthlyCapByYear[year]) {
@@ -8294,6 +8421,11 @@ function setBudgetSubView(sv) {
     document.getElementById('budget-sub-' + v)?.classList.toggle('hidden', v !== sv);
   });
 
+  const filterBar = document.getElementById('budget-filter-bar');
+  if (filterBar) {
+    filterBar.classList.toggle('hidden', sv === 'total' || sv === 'hypothesis');
+  }
+
   document.querySelectorAll('.budget-flow-tab').forEach(btn => {
     const active = btn.getAttribute('data-budget-tab') === sv;
     btn.className = active
@@ -8305,7 +8437,7 @@ function setBudgetSubView(sv) {
     summary: {
       crumb: '',
       title: 'Budget',
-      desc: 'Summary of your marketing budget in NOK. Select any card below to open its detailed view.'
+      desc: 'Live overview of planned budgets vs. actual spend in NOK. Filter by period, category, channel, or status below.'
     },
     total: {
       crumb: 'Total Budget',
@@ -8687,72 +8819,290 @@ function deleteBudgetChannel(channel) {
   });
 }
 
-function renderBudgetView() {
-  const yearObj = budgetData[budgetYear] || {};
-  const channels = Object.keys(yearObj);
-  const caps = ensureMonthlyCaps(budgetYear);
-  const monthlyCapSum = caps.reduce((a, b) => a + b, 0);
-  const annualBudget = budgetTotalByYear[budgetYear] || monthlyCapSum || 0;
-  const annualInput = document.getElementById('budget-annual-total');
-  if (annualInput && document.activeElement !== annualInput) {
-    annualInput.value = annualBudget > 0 ? Math.round(annualBudget) : '';
+function syncBudgetFilterBarUi(allChannels, filteredChannels, periodInfo) {
+  const filterBar = document.getElementById('budget-filter-bar');
+  if (filterBar) {
+    filterBar.classList.toggle('hidden', budgetSubView === 'total' || budgetSubView === 'hypothesis');
   }
 
-  let totalPlanned = 0;
-  let totalActual = 0;
+  const periodSel = document.getElementById('budget-filter-period');
+  if (periodSel && periodSel.value !== budgetFilters.period) {
+    periodSel.value = budgetFilters.period;
+  }
+
+  const catSel = document.getElementById('budget-filter-category');
+  if (catSel) {
+    const categories = Array.from(new Set(allChannels.map(ch => getBudgetChannelCategory(ch)))).sort();
+    if (budgetFilters.category !== 'all' && !categories.includes(budgetFilters.category)) {
+      budgetFilters.category = 'all';
+    }
+    const catOpts = ['<option value="all">All Categories</option>']
+      .concat(categories.map(cat => `<option value="${escHtml(cat)}"${budgetFilters.category === cat ? ' selected' : ''}>${escHtml(cat)}</option>`))
+      .join('');
+    if (catSel.innerHTML !== catOpts) catSel.innerHTML = catOpts;
+    catSel.value = budgetFilters.category;
+  }
+
+  const chSel = document.getElementById('budget-filter-channel');
+  if (chSel) {
+    const visibleForChannelSelect = budgetFilters.category === 'all'
+      ? allChannels
+      : allChannels.filter(ch => getBudgetChannelCategory(ch) === budgetFilters.category);
+    if (budgetFilters.channel !== 'all' && !visibleForChannelSelect.includes(budgetFilters.channel)) {
+      budgetFilters.channel = 'all';
+    }
+    const chOpts = ['<option value="all">All Channels</option>']
+      .concat(visibleForChannelSelect.map(ch => `<option value="${escHtml(ch)}"${budgetFilters.channel === ch ? ' selected' : ''}>${escHtml(ch)}</option>`))
+      .join('');
+    if (chSel.innerHTML !== chOpts) chSel.innerHTML = chOpts;
+    chSel.value = budgetFilters.channel;
+  }
+
+  const statusSel = document.getElementById('budget-filter-status');
+  if (statusSel && statusSel.value !== budgetFilters.status) {
+    statusSel.value = budgetFilters.status;
+  }
+
+  const queryInput = document.getElementById('budget-filter-query');
+  if (queryInput && document.activeElement !== queryInput && queryInput.value !== budgetFilters.query) {
+    queryInput.value = budgetFilters.query;
+  }
+
+  const summaryEl = document.getElementById('budget-filter-summary');
+  const resetBtn = document.getElementById('budget-filter-reset-btn');
+  const active = hasActiveBudgetFilters();
+  if (resetBtn) resetBtn.classList.toggle('hidden', !active);
+  if (summaryEl) {
+    if (!allChannels.length) {
+      summaryEl.textContent = '';
+    } else if (active) {
+      summaryEl.textContent = `${filteredChannels.length} of ${allChannels.length} ch · ${periodInfo.shortLabel}`;
+    } else {
+      summaryEl.textContent = `${allChannels.length} channel${allChannels.length === 1 ? '' : 's'} · ${periodInfo.shortLabel}`;
+    }
+  }
+}
+
+function getFilteredBudgetContext() {
+  const yearObj = budgetData[budgetYear] || {};
+  const allChannels = Object.keys(yearObj);
+  const caps = ensureMonthlyCaps(budgetYear);
+  const monthlyCapSum = caps.reduce((a, b) => a + (Number(b) || 0), 0);
+  const annualBudget = Number(budgetTotalByYear[budgetYear]) || monthlyCapSum || 0;
+  const periodInfo = getBudgetPeriodInfo(budgetFilters.period);
+  const q = String(budgetFilters.query || '').trim().toLowerCase();
+
+  const channelStats = {};
+  allChannels.forEach(ch => {
+    const row = yearObj[ch] || { planned: Array(12).fill(0), actual: Array(12).fill(0) };
+    const plannedArr = Array.isArray(row.planned) ? row.planned.map(v => Number(v) || 0) : Array(12).fill(0);
+    const actualArr = Array.isArray(row.actual) ? row.actual.map(v => Number(v) || 0) : Array(12).fill(0);
+    let periodPlanned = 0;
+    let periodActual = 0;
+    periodInfo.monthIndices.forEach(m => {
+      periodPlanned += plannedArr[m] || 0;
+      periodActual += actualArr[m] || 0;
+    });
+    const yearPlanned = plannedArr.reduce((a, b) => a + b, 0);
+    const yearActual = actualArr.reduce((a, b) => a + b, 0);
+    channelStats[ch] = {
+      name: ch,
+      category: getBudgetChannelCategory(ch),
+      planned: plannedArr,
+      actual: actualArr,
+      periodPlanned,
+      periodActual,
+      periodVariance: periodActual - periodPlanned,
+      periodRemaining: periodPlanned - periodActual,
+      yearPlanned,
+      yearActual
+    };
+  });
+
+  const filteredChannels = allChannels.filter(ch => {
+    const st = channelStats[ch];
+    if (budgetFilters.category !== 'all' && st.category !== budgetFilters.category) return false;
+    if (budgetFilters.channel !== 'all' && ch !== budgetFilters.channel) return false;
+    if (q && !ch.toLowerCase().includes(q) && !st.category.toLowerCase().includes(q)) return false;
+    if (budgetFilters.status === 'planned' && st.periodPlanned <= 0) return false;
+    if (budgetFilters.status === 'has_actual' && st.periodActual <= 0) return false;
+    if (budgetFilters.status === 'over' && !(st.periodActual > st.periodPlanned && st.periodActual > 0)) return false;
+    if (budgetFilters.status === 'on_track' && !(st.periodPlanned > 0 && st.periodActual <= st.periodPlanned)) return false;
+    if (budgetFilters.status === 'unspent' && !(st.periodPlanned > 0 && st.periodActual === 0)) return false;
+    return true;
+  });
+
   const monthlyPlanned = Array(12).fill(0);
   const monthlyActual = Array(12).fill(0);
+  const allMonthlyPlanned = Array(12).fill(0);
+  const allMonthlyActual = Array(12).fill(0);
 
-  channels.forEach(ch => {
-    const row = yearObj[ch];
+  allChannels.forEach(ch => {
+    const st = channelStats[ch];
     for (let m = 0; m < 12; m++) {
-      totalPlanned += row.planned[m];
-      totalActual += row.actual[m];
-      monthlyPlanned[m] += row.planned[m];
-      monthlyActual[m] += row.actual[m];
+      allMonthlyPlanned[m] += st.planned[m];
+      allMonthlyActual[m] += st.actual[m];
     }
   });
 
-  const variance = totalActual - totalPlanned;
-  const varSign = variance > 0 ? '+' : '';
+  filteredChannels.forEach(ch => {
+    const st = channelStats[ch];
+    for (let m = 0; m < 12; m++) {
+      monthlyPlanned[m] += st.planned[m];
+      monthlyActual[m] += st.actual[m];
+    }
+  });
 
-  document.getElementById('budget-chart-year').textContent = budgetYear;
-  document.getElementById('budget-empty-title').textContent = `No budgets for ${budgetYear} yet`;
-  document.getElementById('b-sum-annual').textContent = `${Math.round(annualBudget).toLocaleString('en-US')} kr`;
-  if (annualBudget > 0) {
-    const unallocated = annualBudget - totalPlanned;
-    document.getElementById('b-sum-annual-sub').textContent = unallocated >= 0
-      ? `${Math.round(unallocated).toLocaleString('en-US')} kr unallocated`
-      : `${Math.round(Math.abs(unallocated)).toLocaleString('en-US')} kr over budget`;
-  } else {
-    document.getElementById('b-sum-annual-sub').textContent = `Set per year or month`;
-  }
+  let periodPlanned = 0;
+  let periodActual = 0;
+  let periodCap = 0;
+  periodInfo.monthIndices.forEach(m => {
+    periodPlanned += monthlyPlanned[m];
+    periodActual += monthlyActual[m];
+    periodCap += Number(caps[m]) || 0;
+  });
 
-  document.getElementById('b-sum-planned').textContent = `${Math.round(totalPlanned).toLocaleString('en-US')} kr`;
-  document.getElementById('b-sum-year-lbl').textContent = annualBudget > 0
-    ? `${((totalPlanned / annualBudget) * 100).toFixed(1)}% of ${budgetYear} budget`
-    : `${channels.length} channels · Year ${budgetYear}`;
+  const totalAllPlanned = allMonthlyPlanned.reduce((a, b) => a + b, 0);
+  const totalAllActual = allMonthlyActual.reduce((a, b) => a + b, 0);
+  const isChannelSubset =
+    budgetFilters.category !== 'all' ||
+    budgetFilters.channel !== 'all' ||
+    budgetFilters.status !== 'all' ||
+    Boolean(q);
 
-  document.getElementById('b-sum-actual').textContent = `${Math.round(totalActual).toLocaleString('en-US')} kr`;
-  document.getElementById('b-sum-actual-sub').textContent = annualBudget > 0
-    ? `${((totalActual / annualBudget) * 100).toFixed(1)}% of ${budgetYear} budget`
-    : 'Recorded actuals';
+  const periodTotalBudget = isChannelSubset
+    ? periodPlanned
+    : (periodInfo.monthIndices.length === 12
+        ? annualBudget
+        : (periodCap > 0 ? periodCap : (annualBudget > 0 ? (annualBudget / 12) * periodInfo.monthIndices.length : 0)));
 
-  document.getElementById('b-sum-variance').textContent = `${varSign}${Math.round(variance).toLocaleString('en-US')} kr`;
-
-  if (budgetSubView === 'summary') renderBudgetSummary(channels, yearObj, monthlyPlanned, monthlyActual, totalPlanned, annualBudget);
-  if (budgetSubView === 'total') renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned);
-  if (budgetSubView === 'allocated') renderBudgetAllocated(channels, yearObj);
-  if (budgetSubView === 'actual') renderBudgetActual(channels, yearObj);
-  if (budgetSubView === 'variance') renderBudgetVariance(channels, yearObj);
-  if (budgetSubView === 'hypothesis') renderBudgetHypothesis(channels, yearObj, totalPlanned, annualBudget);
+  return {
+    yearObj,
+    allChannels,
+    filteredChannels,
+    channelStats,
+    caps,
+    monthlyCapSum,
+    annualBudget,
+    periodInfo,
+    isChannelSubset,
+    monthlyPlanned,
+    monthlyActual,
+    allMonthlyPlanned,
+    allMonthlyActual,
+    periodPlanned,
+    periodActual,
+    periodCap,
+    periodTotalBudget,
+    periodVariance: periodActual - periodPlanned,
+    periodRemaining: periodPlanned - periodActual,
+    totalAllPlanned,
+    totalAllActual
+  };
 }
 
-function drawBudgetChannelPie(segments) {
+function renderBudgetView() {
+  const ctx = getFilteredBudgetContext();
+  syncBudgetFilterBarUi(ctx.allChannels, ctx.filteredChannels, ctx.periodInfo);
+
+  const annualInput = document.getElementById('budget-annual-total');
+  if (annualInput && document.activeElement !== annualInput) {
+    annualInput.value = ctx.annualBudget > 0 ? Math.round(ctx.annualBudget) : '';
+  }
+
+  const fmtKr = v => `${Math.round(Number(v) || 0).toLocaleString('en-US')} kr`;
+  const chartYearEl = document.getElementById('budget-chart-year');
+  if (chartYearEl) chartYearEl.textContent = budgetYear;
+  const emptyTitleEl = document.getElementById('budget-empty-title');
+  if (emptyTitleEl) emptyTitleEl.textContent = `No budgets for ${budgetYear} yet`;
+
+  // KPI 1: Total / Scope Budget
+  const annualLblEl = document.getElementById('b-sum-annual-lbl');
+  const annualValEl = document.getElementById('b-sum-annual');
+  const annualSubEl = document.getElementById('b-sum-annual-sub');
+  if (annualLblEl) {
+    annualLblEl.textContent = ctx.isChannelSubset
+      ? `Filtered Scope (${ctx.periodInfo.shortLabel})`
+      : (ctx.periodInfo.monthIndices.length < 12 ? `${ctx.periodInfo.shortLabel} Budget Cap` : 'Total Marketing Budget');
+  }
+  if (annualValEl) {
+    annualValEl.textContent = fmtKr(ctx.isChannelSubset ? ctx.annualBudget : ctx.periodTotalBudget);
+  }
+  if (annualSubEl) {
+    if (ctx.isChannelSubset) {
+      const share = ctx.annualBudget > 0 ? ((ctx.periodPlanned / ctx.annualBudget) * 100).toFixed(1) : '0.0';
+      annualSubEl.textContent = `${ctx.filteredChannels.length} filtered ch · ${share}% of ${budgetYear} total`;
+    } else if (ctx.periodTotalBudget > 0) {
+      const unallocated = ctx.periodTotalBudget - ctx.periodPlanned;
+      annualSubEl.textContent = unallocated >= 0
+        ? `${fmtKr(unallocated)} unallocated`
+        : `${fmtKr(Math.abs(unallocated))} over cap`;
+    } else {
+      annualSubEl.textContent = 'Set per year or month';
+    }
+  }
+
+  // KPI 2: Planned (Allocated)
+  const plannedValEl = document.getElementById('b-sum-planned');
+  const plannedBarEl = document.getElementById('b-sum-planned-bar');
+  const plannedSubEl = document.getElementById('b-sum-year-lbl');
+  const capBase = ctx.isChannelSubset ? ctx.annualBudget : ctx.periodTotalBudget;
+  const allocPct = capBase > 0 ? (ctx.periodPlanned / capBase) * 100 : (ctx.periodPlanned > 0 ? 100 : 0);
+  if (plannedValEl) plannedValEl.textContent = fmtKr(ctx.periodPlanned);
+  if (plannedBarEl) plannedBarEl.style.width = `${Math.min(100, Math.max(0, allocPct)).toFixed(1)}%`;
+  if (plannedSubEl) {
+    plannedSubEl.textContent = capBase > 0
+      ? `${allocPct.toFixed(1)}% of ${ctx.isChannelSubset ? `${budgetYear} budget` : ctx.periodInfo.shortLabel} · ${ctx.filteredChannels.length} ch`
+      : `${ctx.filteredChannels.length} channels · ${ctx.periodInfo.shortLabel} ${budgetYear}`;
+  }
+
+  // KPI 3: Actual Spend
+  const actualValEl = document.getElementById('b-sum-actual');
+  const actualBarEl = document.getElementById('b-sum-actual-bar');
+  const actualSubEl = document.getElementById('b-sum-actual-sub');
+  const spendBase = ctx.periodPlanned > 0 ? ctx.periodPlanned : capBase;
+  const usedPct = spendBase > 0 ? (ctx.periodActual / spendBase) * 100 : 0;
+  if (actualValEl) actualValEl.textContent = fmtKr(ctx.periodActual);
+  if (actualBarEl) {
+    actualBarEl.style.width = `${Math.min(100, Math.max(0, usedPct)).toFixed(1)}%`;
+    actualBarEl.className = `h-full rounded-full transition-all ${usedPct > 100 ? 'bg-rose-500' : 'bg-[#7c3aed]'}`;
+  }
+  if (actualSubEl) {
+    actualSubEl.textContent = spendBase > 0
+      ? `${usedPct.toFixed(1)}% of ${ctx.periodPlanned > 0 ? 'planned' : 'budget'} used`
+      : 'Recorded actuals';
+  }
+
+  // KPI 4: Remaining / Variance
+  const varLblEl = document.getElementById('b-sum-variance-lbl');
+  const varValEl = document.getElementById('b-sum-variance');
+  const varSubEl = document.getElementById('b-sum-variance-sub');
+  const remaining = ctx.periodRemaining; // planned - actual
+  const isOver = remaining < 0;
+  if (varLblEl) varLblEl.textContent = isOver ? 'Over Planned Budget' : 'Remaining Planned';
+  if (varValEl) {
+    const sign = isOver ? '+' : '';
+    varValEl.textContent = isOver ? `${sign}${fmtKr(Math.abs(remaining))}` : fmtKr(remaining);
+    varValEl.className = `text-lg font-bold tabular-nums ${isOver ? 'text-rose-600' : (ctx.periodPlanned > 0 ? 'text-emerald-700' : 'text-slate-900')}`;
+  }
+  if (varSubEl) {
+    const diffSign = ctx.periodVariance > 0 ? '+' : '';
+    varSubEl.textContent = `Variance Δ ${diffSign}${fmtKr(ctx.periodVariance)} (Actual − Planned)`;
+  }
+
+  if (budgetSubView === 'summary') renderBudgetSummary(ctx);
+  if (budgetSubView === 'total') renderBudgetSubTotal(ctx.allChannels, ctx.yearObj, ctx.caps, ctx.allMonthlyPlanned);
+  if (budgetSubView === 'allocated') renderBudgetAllocated(ctx);
+  if (budgetSubView === 'actual') renderBudgetActual(ctx);
+  if (budgetSubView === 'variance') renderBudgetVariance(ctx);
+  if (budgetSubView === 'hypothesis') renderBudgetHypothesis(ctx.allChannels, ctx.yearObj, ctx.totalAllPlanned, ctx.annualBudget);
+}
+
+function drawBudgetChannelPie(segments, metricLabel = 'Planned') {
   const canvas = document.getElementById('budgetChannelPieChart');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const size = 160;
+  const size = 164;
   const dpr = window.devicePixelRatio || 1;
   canvas.width = size * dpr;
   canvas.height = size * dpr;
@@ -8762,7 +9112,7 @@ function drawBudgetChannelPie(segments) {
 
   const cx = size / 2;
   const cy = size / 2;
-  const r = 68;
+  const r = 70;
   const total = segments.reduce((a, s) => a + s.value, 0);
 
   const slices = [];
@@ -8777,7 +9127,7 @@ function drawBudgetChannelPie(segments) {
 
   const renderPie = (hoverIdx = -1) => {
     ctx.clearRect(0, 0, size, size);
-    const ringR = 54;
+    const ringR = 55;
     const strokeW = 18;
 
     ctx.beginPath();
@@ -8787,13 +9137,13 @@ function drawBudgetChannelPie(segments) {
     ctx.stroke();
 
     if (total > 0) {
-      const gapAngle = slices.length > 1 ? 0.06 : 0;
+      const gapAngle = slices.length > 1 ? 0.055 : 0;
       slices.forEach(s => {
         const isHovered = s.idx === hoverIdx;
         const span = s.end - s.start;
         const pad = span > gapAngle * 2 ? gapAngle : 0;
         ctx.save();
-        ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.45 : 1;
+        ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.42 : 1;
         ctx.beginPath();
         ctx.arc(cx, cy, isHovered ? ringR + 2 : ringR, s.start + pad, s.end - pad);
         ctx.strokeStyle = s.color;
@@ -8812,18 +9162,19 @@ function drawBudgetChannelPie(segments) {
     ctx.font = `700 13px ${uiFont}`;
     const mainTxt = active
       ? `${((active.value / total) * 100).toFixed(0)}%`
-      : (total >= 1000 ? `${Math.round(total / 1000)}k` : String(Math.round(total)));
+      : fmtBudgetCompact(total);
     ctx.fillText(mainTxt, cx, cy - 6);
     ctx.fillStyle = '#64748b';
     ctx.font = `500 9.5px ${uiFont}`;
-    ctx.fillText(active ? active.label.slice(0, 12) : 'Total', cx, cy + 9);
+    ctx.fillText(active ? active.label.slice(0, 14) : metricLabel, cx, cy + 9);
   };
 
-  canvas._pieMeta = { slices, total, hoverIdx: -1, render: renderPie };
+  canvas._pieMeta = { slices, total, hoverIdx: -1, render: renderPie, metricLabel };
   renderPie(-1);
 
   if (!canvas._hasPieHover) {
     canvas._hasPieHover = true;
+    canvas.style.cursor = 'pointer';
     canvas.addEventListener('mousemove', e => {
       const meta = canvas._pieMeta;
       if (!meta || meta.total <= 0) return;
@@ -8831,7 +9182,7 @@ function drawBudgetChannelPie(segments) {
       const dx = e.clientX - rect.left - cx;
       const dy = e.clientY - rect.top - cy;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > r + 4) {
+      if (dist > r + 4 || dist < 28) {
         if (meta.hoverIdx !== -1) {
           meta.hoverIdx = -1;
           meta.render(-1);
@@ -8848,11 +9199,23 @@ function drawBudgetChannelPie(segments) {
         meta.render(hit.idx);
       }
       const pct = ((hit.value / meta.total) * 100).toFixed(1);
+      const otherLbl = meta.metricLabel === 'Actual' ? 'Planned' : 'Actual';
+      const otherVal = meta.metricLabel === 'Actual' ? hit.planned : hit.actual;
       showChartTooltip(
         e.clientX,
         e.clientY,
-        `<div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${hit.color}"></span><span class="font-semibold">${hit.label}</span><span class="text-slate-400">·</span><span>${Math.round(hit.value).toLocaleString('en-US')} kr</span><span class="text-slate-400">(${pct}%)</span></div>`
+        `<div class="space-y-0.5">
+          <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${hit.color}"></span><span class="font-semibold">${escHtml(hit.label)}</span></div>
+          <div>${meta.metricLabel}: <strong>${Math.round(hit.value).toLocaleString('en-US')} kr</strong> (${pct}%)</div>
+          <div class="text-slate-400 text-[10px]">${otherLbl}: ${Math.round(otherVal || 0).toLocaleString('en-US')} kr · click to filter</div>
+        </div>`
       );
+    });
+    canvas.addEventListener('click', () => {
+      const meta = canvas._pieMeta;
+      if (!meta || meta.hoverIdx === -1) return;
+      const hit = meta.slices[meta.hoverIdx];
+      if (hit?.label) toggleBudgetChannelFilter(hit.label);
     });
     canvas.addEventListener('mouseleave', () => {
       const meta = canvas._pieMeta;
@@ -8865,57 +9228,442 @@ function drawBudgetChannelPie(segments) {
   }
 }
 
-function renderBudgetSummary(channels, yearObj, monthlyPlanned, monthlyActual, totalPlanned, annualBudget) {
+function renderBudgetSummary(ctx) {
   const graphsEl = document.getElementById('budget-summary-graphs');
+  const overviewEl = document.getElementById('budget-planned-overview');
   const emptyEl = document.getElementById('budget-empty-state');
-  const hasData = channels.length > 0 || annualBudget > 0;
+  const hasAnyYearData = ctx.allChannels.length > 0 || ctx.annualBudget > 0;
 
-  if (!hasData) {
-    graphsEl.classList.add('hidden');
-    emptyEl.classList.remove('hidden');
+  if (!hasAnyYearData) {
+    graphsEl?.classList.add('hidden');
+    overviewEl?.classList.add('hidden');
+    emptyEl?.classList.remove('hidden');
     return;
   }
 
-  graphsEl.classList.remove('hidden');
-  emptyEl.classList.add('hidden');
+  graphsEl?.classList.remove('hidden');
+  overviewEl?.classList.remove('hidden');
+  emptyEl?.classList.add('hidden');
 
-  drawBudgetChart(monthlyPlanned, monthlyActual);
+  // Sync pill states on chart headers
+  const chartCfg = universalChartConfigs['budget-compare'] || { period: budgetFilters.period, view: 'bars', series: budgetChartSeries };
+  const activeView = chartCfg.view || 'bars';
+  const activeSeries = budgetChartSeries || 'both';
+  const pieMetric = universalChartConfigs['budget-channel']?.metric === 'actual' ? 'actual' : 'planned';
+
+  document.querySelectorAll('.budget-series-btn').forEach(btn => {
+    const on = btn.getAttribute('data-budget-series') === activeSeries;
+    btn.className = on
+      ? 'budget-series-btn px-2 py-0.5 rounded-md font-medium bg-white text-slate-900 shadow-xs'
+      : 'budget-series-btn px-2 py-0.5 rounded-md font-medium text-slate-500 hover:text-slate-900';
+  });
+  document.querySelectorAll('.budget-view-btn').forEach(btn => {
+    const on = btn.getAttribute('data-budget-view') === activeView;
+    btn.className = on
+      ? 'budget-view-btn px-2 py-0.5 rounded-md font-medium bg-white text-slate-900 shadow-xs'
+      : 'budget-view-btn px-2 py-0.5 rounded-md font-medium text-slate-500 hover:text-slate-900';
+  });
+  document.querySelectorAll('.budget-pie-metric-btn').forEach(btn => {
+    const on = btn.getAttribute('data-budget-pie-metric') === pieMetric;
+    btn.className = on
+      ? 'budget-pie-metric-btn px-2 py-0.5 rounded-md font-medium bg-white text-slate-900 shadow-xs'
+      : 'budget-pie-metric-btn px-2 py-0.5 rounded-md font-medium text-slate-500 hover:text-slate-900';
+  });
+  document.querySelectorAll('.budget-plan-mode-btn').forEach(btn => {
+    const on = btn.getAttribute('data-budget-plan-mode') === budgetPlanOverviewMode;
+    btn.className = on
+      ? 'budget-plan-mode-btn px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-xs'
+      : 'budget-plan-mode-btn px-2.5 py-1 rounded-md font-medium text-slate-500 hover:text-slate-900';
+  });
+
+  // Update main chart header title & scope badge
+  const titleMap = {
+    both: 'Planned vs. Actual',
+    planned: 'Planned Budget',
+    actual: 'Actual Spend',
+    variance: 'Budget Variance (Actual − Planned)'
+  };
+  const titleEl = document.getElementById('budget-chart-title');
+  if (titleEl) titleEl.textContent = titleMap[activeSeries] || 'Planned vs. Actual';
+
+  const scopeBadge = document.getElementById('budget-chart-scope-badge');
+  if (scopeBadge) {
+    const parts = [];
+    if (budgetFilters.period !== 'full') parts.push(ctx.periodInfo.shortLabel);
+    if (budgetFilters.category !== 'all') parts.push(budgetFilters.category);
+    if (budgetFilters.channel !== 'all') parts.push(budgetFilters.channel);
+    if (budgetFilters.status !== 'all') parts.push(budgetFilters.status.replace('_', ' '));
+    scopeBadge.textContent = parts.join(' · ');
+    scopeBadge.classList.toggle('hidden', parts.length === 0);
+  }
+
+  // Draw main unified chart directly linked to filtered planned, actual, and monthly caps
+  drawBudgetChart(ctx);
+
+  // Update Channel Breakdown Donut & Ranked List (genuinely linked to Planned OR Actual!)
+  const pieTitleEl = document.getElementById('budget-channel-pie-title');
+  if (pieTitleEl) {
+    pieTitleEl.textContent = pieMetric === 'actual' ? 'Actual by Channel' : 'Planned by Channel';
+  }
 
   const barsContainer = document.getElementById('budget-channel-bars');
-  if (channels.length === 0) {
-    drawBudgetChannelPie([]);
-    barsContainer.innerHTML = `<p class="text-xs text-slate-400">No channels added yet. Click <strong>+ Add Budget</strong> to allocate across channels.</p>`;
+  if (ctx.filteredChannels.length === 0) {
+    drawBudgetChannelPie([], pieMetric === 'actual' ? 'Actual' : 'Planned');
+    if (barsContainer) {
+      barsContainer.innerHTML = ctx.allChannels.length === 0
+        ? `<p class="text-xs text-slate-400 text-center py-2">No channels added yet. Click <strong>+ Add Budget</strong> to allocate across channels.</p>`
+        : `<div class="text-center py-3 space-y-1.5">
+             <p class="text-xs text-slate-500">No channels match the current filters.</p>
+             <button type="button" onclick="resetBudgetFilters()" class="text-[11px] font-medium text-slate-800 underline">Reset filters</button>
+           </div>`;
+    }
+  } else {
+    const palette = ['#7c3aed', '#10b981', '#f43f5e', '#f59e0b', '#0ea5e9', '#6366f1', '#14b8a6'];
+    const ranked = ctx.filteredChannels.map((ch, idx) => {
+      const st = ctx.channelStats[ch];
+      const val = pieMetric === 'actual' ? st.periodActual : st.periodPlanned;
+      return {
+        label: ch,
+        category: st.category,
+        value: val,
+        planned: st.periodPlanned,
+        actual: st.periodActual,
+        color: getChannelColor(ch, idx) || palette[idx % palette.length]
+      };
+    }).sort((a, b) => (b.value - a.value) || (b.planned - a.planned));
+
+    const metricTotal = ranked.reduce((s, r) => s + r.value, 0);
+    const segments = ranked.filter(s => s.value > 0);
+    drawBudgetChannelPie(segments, pieMetric === 'actual' ? 'Actual' : 'Planned');
+
+    if (barsContainer) {
+      if (pieMetric === 'actual' && metricTotal <= 0) {
+        barsContainer.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-200 bg-[#fbfcfd] p-3 text-center space-y-1.5">
+            <div class="text-xs font-medium text-slate-700">No actual spend recorded in ${escHtml(ctx.periodInfo.shortLabel)}</div>
+            <p class="text-[11px] text-slate-400">Record actual spend in the table below or in the Actual tab — this chart updates live.</p>
+            <button type="button" onclick="setBudgetSubView('actual')" class="h-7 px-2.5 rounded-lg bg-[#0f172a] text-white text-[11px] font-medium">Enter Actuals →</button>
+          </div>
+        `;
+      } else {
+        barsContainer.innerHTML = ranked.map(item => {
+          const sharePct = metricTotal > 0 ? (item.value / metricTotal) * 100 : 0;
+          const usedPct = item.planned > 0 ? Math.round((item.actual / item.planned) * 100) : (item.actual > 0 ? 100 : 0);
+          const isOver = item.actual > item.planned && item.actual > 0;
+          const isSelected = budgetFilters.channel === item.label;
+          const escJsCh = item.label.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const secondaryText = pieMetric === 'actual'
+            ? `Plan ${fmtBudgetCompact(item.planned)} kr · ${usedPct}% used`
+            : `Actual ${fmtBudgetCompact(item.actual)} kr · ${usedPct}% used`;
+          return `
+            <button
+              type="button"
+              onclick="toggleBudgetChannelFilter('${escJsCh}')"
+              title="Click to filter Budget by ${escHtml(item.label)}"
+              class="w-full text-left rounded-xl px-2.5 py-2 transition-colors border ${isSelected ? 'border-slate-900 bg-slate-50' : 'border-transparent hover:bg-slate-50/90'}"
+            >
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span>
+                  <span class="font-medium text-slate-800 truncate">${escHtml(item.label)}</span>
+                </div>
+                <span class="tabular-nums font-semibold text-[11px] text-slate-900 shrink-0">${Math.round(item.value).toLocaleString('en-US')} kr <span class="font-normal text-slate-400">(${sharePct.toFixed(0)}%)</span></span>
+              </div>
+              <div class="mt-1 flex items-center justify-between gap-2 pl-4">
+                <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full ${isOver ? 'bg-rose-500' : ''}" style="width:${Math.min(100, sharePct).toFixed(1)}%;${isOver ? '' : `background:${item.color}`}"></div>
+                </div>
+                <span class="tabular-nums text-[10px] ${isOver ? 'text-rose-600 font-medium' : 'text-slate-400'} shrink-0">${secondaryText}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+  }
+
+  renderBudgetPlannedOverview(ctx);
+}
+
+function renderBudgetPlannedOverview(ctx) {
+  const body = document.getElementById('budget-planned-overview-body');
+  const subEl = document.getElementById('budget-planned-overview-sub');
+  if (!body) return;
+
+  const fmtKr = v => `${Math.round(Number(v) || 0).toLocaleString('en-US')} kr`;
+  const activeMonthSet = new Set(ctx.periodInfo.monthIndices);
+
+  if (subEl) {
+    subEl.textContent = `${ctx.periodInfo.label} ${budgetYear} · ${ctx.filteredChannels.length} channel${ctx.filteredChannels.length === 1 ? '' : 's'} · Planned ${fmtKr(ctx.periodPlanned)} vs. Actual ${fmtKr(ctx.periodActual)}`;
+  }
+
+  if (ctx.filteredChannels.length === 0 && budgetPlanOverviewMode !== 'month') {
+    body.innerHTML = `
+      <div class="p-8 text-center space-y-2">
+        <div class="text-xs font-medium text-slate-700">${ctx.allChannels.length ? 'No channels match the current filters.' : 'No channel budgets planned yet.'}</div>
+        <div class="flex items-center justify-center gap-2">
+          ${ctx.allChannels.length
+            ? `<button type="button" onclick="resetBudgetFilters()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Reset Filters</button>`
+            : `<button type="button" onclick="toggleBudgetForm(true)" class="h-8 px-3 rounded-lg bg-[#0f172a] text-white text-xs font-medium">+ Add Channel Budget</button>`
+          }
+        </div>
+      </div>
+    `;
     return;
   }
 
-  const palette = ['#7c3aed', '#10b981', '#f43f5e', '#f59e0b', '#0ea5e9', '#6366f1', '#14b8a6'];
-  const segments = channels.map((ch, idx) => {
-    const chSum = yearObj[ch].planned.reduce((a, b) => a + b, 0);
-    return {
-      label: ch,
-      value: chSum,
-      color: getChannelColor(ch, idx) || palette[idx % palette.length]
-    };
-  }).filter(s => s.value > 0);
+  // MODE 1: BY CHANNEL — shows active planned months strip + Planned vs Actual + Remaining + % Used
+  if (budgetPlanOverviewMode === 'channel') {
+    const sorted = [...ctx.filteredChannels].sort((a, b) =>
+      (ctx.channelStats[b].periodPlanned - ctx.channelStats[a].periodPlanned) ||
+      (ctx.channelStats[b].periodActual - ctx.channelStats[a].periodActual)
+    );
+    const singleMonthIdx = ctx.periodInfo.monthIndices.length === 1 ? ctx.periodInfo.monthIndices[0] : -1;
 
-  drawBudgetChannelPie(segments);
+    const rowsHtml = sorted.map((ch, idx) => {
+      const st = ctx.channelStats[ch];
+      const color = getChannelColor(ch, idx);
+      const escJsCh = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const sharePct = ctx.periodPlanned > 0 ? (st.periodPlanned / ctx.periodPlanned) * 100 : 0;
+      const usedPct = st.periodPlanned > 0 ? Math.round((st.periodActual / st.periodPlanned) * 100) : (st.periodActual > 0 ? 100 : 0);
+      const isOver = st.periodActual > st.periodPlanned && st.periodActual > 0;
+      const activePlanMonths = monthNames.filter((_, m) => activeMonthSet.has(m) && st.planned[m] > 0);
+      const monthsSummary = activePlanMonths.length === 12
+        ? 'All 12 mo'
+        : activePlanMonths.length === 0
+          ? 'Not planned'
+          : activePlanMonths.length <= 4
+            ? activePlanMonths.join(', ')
+            : `${activePlanMonths.length} months`;
 
-  barsContainer.innerHTML = channels.map((ch, idx) => {
-    const chSum = yearObj[ch].planned.reduce((a, b) => a + b, 0);
-    const pctExact = totalPlanned > 0 ? (chSum / totalPlanned) * 100 : 0;
-    const color = getChannelColor(ch, idx) || palette[idx % palette.length];
-    const safeCh = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const tipHtml = `<div class=&quot;flex items-center gap-1.5&quot;><span class=&quot;w-2 h-2 rounded-full&quot; style=&quot;background:${color}&quot;></span><span class=&quot;font-semibold&quot;>${safeCh}</span><span class=&quot;text-slate-400&quot;>·</span><span>${Math.round(chSum).toLocaleString('en-US')} kr</span><span class=&quot;text-slate-400&quot;>(${pctExact.toFixed(1)}%)</span></div>`;
+      const sparkDots = monthNames.map((mLbl, m) => {
+        const inScope = activeMonthSet.has(m);
+        const hasP = st.planned[m] > 0;
+        const hasA = st.actual[m] > 0;
+        const title = `${mLbl}: Planned ${fmtKr(st.planned[m])} · Actual ${fmtKr(st.actual[m])}`;
+        let cls = 'bg-slate-200/80';
+        if (!inScope) cls = 'bg-slate-100 opacity-35';
+        else if (hasP && hasA) cls = st.actual[m] > st.planned[m] ? 'bg-rose-500' : 'bg-[#7c3aed]';
+        else if (hasP) cls = 'bg-[#10b981]';
+        else if (hasA) cls = 'bg-amber-400';
+        return `<span title="${title}" class="w-2 h-2.5 rounded-[2px] inline-block ${cls}"></span>`;
+      }).join('');
+
+      const plannedCell = singleMonthIdx >= 0
+        ? `<input type="number" min="0" step="any" value="${Math.round(st.periodPlanned)}" onchange="updateBudgetCell('${escJsCh}', ${singleMonthIdx}, this.value)" class="w-24 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1.5 py-0.5 text-xs font-semibold text-slate-900 focus:outline-none tabular-nums" />`
+        : `<div class="font-semibold text-slate-900">${fmtKr(st.periodPlanned)}</div><div class="text-[10px] text-slate-400">${sharePct.toFixed(1)}% of plan</div>`;
+
+      const actualCell = singleMonthIdx >= 0
+        ? `<input type="number" min="0" step="any" value="${Math.round(st.periodActual)}" onchange="updateBudgetActualCell('${escJsCh}', ${singleMonthIdx}, this.value)" class="w-24 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1.5 py-0.5 text-xs font-semibold text-[#7c3aed] focus:outline-none tabular-nums" />`
+        : `<div class="font-semibold text-slate-900">${fmtKr(st.periodActual)}</div><div class="text-[10px] text-slate-400">${usedPct}% spent</div>`;
+
+      return `
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="py-3 px-4">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderChannelIconHtml(ch, 'w-6 h-6')}
+              <div class="min-w-0">
+                <button type="button" onclick="toggleBudgetChannelFilter('${escJsCh}')" class="font-semibold text-slate-900 hover:underline text-left truncate block">${escHtml(ch)}</button>
+                <span class="text-[10px] text-slate-400">${escHtml(st.category)}</span>
+              </div>
+            </div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="flex items-center gap-0.5">${sparkDots}</div>
+            <div class="text-[10px] text-slate-400 mt-1">${monthsSummary}</div>
+          </td>
+          <td class="py-3 px-3 text-right tabular-nums">${plannedCell}</td>
+          <td class="py-3 px-3 text-right tabular-nums">${actualCell}</td>
+          <td class="py-3 px-3 text-right tabular-nums whitespace-nowrap">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${isOver ? 'bg-rose-50 text-rose-700' : (st.periodRemaining > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600')}">
+              ${isOver ? `+${fmtKr(Math.abs(st.periodRemaining))} over` : `${fmtKr(st.periodRemaining)} left`}
+            </span>
+          </td>
+          <td class="py-3 px-4 min-w-[120px]">
+            <div class="flex items-center gap-2">
+              <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full ${isOver ? 'bg-rose-500' : ''}" style="width:${Math.min(100, usedPct)}%;${isOver ? '' : `background:${color}`}"></div>
+              </div>
+              <span class="tabular-nums text-[11px] font-medium ${isOver ? 'text-rose-600' : 'text-slate-600'} w-9 text-right">${usedPct}%</span>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    const totalUsedPct = ctx.periodPlanned > 0 ? Math.round((ctx.periodActual / ctx.periodPlanned) * 100) : 0;
+    const totalOver = ctx.periodRemaining < 0;
+
+    body.innerHTML = `
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
+            <th class="py-2.5 px-4 font-medium">Channel</th>
+            <th class="py-2.5 px-3 font-medium">Planned Months</th>
+            <th class="py-2.5 px-3 font-medium text-right">Planned${singleMonthIdx >= 0 ? ` (${monthNames[singleMonthIdx]})` : ''}</th>
+            <th class="py-2.5 px-3 font-medium text-right">Actual${singleMonthIdx >= 0 ? ` (${monthNames[singleMonthIdx]})` : ''}</th>
+            <th class="py-2.5 px-3 font-medium text-right">Remaining / Over</th>
+            <th class="py-2.5 px-4 font-medium text-right">Pacing</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200/70">${rowsHtml}</tbody>
+        <tfoot class="border-t-2 border-slate-200/80 bg-[#fbfcfd] font-semibold text-slate-900">
+          <tr>
+            <td class="py-3 px-4">Total (${sorted.length} ch)</td>
+            <td class="py-3 px-3 text-[11px] font-normal text-slate-500">${ctx.periodInfo.shortLabel} ${budgetYear}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${fmtKr(ctx.periodPlanned)}</td>
+            <td class="py-3 px-3 text-right tabular-nums text-[#7c3aed]">${fmtKr(ctx.periodActual)}</td>
+            <td class="py-3 px-3 text-right tabular-nums ${totalOver ? 'text-rose-600' : 'text-emerald-700'}">
+              ${totalOver ? `+${fmtKr(Math.abs(ctx.periodRemaining))} over` : `${fmtKr(ctx.periodRemaining)} left`}
+            </td>
+            <td class="py-3 px-4 text-right tabular-nums">${totalUsedPct}%</td>
+          </tr>
+        </tfoot>
+      </table>
+    `;
+    return;
+  }
+
+  // MODE 2: BY MONTH — shows each month's Cap, Planned (with channel pills!), Unallocated, Actual, and Pacing
+  if (budgetPlanOverviewMode === 'month') {
+    const rowsHtml = ctx.periodInfo.monthIndices.map(mIdx => {
+      const cap = Number(ctx.caps[mIdx]) || 0;
+      const planned = ctx.monthlyPlanned[mIdx] || 0;
+      const actual = ctx.monthlyActual[mIdx] || 0;
+      const remaining = planned - actual;
+      const isOver = actual > planned && actual > 0;
+      const usedPct = planned > 0 ? Math.round((actual / planned) * 100) : (actual > 0 ? 100 : 0);
+      const unallocated = !ctx.isChannelSubset && cap > 0 ? cap - planned : null;
+
+      const plannedChannels = ctx.filteredChannels
+        .map((ch, idx) => ({ ch, val: ctx.channelStats[ch].planned[mIdx] || 0, color: getChannelColor(ch, idx) }))
+        .filter(x => x.val > 0)
+        .sort((a, b) => b.val - a.val);
+
+      const pillsHtml = plannedChannels.length
+        ? plannedChannels.slice(0, 4).map(item => `
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-[10px] text-slate-700">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${item.color}"></span>
+              <span class="truncate max-w-[90px]">${escHtml(item.ch)}</span>
+              <span class="tabular-nums font-semibold text-slate-900">${fmtBudgetCompact(item.val)}</span>
+            </span>
+          `).join('') + (plannedChannels.length > 4 ? `<span class="text-[10px] text-slate-400">+${plannedChannels.length - 4}</span>` : '')
+        : `<span class="text-[11px] text-slate-400">No channel planned</span>`;
+
+      const isFocused = budgetFilters.period === `m${mIdx}`;
+      return `
+        <tr class="hover:bg-slate-50/70 transition-colors ${isFocused ? 'bg-slate-50/80' : ''}">
+          <td class="py-3 px-4 whitespace-nowrap">
+            <button type="button" onclick="toggleBudgetPeriodFocus('m${mIdx}')" class="font-semibold text-slate-900 hover:underline">${fullMonthNames[mIdx]}</button>
+          </td>
+          <td class="py-3 px-3">
+            <div class="flex flex-wrap items-center gap-1">${pillsHtml}</div>
+          </td>
+          <td class="py-3 px-3 text-right tabular-nums text-slate-500 whitespace-nowrap">${cap > 0 ? fmtKr(cap) : '—'}</td>
+          <td class="py-3 px-3 text-right tabular-nums font-semibold text-slate-900 whitespace-nowrap">
+            ${fmtKr(planned)}
+            ${unallocated !== null && Math.abs(unallocated) >= 1 ? `<div class="text-[10px] font-normal ${unallocated < 0 ? 'text-rose-500' : 'text-slate-400'}">${unallocated >= 0 ? `${fmtBudgetCompact(unallocated)} free` : `${fmtBudgetCompact(Math.abs(unallocated))} over cap`}</div>` : ''}
+          </td>
+          <td class="py-3 px-3 text-right tabular-nums font-semibold text-[#7c3aed] whitespace-nowrap">${fmtKr(actual)}</td>
+          <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${isOver ? 'bg-rose-50 text-rose-700' : (planned > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}">
+              ${isOver ? `+${fmtKr(Math.abs(remaining))}` : fmtKr(remaining)} · ${usedPct}%
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    const totalUsedPct = ctx.periodPlanned > 0 ? Math.round((ctx.periodActual / ctx.periodPlanned) * 100) : 0;
+    body.innerHTML = `
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
+            <th class="py-2.5 px-4 font-medium">Month</th>
+            <th class="py-2.5 px-3 font-medium">What's Planned</th>
+            <th class="py-2.5 px-3 font-medium text-right">Budget Cap</th>
+            <th class="py-2.5 px-3 font-medium text-right">Planned</th>
+            <th class="py-2.5 px-3 font-medium text-right">Actual</th>
+            <th class="py-2.5 px-4 font-medium text-right">Remaining / Used</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200/70">${rowsHtml}</tbody>
+        <tfoot class="border-t-2 border-slate-200/80 bg-[#fbfcfd] font-semibold text-slate-900">
+          <tr>
+            <td class="py-3 px-4">Total (${ctx.periodInfo.shortLabel})</td>
+            <td class="py-3 px-3 text-[11px] font-normal text-slate-500">${ctx.periodInfo.monthIndices.length} month${ctx.periodInfo.monthIndices.length === 1 ? '' : 's'}</td>
+            <td class="py-3 px-3 text-right tabular-nums text-slate-600">${ctx.periodCap > 0 ? fmtKr(ctx.periodCap) : '—'}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${fmtKr(ctx.periodPlanned)}</td>
+            <td class="py-3 px-3 text-right tabular-nums text-[#7c3aed]">${fmtKr(ctx.periodActual)}</td>
+            <td class="py-3 px-4 text-right tabular-nums">${totalUsedPct}% used</td>
+          </tr>
+        </tfoot>
+      </table>
+    `;
+    return;
+  }
+
+  // MODE 3: 12-MO PLAN — compact editable planned matrix right on Summary
+  const sorted = [...ctx.filteredChannels].sort((a, b) => ctx.channelStats[b].periodPlanned - ctx.channelStats[a].periodPlanned);
+  const mIdxs = ctx.periodInfo.monthIndices;
+
+  const headCols = mIdxs.map(m => `<th class="py-2.5 px-2 font-medium text-right whitespace-nowrap">${monthNames[m]}</th>`).join('');
+  const bodyRows = sorted.map(ch => {
+    const st = ctx.channelStats[ch];
+    const escJsCh = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const cells = mIdxs.map(m => `
+      <td class="py-2 px-1 text-right tabular-nums">
+        <input
+          type="number"
+          min="0"
+          step="any"
+          value="${Math.round(st.planned[m] || 0)}"
+          onchange="updateBudgetCell('${escJsCh}', ${m}, this.value)"
+          class="w-16 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1 py-0.5 text-xs text-slate-800 focus:outline-none tabular-nums"
+        />
+      </td>
+    `).join('');
     return `
-      <div class="flex items-center justify-between gap-2 text-xs cursor-pointer rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-slate-50/90 transition-colors" onmousemove="showChartTooltip(event.clientX, event.clientY, '${tipHtml.replace(/'/g, "\\'")}')" onmouseleave="hideChartTooltip()">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
-          <span class="font-medium text-slate-800 truncate">${ch}</span>
-        </div>
-        <span class="tabular-nums text-[11px] text-slate-600 shrink-0">${Math.round(chSum).toLocaleString('en-US')} kr (${pctExact.toFixed(1)}%)</span>
-      </div>
+      <tr class="hover:bg-slate-50/70 transition-colors">
+        <td class="py-2.5 px-4 font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white">
+          <div class="flex items-center gap-2">
+            ${renderChannelIconHtml(ch, 'w-5 h-5')}
+            <span>${escHtml(ch)}</span>
+          </div>
+        </td>
+        ${cells}
+        <td class="py-2.5 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${fmtKr(st.periodPlanned)}</td>
+      </tr>
     `;
   }).join('');
+
+  const plannedFootCells = mIdxs.map(m => `<td class="py-2.5 px-2 text-right tabular-nums font-semibold text-slate-900">${fmtBudgetCompact(ctx.monthlyPlanned[m])}</td>`).join('');
+  const actualFootCells = mIdxs.map(m => `<td class="py-2 px-2 text-right tabular-nums text-[11px] text-[#7c3aed]">${fmtBudgetCompact(ctx.monthlyActual[m])}</td>`).join('');
+
+  body.innerHTML = `
+    <table class="w-full text-left border-collapse text-xs">
+      <thead>
+        <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
+          <th class="py-2.5 px-4 font-medium sticky left-0 bg-[#fbfcfd]">Channel</th>
+          ${headCols}
+          <th class="py-2.5 px-3 font-medium text-right whitespace-nowrap">Plan Total</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200/70">${bodyRows}</tbody>
+      <tfoot class="border-t-2 border-slate-200/80 bg-[#fbfcfd]">
+        <tr>
+          <td class="py-2.5 px-4 font-semibold text-slate-900 sticky left-0 bg-[#fbfcfd]">Planned Total</td>
+          ${plannedFootCells}
+          <td class="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">${fmtKr(ctx.periodPlanned)}</td>
+        </tr>
+        <tr class="border-t border-slate-200/60">
+          <td class="py-2 px-4 text-[11px] font-medium text-[#7c3aed] sticky left-0 bg-[#fbfcfd]">Actual Total</td>
+          ${actualFootCells}
+          <td class="py-2 px-3 text-right tabular-nums text-[11px] font-semibold text-[#7c3aed] whitespace-nowrap">${fmtKr(ctx.periodActual)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  `;
 }
 
 function renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned) {
@@ -9075,12 +9823,22 @@ function renderBudgetSubTotal(channels, yearObj, caps, monthlyPlanned) {
   }).join('');
 }
 
-function renderBudgetAllocated(channels, yearObj) {
+function renderBudgetAllocated(ctx) {
   const emptyEl = document.getElementById('budget-allocated-empty');
   const wrapEl = document.getElementById('budget-table-wrapper');
+  const thead = document.getElementById('budget-table-head');
   const tbody = document.getElementById('budget-table-body');
+  const tfoot = document.getElementById('budget-table-foot');
+  const scopeEl = document.getElementById('budget-allocated-scope');
 
-  if (channels.length === 0) {
+  if (ctx.allChannels.length === 0) {
+    emptyEl.innerHTML = 'No channels allocated yet. Click <strong>+ Add Budget</strong> above to add a channel.';
+    emptyEl.classList.remove('hidden');
+    wrapEl.classList.add('hidden');
+    return;
+  }
+  if (ctx.filteredChannels.length === 0) {
+    emptyEl.innerHTML = 'No channels match the current filters. <button type="button" onclick="resetBudgetFilters()" class="underline font-medium text-slate-800 ml-1">Reset filters</button>';
     emptyEl.classList.remove('hidden');
     wrapEl.classList.add('hidden');
     return;
@@ -9088,27 +9846,42 @@ function renderBudgetAllocated(channels, yearObj) {
   emptyEl.classList.add('hidden');
   wrapEl.classList.remove('hidden');
 
-  const caps = ensureMonthlyCaps(budgetYear);
-  const capSum = caps.reduce((a, b) => a + b, 0);
-  const totalAllPlanned = channels.reduce((sum, ch) => sum + yearObj[ch].planned.reduce((a, b) => a + b, 0), 0);
-  const denomTotal = budgetTotalByYear[budgetYear] || capSum || totalAllPlanned || 1;
-  const sortedAllocatedChannels = [...channels].sort((a, b) =>
-    yearObj[b].planned.reduce((x, y) => x + y, 0) - yearObj[a].planned.reduce((x, y) => x + y, 0)
+  const mIdxs = ctx.periodInfo.monthIndices;
+  const fmtKr = v => `${Math.round(Number(v) || 0).toLocaleString('en-US')} kr`;
+  if (scopeEl) scopeEl.textContent = `${ctx.filteredChannels.length} channel${ctx.filteredChannels.length === 1 ? '' : 's'} · ${ctx.periodInfo.shortLabel} ${budgetYear}`;
+
+  if (thead) {
+    thead.innerHTML = `
+      <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
+        <th class="py-3 px-4 font-medium sticky left-0 bg-[#fbfcfd]">Channel</th>
+        ${mIdxs.map(m => `<th class="py-3 px-2.5 font-medium text-right">${monthNames[m]}</th>`).join('')}
+        <th class="py-3 px-3 font-medium text-right">${mIdxs.length === 12 ? 'Total' : ctx.periodInfo.shortLabel + ' Total'}</th>
+        <th class="py-3 px-3 font-medium text-right">% of Total</th>
+        <th class="py-3 px-3 font-medium text-right"></th>
+      </tr>
+    `;
+  }
+
+  const denomTotal = ctx.isChannelSubset
+    ? (ctx.periodPlanned || 1)
+    : (ctx.periodTotalBudget || ctx.periodPlanned || 1);
+
+  const sortedAllocatedChannels = [...ctx.filteredChannels].sort((a, b) =>
+    ctx.channelStats[b].periodPlanned - ctx.channelStats[a].periodPlanned
   );
 
   tbody.innerHTML = sortedAllocatedChannels.map(ch => {
-    const row = yearObj[ch];
-    const rowPlanned = row.planned.reduce((a, b) => a + b, 0);
-    const pctOfTotal = denomTotal > 0 ? ((rowPlanned / denomTotal) * 100).toFixed(1) : '0.0';
-    const escCh = ch.replace(/'/g, "\\'");
+    const st = ctx.channelStats[ch];
+    const pctOfTotal = denomTotal > 0 ? ((st.periodPlanned / denomTotal) * 100).toFixed(1) : '0.0';
+    const escCh = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-    const monthCells = row.planned.map((val, mIdx) => `
+    const monthCells = mIdxs.map(mIdx => `
       <td class="py-2.5 px-1.5 text-right tabular-nums">
         <input
           type="number"
           min="0"
           step="any"
-          value="${val}"
+          value="${st.planned[mIdx]}"
           onchange="updateBudgetCell('${escCh}', ${mIdx}, this.value)"
           class="w-16 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1 py-0.5 text-xs text-slate-800 focus:outline-none tabular-nums"
         />
@@ -9120,24 +9893,29 @@ function renderBudgetAllocated(channels, yearObj) {
         <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white">
           <div class="flex items-center gap-2">
             ${renderChannelIconHtml(ch, 'w-5 h-5')}
-            <span>${ch}</span>
+            <div>
+              <div>${escHtml(ch)}</div>
+              <div class="text-[10px] font-normal text-slate-400">${escHtml(st.category)}</div>
+            </div>
           </div>
         </td>
         ${monthCells}
-        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${Math.round(rowPlanned).toLocaleString('en-US')} kr</td>
+        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${fmtKr(st.periodPlanned)}</td>
         <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
           <div class="inline-flex items-center justify-end gap-1">
-            <input
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              value="${pctOfTotal}"
-              onchange="updateBudgetChannelTotalPct('${escCh}', this.value)"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
-              class="w-14 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1 py-0.5 text-xs font-medium text-slate-700 focus:outline-none tabular-nums"
-            />
-            <span class="text-[11px] text-slate-400">%</span>
+            ${mIdxs.length === 12
+              ? `<input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  value="${pctOfTotal}"
+                  onchange="updateBudgetChannelTotalPct('${escCh}', this.value)"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
+                  class="w-14 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1 py-0.5 text-xs font-medium text-slate-700 focus:outline-none tabular-nums"
+                /><span class="text-[11px] text-slate-400">%</span>`
+              : `<span class="text-xs font-medium text-slate-600">${pctOfTotal}%</span>`
+            }
           </div>
         </td>
         <td class="py-3 px-3 text-right">
@@ -9146,6 +9924,29 @@ function renderBudgetAllocated(channels, yearObj) {
       </tr>
     `;
   }).join('');
+
+  if (tfoot) {
+    const allocPctTotal = denomTotal > 0 ? ((ctx.periodPlanned / denomTotal) * 100).toFixed(1) : '0.0';
+    const hasCaps = !ctx.isChannelSubset && mIdxs.some(m => (Number(ctx.caps[m]) || 0) > 0);
+    tfoot.innerHTML = `
+      <tr class="font-semibold text-slate-900">
+        <td class="py-3 px-4 sticky left-0 bg-[#fbfcfd]">Total Planned</td>
+        ${mIdxs.map(m => `<td class="py-3 px-2.5 text-right tabular-nums">${fmtBudgetCompact(ctx.monthlyPlanned[m])}</td>`).join('')}
+        <td class="py-3 px-3 text-right tabular-nums whitespace-nowrap">${fmtKr(ctx.periodPlanned)}</td>
+        <td class="py-3 px-3 text-right tabular-nums text-slate-600">${allocPctTotal}%</td>
+        <td></td>
+      </tr>
+      ${hasCaps ? `
+        <tr class="border-t border-slate-200/60 text-[11px] text-slate-500">
+          <td class="py-2 px-4 sticky left-0 bg-[#fbfcfd]">Monthly Cap</td>
+          ${mIdxs.map(m => `<td class="py-2 px-2.5 text-right tabular-nums">${ctx.caps[m] > 0 ? fmtBudgetCompact(ctx.caps[m]) : '—'}</td>`).join('')}
+          <td class="py-2 px-3 text-right tabular-nums whitespace-nowrap">${fmtKr(ctx.periodCap)}</td>
+          <td class="py-2 px-3 text-right tabular-nums ${ctx.periodCap - ctx.periodPlanned < 0 ? 'text-rose-600 font-medium' : 'text-emerald-700'}">${ctx.periodCap - ctx.periodPlanned >= 0 ? `${fmtBudgetCompact(ctx.periodCap - ctx.periodPlanned)} free` : `${fmtBudgetCompact(Math.abs(ctx.periodCap - ctx.periodPlanned))} over`}</td>
+          <td></td>
+        </tr>
+      ` : ''}
+    `;
+  }
 }
 
 function updateBudgetChannelTotalPct(channel, pctVal) {
@@ -9193,12 +9994,22 @@ function updateBudgetChannelTotalPct(channel, pctVal) {
   if (typeof scheduleWorkspaceSave === 'function') scheduleWorkspaceSave();
 }
 
-function renderBudgetActual(channels, yearObj) {
+function renderBudgetActual(ctx) {
   const emptyEl = document.getElementById('budget-actual-empty');
   const wrapEl = document.getElementById('budget-actual-wrapper');
+  const thead = document.getElementById('budget-actual-head');
   const tbody = document.getElementById('budget-actual-body');
+  const tfoot = document.getElementById('budget-actual-foot');
+  const scopeEl = document.getElementById('budget-actual-scope');
 
-  if (channels.length === 0) {
+  if (ctx.allChannels.length === 0) {
+    emptyEl.innerHTML = 'No channels added yet. Click <strong>+ Add Budget</strong> above to start tracking actual spend.';
+    emptyEl.classList.remove('hidden');
+    wrapEl.classList.add('hidden');
+    return;
+  }
+  if (ctx.filteredChannels.length === 0) {
+    emptyEl.innerHTML = 'No channels match the current filters. <button type="button" onclick="resetBudgetFilters()" class="underline font-medium text-slate-800 ml-1">Reset filters</button>';
     emptyEl.classList.remove('hidden');
     wrapEl.classList.add('hidden');
     return;
@@ -9206,44 +10017,96 @@ function renderBudgetActual(channels, yearObj) {
   emptyEl.classList.add('hidden');
   wrapEl.classList.remove('hidden');
 
-  const sortedActualChannels = [...channels].sort((a, b) =>
-    yearObj[b].actual.reduce((x, y) => x + y, 0) - yearObj[a].actual.reduce((x, y) => x + y, 0)
+  const mIdxs = ctx.periodInfo.monthIndices;
+  const fmtKr = v => `${Math.round(Number(v) || 0).toLocaleString('en-US')} kr`;
+  if (scopeEl) scopeEl.textContent = `${ctx.filteredChannels.length} channel${ctx.filteredChannels.length === 1 ? '' : 's'} · ${ctx.periodInfo.shortLabel} ${budgetYear}`;
+
+  if (thead) {
+    thead.innerHTML = `
+      <tr class="border-b border-slate-200/80 bg-[#fbfcfd] text-slate-500">
+        <th class="py-3 px-4 font-medium sticky left-0 bg-[#fbfcfd]">Channel</th>
+        ${mIdxs.map(m => `<th class="py-3 px-2.5 font-medium text-right">${monthNames[m]}</th>`).join('')}
+        <th class="py-3 px-3 font-medium text-right">Actual Total</th>
+      </tr>
+    `;
+  }
+
+  const sortedActualChannels = [...ctx.filteredChannels].sort((a, b) =>
+    (ctx.channelStats[b].periodActual - ctx.channelStats[a].periodActual) ||
+    (ctx.channelStats[b].periodPlanned - ctx.channelStats[a].periodPlanned)
   );
 
   tbody.innerHTML = sortedActualChannels.map(ch => {
-    const row = yearObj[ch];
-    const rowActual = row.actual.reduce((a, b) => a + b, 0);
-    const escCh = ch.replace(/'/g, "\\'");
+    const st = ctx.channelStats[ch];
+    const escCh = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-    const monthCells = row.actual.map((val, mIdx) => `
-      <td class="py-2.5 px-1.5 text-right tabular-nums">
-        <input
-          type="number"
-          min="0"
-          step="any"
-          value="${val}"
-          onchange="updateBudgetActualCell('${escCh}', ${mIdx}, this.value)"
-          class="w-16 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1 py-0.5 text-xs text-slate-800 focus:outline-none tabular-nums"
-        />
-      </td>
-    `).join('');
+    const monthCells = mIdxs.map(mIdx => {
+      const pVal = st.planned[mIdx] || 0;
+      const aVal = st.actual[mIdx] || 0;
+      const over = aVal > pVal && aVal > 0;
+      return `
+        <td class="py-2.5 px-1.5 text-right tabular-nums">
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value="${aVal}"
+            title="Planned: ${fmtKr(pVal)}"
+            onchange="updateBudgetActualCell('${escCh}', ${mIdx}, this.value)"
+            class="w-16 text-right bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-slate-300 rounded px-1 py-0.5 text-xs ${over ? 'text-rose-600 font-semibold' : 'text-slate-800'} focus:outline-none tabular-nums"
+          />
+        </td>
+      `;
+    }).join('');
 
     return `
       <tr class="hover:bg-slate-50/70 transition-colors">
-        <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white">${ch}</td>
+        <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap sticky left-0 bg-white">
+          <div class="flex items-center gap-2">
+            ${renderChannelIconHtml(ch, 'w-5 h-5')}
+            <div>
+              <div>${escHtml(ch)}</div>
+              <div class="text-[10px] font-normal text-slate-400">Plan ${fmtKr(st.periodPlanned)}</div>
+            </div>
+          </div>
+        </td>
         ${monthCells}
-        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${Math.round(rowActual).toLocaleString('en-US')} kr</td>
+        <td class="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 whitespace-nowrap">${fmtKr(st.periodActual)}</td>
       </tr>
     `;
   }).join('');
+
+  if (tfoot) {
+    tfoot.innerHTML = `
+      <tr class="font-semibold text-slate-900">
+        <td class="py-3 px-4 sticky left-0 bg-[#fbfcfd]">Total Actual</td>
+        ${mIdxs.map(m => `<td class="py-3 px-2.5 text-right tabular-nums text-[#7c3aed]">${fmtBudgetCompact(ctx.monthlyActual[m])}</td>`).join('')}
+        <td class="py-3 px-3 text-right tabular-nums text-[#7c3aed] whitespace-nowrap">${fmtKr(ctx.periodActual)}</td>
+      </tr>
+      <tr class="border-t border-slate-200/60 text-[11px] text-slate-500">
+        <td class="py-2 px-4 sticky left-0 bg-[#fbfcfd]">Planned Reference</td>
+        ${mIdxs.map(m => `<td class="py-2 px-2.5 text-right tabular-nums">${fmtBudgetCompact(ctx.monthlyPlanned[m])}</td>`).join('')}
+        <td class="py-2 px-3 text-right tabular-nums whitespace-nowrap">${fmtKr(ctx.periodPlanned)}</td>
+      </tr>
+    `;
+  }
 }
 
-function renderBudgetVariance(channels, yearObj) {
+function renderBudgetVariance(ctx) {
   const emptyEl = document.getElementById('budget-variance-empty');
   const wrapEl = document.getElementById('budget-variance-wrapper');
   const tbody = document.getElementById('budget-variance-body');
+  const tfoot = document.getElementById('budget-variance-foot');
+  const scopeEl = document.getElementById('budget-variance-scope');
 
-  if (channels.length === 0) {
+  if (ctx.allChannels.length === 0) {
+    emptyEl.innerHTML = 'No variance data yet. Add channel budgets and actuals to inspect variance.';
+    emptyEl.classList.remove('hidden');
+    wrapEl.classList.add('hidden');
+    return;
+  }
+  if (ctx.filteredChannels.length === 0) {
+    emptyEl.innerHTML = 'No channels match the current filters. <button type="button" onclick="resetBudgetFilters()" class="underline font-medium text-slate-800 ml-1">Reset filters</button>';
     emptyEl.classList.remove('hidden');
     wrapEl.classList.add('hidden');
     return;
@@ -9251,35 +10114,74 @@ function renderBudgetVariance(channels, yearObj) {
   emptyEl.classList.add('hidden');
   wrapEl.classList.remove('hidden');
 
-  const sortedVarChannels = [...channels].sort((a, b) => {
-    const aAct = yearObj[a].actual.reduce((x, y) => x + y, 0);
-    const bAct = yearObj[b].actual.reduce((x, y) => x + y, 0);
+  const fmtKr = v => `${Math.round(Number(v) || 0).toLocaleString('en-US')} kr`;
+  if (scopeEl) scopeEl.textContent = `${ctx.filteredChannels.length} channel${ctx.filteredChannels.length === 1 ? '' : 's'} · ${ctx.periodInfo.label} ${budgetYear}`;
+
+  const sortedVarChannels = [...ctx.filteredChannels].sort((a, b) => {
+    const aAct = ctx.channelStats[a].periodActual;
+    const bAct = ctx.channelStats[b].periodActual;
     if (bAct !== aAct) return bAct - aAct;
-    return yearObj[b].planned.reduce((x, y) => x + y, 0) - yearObj[a].planned.reduce((x, y) => x + y, 0);
+    return ctx.channelStats[b].periodPlanned - ctx.channelStats[a].periodPlanned;
   });
 
-  tbody.innerHTML = sortedVarChannels.map(ch => {
-    const row = yearObj[ch];
-    const p = row.planned.reduce((a, b) => a + b, 0);
-    const a = row.actual.reduce((a, b) => a + b, 0);
+  tbody.innerHTML = sortedVarChannels.map((ch, idx) => {
+    const st = ctx.channelStats[ch];
+    const p = st.periodPlanned;
+    const a = st.periodActual;
+    const rem = p - a;
     const diff = a - p;
     const sign = diff > 0 ? '+' : '';
-    const util = p > 0 ? Math.round((a / p) * 100) : 0;
+    const util = p > 0 ? Math.round((a / p) * 100) : (a > 0 ? 100 : 0);
+    const isOver = diff > 0;
+    const color = getChannelColor(ch, idx);
 
     return `
       <tr class="hover:bg-slate-50/70 transition-colors">
-        <td class="py-3.5 px-4 font-semibold text-slate-900">${ch}</td>
-        <td class="py-3.5 px-4 text-right tabular-nums text-slate-700">${Math.round(p).toLocaleString('en-US')} kr</td>
-        <td class="py-3.5 px-4 text-right tabular-nums text-slate-700">${Math.round(a).toLocaleString('en-US')} kr</td>
+        <td class="py-3.5 px-4 font-semibold text-slate-900">
+          <div class="flex items-center gap-2">
+            ${renderChannelIconHtml(ch, 'w-5 h-5')}
+            <div>
+              <div>${escHtml(ch)}</div>
+              <div class="text-[10px] font-normal text-slate-400">${escHtml(st.category)}</div>
+            </div>
+          </div>
+        </td>
+        <td class="py-3.5 px-4 text-right tabular-nums text-slate-700">${fmtKr(p)}</td>
+        <td class="py-3.5 px-4 text-right tabular-nums font-medium text-[#7c3aed]">${fmtKr(a)}</td>
+        <td class="py-3.5 px-4 text-right tabular-nums ${rem < 0 ? 'text-rose-600 font-medium' : 'text-emerald-700'}">${rem < 0 ? '0 kr' : fmtKr(rem)}</td>
         <td class="py-3.5 px-4 text-right tabular-nums">
-          <span class="px-2 py-0.5 rounded text-[11px] ${diff > 0 ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
-            ${sign}${Math.round(diff).toLocaleString('en-US')} kr
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${isOver ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
+            ${sign}${fmtKr(diff)}
           </span>
         </td>
-        <td class="py-3.5 px-4 text-right tabular-nums text-slate-600">${util}%</td>
+        <td class="py-3.5 px-4 text-right tabular-nums">
+          <div class="inline-flex items-center justify-end gap-2 min-w-[90px]">
+            <div class="w-14 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full ${isOver ? 'bg-rose-500' : ''}" style="width:${Math.min(100, util)}%;${isOver ? '' : `background:${color}`}"></div>
+            </div>
+            <span class="${isOver ? 'text-rose-600 font-semibold' : 'text-slate-600'} w-8 text-right">${util}%</span>
+          </div>
+        </td>
       </tr>
     `;
   }).join('');
+
+  if (tfoot) {
+    const totalDiff = ctx.periodVariance;
+    const totalRem = ctx.periodRemaining;
+    const totalUtil = ctx.periodPlanned > 0 ? Math.round((ctx.periodActual / ctx.periodPlanned) * 100) : 0;
+    const diffSign = totalDiff > 0 ? '+' : '';
+    tfoot.innerHTML = `
+      <tr class="font-semibold text-slate-900">
+        <td class="py-3 px-4">Total (${sortedVarChannels.length} ch)</td>
+        <td class="py-3 px-4 text-right tabular-nums">${fmtKr(ctx.periodPlanned)}</td>
+        <td class="py-3 px-4 text-right tabular-nums text-[#7c3aed]">${fmtKr(ctx.periodActual)}</td>
+        <td class="py-3 px-4 text-right tabular-nums ${totalRem < 0 ? 'text-rose-600' : 'text-emerald-700'}">${totalRem < 0 ? '0 kr' : fmtKr(totalRem)}</td>
+        <td class="py-3 px-4 text-right tabular-nums ${totalDiff > 0 ? 'text-rose-600' : 'text-emerald-700'}">${diffSign}${fmtKr(totalDiff)}</td>
+        <td class="py-3 px-4 text-right tabular-nums">${totalUtil}%</td>
+      </tr>
+    `;
+  }
 }
 
 // === BUDGET HYPOTHESIS & FORECASTING ===
@@ -10177,122 +11079,385 @@ async function exportBudgetToPdf() {
   }
 }
 
-function drawBudgetChart(monthlyPlanned, monthlyActual) {
-  const cfg = universalChartConfigs['budget-compare'] || { period: 'full', view: 'bars' };
-  if (cfg.period !== 'full' || cfg.view !== 'bars') {
-    let lbls = monthNames.slice();
-    let pArr = monthlyPlanned.slice();
-    let aArr = monthlyActual.slice();
-    if (cfg.period === 'h1') {
-      lbls = monthNames.slice(0, 6);
-      pArr = monthlyPlanned.slice(0, 6);
-      aArr = monthlyActual.slice(0, 6);
-    } else if (cfg.period === 'h2') {
-      lbls = monthNames.slice(6, 12);
-      pArr = monthlyPlanned.slice(6, 12);
-      aArr = monthlyActual.slice(6, 12);
-    }
-    drawHomeBarChart('budgetCompareChart', lbls, pArr, aArr, {
-      mode: cfg.view === 'bars' ? 'bars' : cfg.view,
-      granularity: cfg.period === 'quarterly' ? 'quarterly' : 'monthly'
-    });
-    return;
-  }
+function drawBudgetChart(ctxOrPlanned, legacyActual) {
   const canvas = document.getElementById('budgetCompareChart');
   if (!canvas) return;
-  const totalYearPlanned = monthlyPlanned.reduce((a, b) => a + b, 0);
-  canvas._barMeta = { monthlyPlanned, monthlyActual, totalYearPlanned, hoverIdx: -1 };
+  // Clean up any legacy drawHomeBarChart inline handlers/tooltips
+  canvas.onmousemove = null;
+  canvas.onmouseleave = null;
+  canvas.parentElement?.querySelector('.home-chart-tip')?.remove();
 
-  const renderBars = (hoverIdx = -1) => {
+  const ctxObj = (ctxOrPlanned && !Array.isArray(ctxOrPlanned))
+    ? ctxOrPlanned
+    : getFilteredBudgetContext();
+
+  const monthlyPlanned = Array.isArray(ctxOrPlanned) ? ctxOrPlanned : ctxObj.monthlyPlanned;
+  const monthlyActual = Array.isArray(legacyActual) ? legacyActual : ctxObj.monthlyActual;
+  const monthlyCaps = ctxObj.caps || Array(12).fill(0);
+  const periodInfo = ctxObj.periodInfo || getBudgetPeriodInfo(budgetFilters.period);
+  const cfg = universalChartConfigs['budget-compare'] || { period: budgetFilters.period, view: 'bars' };
+  const viewMode = cfg.view || 'bars'; // 'bars' | 'line' | 'cumulative'
+  const seriesMode = budgetChartSeries || cfg.series || 'both'; // 'both' | 'planned' | 'actual' | 'variance'
+
+  // Build slot arrays for the active period
+  let slots = [];
+  if (periodInfo.isQuarterly) {
+    slots = [0, 1, 2, 3].map(q => {
+      const mRange = [q * 3, q * 3 + 1, q * 3 + 2];
+      return {
+        label: `Q${q + 1}`,
+        fullLabel: `Q${q + 1} ${budgetYear}`,
+        focusKey: `q${q + 1}`,
+        planned: mRange.reduce((s, m) => s + (monthlyPlanned[m] || 0), 0),
+        actual: mRange.reduce((s, m) => s + (monthlyActual[m] || 0), 0),
+        cap: mRange.reduce((s, m) => s + (Number(monthlyCaps[m]) || 0), 0)
+      };
+    });
+  } else {
+    slots = periodInfo.monthIndices.map(m => ({
+      label: monthNames[m],
+      fullLabel: `${fullMonthNames[m]} ${budgetYear}`,
+      focusKey: `m${m}`,
+      planned: monthlyPlanned[m] || 0,
+      actual: monthlyActual[m] || 0,
+      cap: Number(monthlyCaps[m]) || 0
+    }));
+  }
+
+  // Fallback: if user set Total Budget / Monthly Caps but hasn't allocated channels yet, show caps cleanly on the graph
+  const sumSlotPlanned = slots.reduce((s, x) => s + x.planned, 0);
+  const sumSlotCap = slots.reduce((s, x) => s + x.cap, 0);
+  const usingCapFallback = !ctxObj.isChannelSubset && sumSlotPlanned <= 0 && sumSlotCap > 0;
+  const showCapLine = !ctxObj.isChannelSubset && sumSlotCap > 0 && seriesMode !== 'variance' && (
+    usingCapFallback || slots.some(s => Math.abs(s.cap - s.planned) > 1)
+  );
+
+  // Compute display series (with optional cumulative accumulation)
+  let dispPlanned = slots.map(s => (usingCapFallback ? s.cap : s.planned));
+  let dispActual = slots.map(s => s.actual);
+  let dispCap = slots.map(s => s.cap);
+
+  if (viewMode === 'cumulative') {
+    let cp = 0, ca = 0, cc = 0;
+    dispPlanned = dispPlanned.map(v => (cp += v));
+    dispActual = dispActual.map(v => (ca += v));
+    dispCap = dispCap.map(v => (cc += v));
+  }
+  const dispVariance = dispActual.map((a, i) => a - dispPlanned[i]);
+
+  // Update legend dynamically to match active series & cap line
+  const legendEl = document.getElementById('budget-compare-legend');
+  if (legendEl) {
+    const items = [];
+    if (seriesMode === 'variance') {
+      items.push(`<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10b981] inline-block"></span><span>Under / On Budget</span></span>`);
+      items.push(`<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#f43f5e] inline-block"></span><span>Over Budget</span></span>`);
+    } else {
+      if (seriesMode === 'both' || seriesMode === 'planned') {
+        items.push(`<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10b981] inline-block"></span><span>${usingCapFallback ? 'Budget Cap (unallocated)' : 'Planned'}</span></span>`);
+      }
+      if (seriesMode === 'both' || seriesMode === 'actual') {
+        items.push(`<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#7c3aed] inline-block"></span><span>Actual Spend</span></span>`);
+      }
+      if (showCapLine && !usingCapFallback) {
+        items.push(`<span class="flex items-center gap-1.5 text-slate-500"><span class="w-3.5 border-t-2 border-dashed border-amber-500 inline-block"></span><span>Monthly Budget Cap</span></span>`);
+      }
+    }
+    legendEl.innerHTML = items.join('');
+  }
+
+  const totalPeriodPlanned = dispPlanned.length && viewMode === 'cumulative'
+    ? dispPlanned[dispPlanned.length - 1]
+    : slots.reduce((s, x) => s + x.planned, 0);
+
+  canvas._barMeta = {
+    slots,
+    dispPlanned,
+    dispActual,
+    dispCap,
+    dispVariance,
+    viewMode,
+    seriesMode,
+    showCapLine,
+    usingCapFallback,
+    totalPeriodPlanned,
+    hoverIdx: -1
+  };
+
+  const renderChart = (hoverIdx = -1) => {
+    const meta = canvas._barMeta;
+    if (!meta) return;
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    const width = rect.width || 680;
-    const height = 200;
+    const wrapRect = (canvas.parentElement || canvas).getBoundingClientRect();
+    const width = Math.max(260, Math.floor(wrapRect.width || 620));
+    const height = 220;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     canvas.style.width = '100%';
     canvas.style.height = height + 'px';
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const maxVal = Math.max(100, ...monthlyPlanned, ...monthlyActual) * 1.15;
-    const padL = 48, padR = 14, padT = 14, padB = 30;
+    const dark = typeof isDarkTheme === 'function' && isDarkTheme();
+    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const padL = 52, padR = 16, padT = 18, padB = 30;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
-    const uiFont = '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+    const n = meta.slots.length;
+    const groupW = plotW / Math.max(1, n);
 
-    canvas._barMeta.padL = padL;
-    canvas._barMeta.padR = padR;
-    canvas._barMeta.width = width;
-    canvas._barMeta.plotW = plotW;
+    meta.padL = padL;
+    meta.padR = padR;
+    meta.width = width;
+    meta.plotW = plotW;
+    meta.n = n;
 
-    ctx.strokeStyle = isDarkTheme() ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
+    // VARIANCE DIVERGING MODE (Actual - Planned)
+    if (meta.seriesMode === 'variance') {
+      const maxAbs = Math.max(100, ...meta.dispVariance.map(v => Math.abs(v))) * 1.18;
+      const zeroY = padT + plotH / 2;
+
+      // Grid lines: +max, 0, -max
+      ctx.font = `10px ${uiFont}`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      [-1, -0.5, 0, 0.5, 1].forEach(frac => {
+        const y = zeroY - frac * (plotH / 2);
+        const val = maxAbs * frac;
+        ctx.beginPath();
+        ctx.strokeStyle = frac === 0
+          ? (dark ? 'rgba(148,163,184,0.35)' : '#cbd5e1')
+          : (dark ? 'rgba(148,163,184,0.12)' : '#f1f5f9');
+        ctx.lineWidth = frac === 0 ? 1.2 : 1;
+        if (frac !== 0) ctx.setLineDash([4, 4]);
+        ctx.moveTo(padL, y);
+        ctx.lineTo(width - padR, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#94a3b8';
+        const sign = val > 0 ? '+' : '';
+        ctx.fillText(frac === 0 ? '0' : `${sign}${fmtBudgetCompact(val)}`, padL - 7, y);
+      });
+
+      const barW = Math.min(28, Math.max(10, groupW * 0.42));
+      meta.slots.forEach((slot, idx) => {
+        const colX = padL + idx * groupW;
+        const cx = colX + groupW / 2;
+        const isHovered = idx === hoverIdx;
+        const v = meta.dispVariance[idx];
+        const h = (Math.abs(v) / maxAbs) * (plotH / 2);
+
+        if (isHovered) {
+          ctx.fillStyle = dark ? 'rgba(30,41,59,0.75)' : 'rgba(241,245,249,0.9)';
+          ctx.beginPath();
+          ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
+          ctx.fill();
+        }
+
+        if (h > 0.5) {
+          ctx.save();
+          ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.48 : 1;
+          ctx.fillStyle = v > 0 ? '#f43f5e' : '#10b981';
+          const yTop = v > 0 ? zeroY - h : zeroY;
+          const r = Math.min(5, barW / 2, h / 2);
+          ctx.beginPath();
+          ctx.roundRect(cx - barW / 2, yTop, barW, h, v > 0 ? [r, r, 0, 0] : [0, 0, r, r]);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = isHovered ? (dark ? '#f8fafc' : '#0f172a') : '#64748b';
+        ctx.font = `${isHovered ? '600 ' : ''}10px ${uiFont}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(slot.label, cx, height - 10);
+      });
+      return;
+    }
+
+    // STANDARD MODE (Both / Planned / Actual)
+    const activeVals = [];
+    if (meta.seriesMode === 'both' || meta.seriesMode === 'planned') activeVals.push(...meta.dispPlanned);
+    if (meta.seriesMode === 'both' || meta.seriesMode === 'actual') activeVals.push(...meta.dispActual);
+    if (meta.showCapLine) activeVals.push(...meta.dispCap);
+    const maxVal = Math.max(100, ...activeVals) * 1.15;
+
+    ctx.strokeStyle = dark ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.fillStyle = '#94a3b8';
     ctx.font = `10px ${uiFont}`;
-    [0, 0.5, 1].forEach(frac => {
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [0, 0.25, 0.5, 0.75, 1].forEach(frac => {
       const val = Math.round(maxVal * frac);
       const y = padT + plotH - frac * plotH;
       ctx.beginPath();
       ctx.moveTo(padL, y);
       ctx.lineTo(width - padR, y);
       ctx.stroke();
-      ctx.fillText(val >= 1000 ? Math.round(val / 1000) + 'k' : String(val), 4, y + 3);
+      ctx.fillText(fmtBudgetCompact(val), padL - 7, y);
     });
     ctx.setLineDash([]);
 
-    const groupW = plotW / 12;
-    const barW = Math.min(12, Math.max(5, (groupW - 12) / 2));
-    const pillR = barW / 2;
+    const showPlanned = meta.seriesMode === 'both' || meta.seriesMode === 'planned';
+    const showActual = meta.seriesMode === 'both' || meta.seriesMode === 'actual';
 
-    monthNames.forEach((mLbl, idx) => {
-      const colX = padL + idx * groupW;
-      const centerX = colX + groupW / 2;
-      const isHovered = idx === hoverIdx;
+    if (meta.viewMode === 'line' || meta.viewMode === 'cumulative') {
+      // Hover column highlight
+      if (hoverIdx >= 0 && hoverIdx < n) {
+        const colX = padL + hoverIdx * groupW;
+        ctx.fillStyle = dark ? 'rgba(30,41,59,0.65)' : 'rgba(241,245,249,0.85)';
+        ctx.beginPath();
+        ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
+        ctx.fill();
+      }
 
-      ctx.fillStyle = isDarkTheme() ? (isHovered ? 'rgba(30, 41, 59, 0.9)' : 'rgba(30, 41, 59, 0.45)') : (isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)');
+      const drawSeries = (arr, color, fillRgba) => {
+        const pts = arr.map((v, i) => ({
+          x: padL + i * groupW + groupW / 2,
+          y: padT + plotH - (v / maxVal) * plotH
+        }));
+        if (pts.length === 1) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, 5, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        ctx.beginPath();
+        pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        if (fillRgba) {
+          ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
+          ctx.lineTo(pts[0].x, padT + plotH);
+          ctx.closePath();
+          ctx.fillStyle = fillRgba;
+          ctx.fill();
+        }
+        pts.forEach((pt, idx) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, idx === hoverIdx ? 4.5 : 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      };
+
+      if (showPlanned) drawSeries(meta.dispPlanned, '#10b981', dark ? 'rgba(16,185,129,0.12)' : 'rgba(16,185,129,0.08)');
+      if (showActual) drawSeries(meta.dispActual, '#7c3aed', dark ? 'rgba(124,58,237,0.14)' : 'rgba(124,58,237,0.08)');
+
+      meta.slots.forEach((slot, idx) => {
+        const cx = padL + idx * groupW + groupW / 2;
+        const isHovered = idx === hoverIdx;
+        ctx.fillStyle = isHovered ? (dark ? '#f8fafc' : '#0f172a') : '#64748b';
+        ctx.font = `${isHovered ? '600 ' : ''}10px ${uiFont}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(slot.label, cx, height - 10);
+      });
+    } else {
+      // BARS MODE
+      const pairMode = showPlanned && showActual;
+      const barW = pairMode
+        ? Math.min(18, Math.max(6, (groupW - 14) / 2))
+        : Math.min(30, Math.max(10, groupW * 0.45));
+      const pillR = Math.min(5, barW / 2);
+
+      meta.slots.forEach((slot, idx) => {
+        const colX = padL + idx * groupW;
+        const cx = colX + groupW / 2;
+        const isHovered = idx === hoverIdx;
+
+        ctx.fillStyle = dark
+          ? (isHovered ? 'rgba(30, 41, 59, 0.9)' : 'rgba(30, 41, 59, 0.42)')
+          : (isHovered ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.95)');
+        ctx.beginPath();
+        ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
+        ctx.fill();
+
+        const pVal = meta.dispPlanned[idx];
+        const aVal = meta.dispActual[idx];
+        const pH = (pVal / maxVal) * plotH;
+        const aH = (aVal / maxVal) * plotH;
+
+        ctx.save();
+        ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.52 : 1;
+
+        if (showPlanned && pH > 0) {
+          ctx.fillStyle = meta.usingCapFallback ? 'rgba(16, 185, 129, 0.45)' : '#10b981';
+          const px = pairMode ? cx - barW - 1.5 : cx - barW / 2;
+          ctx.beginPath();
+          ctx.roundRect(px, padT + plotH - pH, barW, pH, [pillR, pillR, pillR, pillR]);
+          ctx.fill();
+        }
+        if (showActual && aH > 0) {
+          ctx.fillStyle = '#7c3aed';
+          const ax = pairMode ? cx + 1.5 : cx - barW / 2;
+          ctx.beginPath();
+          ctx.roundRect(ax, padT + plotH - aH, barW, aH, [pillR, pillR, pillR, pillR]);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Compact numeric data labels when <= 6 bars for instant readability
+        if (n <= 6) {
+          ctx.font = `600 9.5px ${uiFont}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          if (showPlanned && pVal > 0) {
+            const px = pairMode ? cx - barW / 2 - 1.5 : cx;
+            ctx.fillStyle = dark ? '#34d399' : '#047857';
+            ctx.fillText(fmtBudgetCompact(pVal), px, Math.max(padT + 10, padT + plotH - pH - 3));
+          }
+          if (showActual && aVal > 0) {
+            const ax = pairMode ? cx + barW / 2 + 1.5 : cx;
+            ctx.fillStyle = dark ? '#a78bfa' : '#6d28d9';
+            ctx.fillText(fmtBudgetCompact(aVal), ax, Math.max(padT + 10, padT + plotH - aH - 3));
+          }
+        }
+
+        ctx.fillStyle = isHovered ? (dark ? '#f8fafc' : '#0f172a') : '#64748b';
+        ctx.font = `${isHovered ? '600 ' : ''}10px ${uiFont}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(slot.label, cx, height - 10);
+      });
+    }
+
+    // Monthly Budget Cap dashed reference line (only when distinct from channel planned)
+    if (meta.showCapLine && !meta.usingCapFallback) {
+      const capPts = meta.dispCap.map((v, i) => ({
+        x: padL + i * groupW + groupW / 2,
+        y: padT + plotH - (v / maxVal) * plotH
+      }));
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
       ctx.beginPath();
-      ctx.roundRect(colX + 3, padT, Math.max(4, groupW - 6), plotH, 7);
-      ctx.fill();
-
-      const pH = (monthlyPlanned[idx] / maxVal) * plotH;
-      const aH = (monthlyActual[idx] / maxVal) * plotH;
-
-      ctx.globalAlpha = hoverIdx !== -1 && !isHovered ? 0.55 : 1;
-      if (pH > 0) {
-        ctx.fillStyle = '#10b981';
-        ctx.beginPath();
-        ctx.roundRect(centerX - barW - 1.5, padT + plotH - pH, barW, pH, [pillR, pillR, pillR, pillR]);
-        ctx.fill();
+      if (capPts.length === 1) {
+        ctx.moveTo(padL + 12, capPts[0].y);
+        ctx.lineTo(width - padR - 12, capPts[0].y);
+      } else {
+        capPts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
       }
-
-      if (aH > 0) {
-        ctx.fillStyle = '#7c3aed';
-        ctx.beginPath();
-        ctx.roundRect(centerX + 1.5, padT + plotH - aH, barW, aH, [pillR, pillR, pillR, pillR]);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      ctx.fillStyle = isHovered ? '#0f172a' : '#64748b';
-      ctx.font = `${isHovered ? '600 ' : ''}10px ${uiFont}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(mLbl, centerX, height - 10);
-      ctx.textAlign = 'left';
-    });
+      ctx.stroke();
+      ctx.restore();
+    }
   };
 
-  canvas._barMeta.render = renderBars;
-  renderBars(-1);
+  canvas._barMeta.render = renderChart;
+  renderChart(-1);
 
   if (!canvas._barsBound) {
     canvas._barsBound = true;
     canvas.style.cursor = 'pointer';
     canvas.addEventListener('mousemove', e => {
       const meta = canvas._barMeta;
-      if (!meta || !meta.plotW) return;
+      if (!meta || !meta.plotW || !meta.n) return;
       const rect = canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       if (mx < meta.padL || mx > meta.width - meta.padR) {
@@ -10303,24 +11468,37 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
         hideChartTooltip();
         return;
       }
-      const idx = Math.min(11, Math.max(0, Math.floor((mx - meta.padL) / (meta.plotW / 12))));
+      const idx = Math.min(meta.n - 1, Math.max(0, Math.floor((mx - meta.padL) / (meta.plotW / meta.n))));
       if (meta.hoverIdx !== idx) {
         meta.hoverIdx = idx;
         meta.render(idx);
       }
-      const p = meta.monthlyPlanned[idx] || 0;
-      const a = meta.monthlyActual[idx] || 0;
-      const pShare = meta.totalYearPlanned > 0 ? (p / meta.totalYearPlanned) * 100 : 0;
-      const aPct = p > 0 ? (a / p) * 100 : 0;
+      const slot = meta.slots[idx];
+      const p = meta.dispPlanned[idx] || 0;
+      const a = meta.dispActual[idx] || 0;
+      const c = meta.dispCap[idx] || 0;
+      const diff = a - p;
+      const rem = p - a;
+      const aPct = p > 0 ? (a / p) * 100 : (a > 0 ? 100 : 0);
+      const diffSign = diff > 0 ? '+' : '';
       showChartTooltip(
         e.clientX,
         e.clientY,
         `<div class="space-y-1">
-          <div class="font-semibold text-slate-900">${monthNames[idx]} ${budgetYear}</div>
-          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span>Planned</span><span>${Math.round(p).toLocaleString('en-US')} kr (${pShare.toFixed(1)}%)</span></div>
-          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#7c3aed]"></span>Actual</span><span>${Math.round(a).toLocaleString('en-US')} kr (${aPct.toFixed(1)}%)</span></div>
+          <div class="font-semibold text-slate-900">${escHtml(slot.fullLabel)}${meta.viewMode === 'cumulative' ? ' (Cumul.)' : ''}</div>
+          ${meta.showCapLine && !meta.usingCapFallback ? `<div class="flex items-center justify-between gap-3"><span class="text-amber-600">Budget Cap</span><span class="tabular-nums">${Math.round(c).toLocaleString('en-US')} kr</span></div>` : ''}
+          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span>${meta.usingCapFallback ? 'Cap Plan' : 'Planned'}</span><span class="tabular-nums font-medium">${Math.round(p).toLocaleString('en-US')} kr</span></div>
+          <div class="flex items-center justify-between gap-3"><span class="flex items-center gap-1.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-[#7c3aed]"></span>Actual</span><span class="tabular-nums font-medium">${Math.round(a).toLocaleString('en-US')} kr (${aPct.toFixed(0)}%)</span></div>
+          <div class="flex items-center justify-between gap-3 pt-1 border-t border-slate-200/70 text-[11px]"><span class="text-slate-500">${rem < 0 ? 'Over budget' : 'Remaining'}</span><span class="tabular-nums font-semibold ${rem < 0 ? 'text-rose-600' : 'text-emerald-700'}">${rem < 0 ? `${diffSign}${Math.round(diff).toLocaleString('en-US')} kr` : `${Math.round(rem).toLocaleString('en-US')} kr`}</span></div>
+          <div class="text-[10px] text-slate-400">Click to focus ${escHtml(slot.label)}</div>
         </div>`
       );
+    });
+    canvas.addEventListener('click', () => {
+      const meta = canvas._barMeta;
+      if (!meta || meta.hoverIdx < 0 || meta.hoverIdx >= meta.slots.length) return;
+      const slot = meta.slots[meta.hoverIdx];
+      if (slot?.focusKey) toggleBudgetPeriodFocus(slot.focusKey);
     });
     canvas.addEventListener('mouseleave', () => {
       const meta = canvas._barMeta;
@@ -10330,6 +11508,14 @@ function drawBudgetChart(monthlyPlanned, monthlyActual) {
       }
       hideChartTooltip();
     });
+    if (typeof ResizeObserver === 'function' && canvas.parentElement) {
+      const ro = new ResizeObserver(() => {
+        if (canvas._barMeta?.render && !document.getElementById('view-budget')?.classList.contains('hidden')) {
+          canvas._barMeta.render(canvas._barMeta.hoverIdx);
+        }
+      });
+      ro.observe(canvas.parentElement);
+    }
   }
 }
 
