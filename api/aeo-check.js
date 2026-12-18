@@ -24,51 +24,123 @@ function findFirstMentionIndex(textLower, terms) {
   return best;
 }
 
-async function runGeminiPrompt(prompt, apiKey) {
-  const client = new GoogleGenAI({ apiKey });
-  const models = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
-  let lastErr = '';
-  for (const model of models) {
-    try {
-      const interaction = await client.interactions.create({
-        model,
-        input: prompt,
-        tools: [{ type: 'google_search' }]
-      });
-      const text = (interaction.output_text || '').trim();
-      const webSearchQueries = [];
-      const groundingChunks = [];
-      const seenUrls = new Set();
+function isValidGeminiKeyFormat(key) {
+  const k = String(key || '').trim();
+  if (!k || k.length < 16) return false;
+  // Reject obvious non-Gemini tokens (Meta Graph EAA..., Google OAuth ya29..., OpenAI sk-..., GitHub ghp_...)
+  if (/^(EAA|ya29\.|sk-|ghp_|gho_|pat-|xoxb-)/i.test(k)) return false;
+  return true;
+}
 
-      (interaction.steps || []).forEach(step => {
-        if (step.type === 'google_search_call' && Array.isArray(step.arguments?.queries)) {
-          step.arguments.queries.forEach(q => {
-            if (q && !webSearchQueries.includes(q)) webSearchQueries.push(q);
-          });
-        }
-        if (step.type === 'model_output' && Array.isArray(step.content)) {
-          step.content.forEach(block => {
-            if (Array.isArray(block.annotations)) {
-              block.annotations.forEach(ann => {
-                if (ann.type === 'url_citation' && ann.url && !seenUrls.has(ann.url)) {
-                  seenUrls.add(ann.url);
-                  groundingChunks.push({ web: { uri: ann.url, title: ann.title || ann.url } });
-                }
-              });
-            }
-          });
-        }
-      });
-
-      return { text, groundingChunks, webSearchQueries };
-    } catch (err) {
-      lastErr = err?.message || 'Gemini request failed';
-      if (/503|high demand|no longer available|not found|not supported|service_unavailable/i.test(lastErr)) {
-        continue;
-      }
-      return { error: lastErr, text: '', groundingChunks: [], webSearchQueries: [] };
+function extractGeminiErrorMessage(err) {
+  const candidates = [];
+  const tryParseJsonMsg = raw => {
+    if (!raw) return '';
+    if (typeof raw === 'object') {
+      return raw?.error?.message || raw?.message || '';
     }
+    const str = String(raw).trim();
+    if (!str) return '';
+    try {
+      const parsed = JSON.parse(str);
+      if (Array.isArray(parsed)) {
+        const first = parsed[0];
+        return first?.error?.message || first?.message || '';
+      }
+      return parsed?.error?.message || parsed?.message || '';
+    } catch {
+      return '';
+    }
+  };
+
+  candidates.push(tryParseJsonMsg(err?.body));
+  candidates.push(tryParseJsonMsg(err?.cause?.body));
+  candidates.push(tryParseJsonMsg(err?.error));
+  candidates.push(tryParseJsonMsg(err?.data$));
+  if (typeof err?.error?.message === 'string') candidates.push(err.error.message);
+  if (typeof err?.message === 'string') candidates.push(err.message);
+
+  let best = candidates.find(m => m && !/httpMeta/i.test(m)) || candidates.find(Boolean) || '';
+  best = String(best).replace(/\s*\{["']httpMeta["'][\s\S]*$/i, '').trim();
+
+  const status = err?.statusCode || err?.status || '';
+  if (/API[_\s]?KEY[_\s]?INVALID|API key not valid|invalid api key/i.test(best)) {
+    return 'Invalid Gemini API key. Check your Gemini key in Settings → APIs (or server GEMINI_API_KEY).';
   }
+  if (!best || /^(\d{3}\s+)?API error occurred:?$/i.test(best)) {
+    return status
+      ? `Gemini API returned HTTP ${status}. Check your Gemini API key and model access in Settings → APIs.`
+      : 'Gemini API request failed. Check your Gemini API key in Settings → APIs.';
+  }
+  return status && !best.startsWith(String(status)) ? `Gemini API (${status}): ${best}` : best;
+}
+
+function isGeminiAuthError(msg, status) {
+  return status === 401 || status === 403 || /API[_\s]?KEY[_\s]?INVALID|API key not valid|invalid api key|permission denied|unauthenticated/i.test(String(msg || ''));
+}
+
+async function runGeminiPrompt(prompt, candidateKeys) {
+  const keys = Array.isArray(candidateKeys) ? candidateKeys.filter(Boolean) : [candidateKeys].filter(Boolean);
+  const models = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+  let lastErr = '';
+
+  for (let kIdx = 0; kIdx < keys.length; kIdx++) {
+    const apiKey = keys[kIdx];
+    const client = new GoogleGenAI({ apiKey });
+    let authFailed = false;
+
+    for (const model of models) {
+      try {
+        const interaction = await client.interactions.create({
+          model,
+          input: prompt,
+          tools: [{ type: 'google_search' }],
+          generation_config: { thinking_level: 'low' }
+        });
+        const text = (interaction.output_text || '').trim();
+        const webSearchQueries = [];
+        const groundingChunks = [];
+        const seenUrls = new Set();
+
+        (interaction.steps || []).forEach(step => {
+          if (step.type === 'google_search_call' && Array.isArray(step.arguments?.queries)) {
+            step.arguments.queries.forEach(q => {
+              if (q && !webSearchQueries.includes(q)) webSearchQueries.push(q);
+            });
+          }
+          if (step.type === 'model_output' && Array.isArray(step.content)) {
+            step.content.forEach(block => {
+              if (Array.isArray(block.annotations)) {
+                block.annotations.forEach(ann => {
+                  if (ann.type === 'url_citation' && ann.url && !seenUrls.has(ann.url)) {
+                    seenUrls.add(ann.url);
+                    groundingChunks.push({ web: { uri: ann.url, title: ann.title || ann.url } });
+                  }
+                });
+              }
+            });
+          }
+        });
+
+        return { text, groundingChunks, webSearchQueries, model };
+      } catch (err) {
+        const status = err?.statusCode || err?.status || 0;
+        lastErr = extractGeminiErrorMessage(err);
+        if (isGeminiAuthError(lastErr, status)) {
+          authFailed = true;
+          break; // try next candidate key (e.g. server GEMINI_API_KEY)
+        }
+        // Retry next model on model/tool/availability/bad-request errors
+        if (status === 400 || status === 404 || status === 429 || status >= 500 || /503|high demand|no longer available|not found|not supported|service_unavailable|invalid/i.test(lastErr)) {
+          continue;
+        }
+        return { error: lastErr, text: '', groundingChunks: [], webSearchQueries: [] };
+      }
+    }
+
+    if (!authFailed) break;
+  }
+
   return { error: lastErr || 'Gemini request failed', text: '', groundingChunks: [], webSearchQueries: [] };
 }
 
@@ -153,7 +225,12 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Use POST' });
 
   const body = req.body || {};
-  const apiKey = body.aiPaused ? '' : String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
+  const bodyKey = body.aiPaused ? '' : String(body.geminiApiKey || '').trim();
+  const envKey = body.aiPaused ? '' : String(process.env.GEMINI_API_KEY || '').trim();
+  const candidateKeys = [];
+  if (isValidGeminiKeyFormat(bodyKey)) candidateKeys.push(bodyKey);
+  if (isValidGeminiKeyFormat(envKey) && !candidateKeys.includes(envKey)) candidateKeys.push(envKey);
+  const useGemini = candidateKeys.length > 0;
 
   const primaryDomain = normalizeHost(body.primaryDomain);
   const brandName = String(body.brandName || primaryDomain.split('.')[0] || '').trim();
@@ -196,17 +273,19 @@ export default async function handler(req, res) {
     });
   });
 
-  const sitemapUrls = !apiKey && primaryDomain ? await fetchSitemapUrlsForAeo(primaryDomain) : [];
+  const sitemapUrls = !useGemini && primaryDomain ? await fetchSitemapUrlsForAeo(primaryDomain) : [];
 
   // Batch 2 prompts at a time with a 1.1s pause when using Gemini
   const aeoResults = [];
+  let modelUsed = '';
   for (let i = 0; i < prompts.length; i += 2) {
     const batch = prompts.slice(i, i + 2);
     const batchResponses = await Promise.all(
-      batch.map(p => apiKey ? runGeminiPrompt(p, apiKey) : runKeylessWebPrompt(p, primaryDomain, sitemapUrls))
+      batch.map(p => useGemini ? runGeminiPrompt(p, candidateKeys) : runKeylessWebPrompt(p, primaryDomain, sitemapUrls))
     );
 
     batchResponses.forEach((resp, bIdx) => {
+      if (resp.model && !modelUsed) modelUsed = resp.model;
       const prompt = batch[bIdx];
       const textLower = (resp.text || '').toLowerCase();
 
@@ -259,6 +338,7 @@ export default async function handler(req, res) {
       aeoResults.push({
         prompt,
         error: resp.error || '',
+        model: resp.model || '',
         answerPreview: (resp.text || '').slice(0, 600),
         webSearchQueries: resp.webSearchQueries || [],
         rankings,
@@ -305,6 +385,8 @@ export default async function handler(req, res) {
 
   return res.status(200).json({
     ok: true,
+    provider: useGemini ? 'Gemini' : 'Web Search Fallback',
+    model: modelUsed || (useGemini ? 'gemini-4-hydrogen' : 'web'),
     created_at: new Date().toISOString(),
     aeo_results: aeoResults,
     share_of_voice: sovByEntity,

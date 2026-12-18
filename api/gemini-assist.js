@@ -15,25 +15,64 @@ function extractJsonBlock(rawText) {
   }
 }
 
+function extractGeminiAssistError(err) {
+  const tryParse = raw => {
+    if (!raw) return '';
+    if (typeof raw === 'object') return raw?.error?.message || raw?.message || '';
+    try {
+      const p = JSON.parse(String(raw));
+      return Array.isArray(p) ? (p[0]?.error?.message || p[0]?.message || '') : (p?.error?.message || p?.message || '');
+    } catch { return ''; }
+  };
+  const candidates = [tryParse(err?.body), tryParse(err?.cause?.body), tryParse(err?.error), err?.error?.message, err?.message];
+  let best = candidates.find(m => m && !/httpMeta/i.test(m)) || candidates.find(Boolean) || '';
+  best = String(best).replace(/\s*\{["']httpMeta["'][\s\S]*$/i, '').trim();
+  const status = err?.statusCode || err?.status || '';
+  if (/API[_\s]?KEY[_\s]?INVALID|API key not valid|invalid api key/i.test(best)) {
+    return 'Invalid Gemini API key. Check your Gemini key in Settings → APIs.';
+  }
+  if (!best || /^(\d{3}\s+)?API error occurred:?$/i.test(best)) {
+    return status ? `Gemini API returned HTTP ${status}. Check your Gemini API key.` : 'Gemini API request failed.';
+  }
+  return best;
+}
+
 async function runInteraction(prompt, apiKey, useSearch = true) {
-  const client = new GoogleGenAI({ apiKey });
-  const models = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
+  const keys = [];
+  const rawKey = String(apiKey || '').trim();
+  const envKey = String(process.env.GEMINI_API_KEY || '').trim();
+  const isOkKey = k => k.length >= 16 && !/^(EAA|ya29\.|sk-|ghp_|gho_|pat-|xoxb-)/i.test(k);
+  if (isOkKey(rawKey)) keys.push(rawKey);
+  if (isOkKey(envKey) && !keys.includes(envKey)) keys.push(envKey);
+  if (!keys.length) return { ok: false, error: 'Missing valid Gemini API key. Add a Gemini key in Settings → APIs.' };
+
+  const models = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
   let lastErr = '';
 
-  for (const model of models) {
-    try {
-      const params = { model, input: prompt };
-      if (useSearch) params.tools = [{ type: 'google_search' }];
-      const interaction = await client.interactions.create(params);
-      const text = (interaction.output_text || '').trim();
-      return { ok: true, text, model };
-    } catch (err) {
-      lastErr = err?.message || 'Gemini request failed';
-      if (/503|high demand|no longer available|not found|not supported|service_unavailable/i.test(lastErr)) {
-        continue;
+  for (const key of keys) {
+    const client = new GoogleGenAI({ apiKey: key });
+    let authFailed = false;
+    for (const model of models) {
+      try {
+        const params = { model, input: prompt };
+        if (useSearch) params.tools = [{ type: 'google_search' }];
+        const interaction = await client.interactions.create(params);
+        const text = (interaction.output_text || '').trim();
+        return { ok: true, text, model };
+      } catch (err) {
+        const status = err?.statusCode || err?.status || 0;
+        lastErr = extractGeminiAssistError(err);
+        if (status === 401 || status === 403 || /Invalid Gemini API key|API[_\s]?KEY[_\s]?INVALID/i.test(lastErr)) {
+          authFailed = true;
+          break;
+        }
+        if (status === 400 || status === 404 || status === 429 || status >= 500 || /503|high demand|no longer available|not found|not supported|service_unavailable/i.test(lastErr)) {
+          continue;
+        }
+        return { ok: false, error: lastErr };
       }
-      return { ok: false, error: lastErr };
     }
+    if (!authFailed) break;
   }
   return { ok: false, error: lastErr || 'Gemini request failed' };
 }

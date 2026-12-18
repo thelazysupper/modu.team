@@ -279,8 +279,10 @@ export default async function handler(req, res) {
   }));
 
   // 3. Optional Gemini refinement if API key is available and AI is not paused
-  const apiKey = String(body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
-  if (!body.aiPaused && apiKey && results.length > 0) {
+  const rawBodyKey = String(body.geminiApiKey || '').trim();
+  const isOkGeminiKey = k => k.length >= 16 && !/^(EAA|ya29\.|sk-|ghp_|gho_|pat-|xoxb-)/i.test(k);
+  const apiKey = isOkGeminiKey(rawBodyKey) ? rawBodyKey : String(process.env.GEMINI_API_KEY || '').trim();
+  if (!body.aiPaused && isOkGeminiKey(apiKey) && results.length > 0) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const prompt = `You are an SEO strategist for ${primaryDomain}.
@@ -291,10 +293,11 @@ ${JSON.stringify(results.slice(0, 12).map(r => ({ keyword: r.keyword, usExists: 
 Return ONLY valid JSON array: [{"keyword":"...","recommendedType":"Ordbok"|"FAQ"|"Artikkel","nextAction":"..."}]`;
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-2.5-flash',
-        input: prompt
+        model: 'gemini-4-hydrogen',
+        input: prompt,
+        generation_config: { thinking_level: 'low' }
       });
-      const text = (interaction.outputs || []).filter(o => o.type === 'text').map(o => o.text).join('\n');
+      const text = (interaction.output_text || '').trim();
       const m = text.match(/\[[\s\S]*\]/);
       if (m) {
         const aiRows = JSON.parse(m[0]);

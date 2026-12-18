@@ -5304,7 +5304,7 @@ function inferAiFeatureName(url, bodyObj) {
         recordAiUsageLog({
           endpoint: url,
           feature,
-          model: data?.model || (isKwc ? 'gemini-2.5-flash' : 'Gemini'),
+          model: data?.model || (url.includes('/api/keyword-catcher-scan') ? 'gemini-4-hydrogen' : 'Gemini'),
           estTokens,
           status: resp.ok && data?.ok !== false ? 'success' : 'error'
         });
@@ -16716,8 +16716,12 @@ async function runLiveAeoScan() {
         </span>
       `).join('');
       const cit = data.citations_summary || { own: 0, competitor: 0, third_party: 0 };
+      const engineLabel = data.provider ? `${data.provider}${data.model && data.model !== 'web' ? ` (${data.model})` : ''}` : 'Gemini';
       resEl.innerHTML = `
-        <div class="flex flex-wrap items-center gap-2">${sovHtml}</div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">${sovHtml}</div>
+          <span class="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-[10px] font-medium text-indigo-700">Engine: ${escHtml(engineLabel)}</span>
+        </div>
         <div class="text-[11px] text-slate-600">
           Citations: <strong>${cit.own}</strong> Own · <strong>${cit.competitor}</strong> Competitor · <strong>${cit.third_party}</strong> Third-party
         </div>
@@ -22431,13 +22435,17 @@ function clearGeminiChat() {
 }
 
 function getGeminiChatApiKey() {
+  const isGeminiKey = k => {
+    const s = String(k || '').trim();
+    return s.length >= 16 && !/^(EAA|ya29\.|sk-|ghp_|gho_|pat-|xoxb-)/i.test(s);
+  };
   try {
     if (Array.isArray(workspaceApis)) {
-      const found = workspaceApis.find(a => a.enabled !== false && a.key && (/gemini/i.test(a.provider || '') || /gemini/i.test(a.name || '')));
-      if (found?.key) return found.key;
+      const found = workspaceApis.find(a => a.enabled !== false && isGeminiKey(a.key) && (/gemini/i.test(a.provider || '') || /gemini/i.test(a.name || '')));
+      if (found?.key) return String(found.key).trim();
     }
     const aeoKey = document.getElementById('aeo-gemini-api-key')?.value?.trim() || localStorage.getItem('modu_gemini_api_key') || '';
-    if (aeoKey) return aeoKey;
+    if (isGeminiKey(aeoKey)) return aeoKey.trim();
   } catch {}
   return '';
 }
