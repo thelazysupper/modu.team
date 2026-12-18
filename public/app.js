@@ -270,18 +270,20 @@ const illustrations = {
 };
 
 const apps = [
+  // === COMPANY & STRATEGY ===
   {
     id: 'company-profile',
     groupId: 4,
-    title: 'Company',
+    title: 'Company & Strategy',
     status: 'Active',
-    description: 'Company profile, pricing & packages, brand guide, and target audience ICP.',
+    description: 'Company profile, pricing & packages, brand guide, ICP, and competitors in one workspace.',
     illustration: illustrations.contacts,
     actionType: 'open'
   },
   {
     id: 'company-pricing',
     groupId: 4,
+    parentAppId: 'company-profile',
     title: 'Pricing & Packages',
     status: 'Active',
     description: 'Define your own packages, pricing tiers, features, and compare with competitors.',
@@ -292,6 +294,7 @@ const apps = [
   {
     id: 'company-brand',
     groupId: 4,
+    parentAppId: 'company-profile',
     title: 'Brand Guide',
     status: 'Active',
     description: 'Brand colors, typography, tone of voice, and messaging guidelines.',
@@ -302,6 +305,7 @@ const apps = [
   {
     id: 'company-icp',
     groupId: 4,
+    parentAppId: 'company-profile',
     title: 'Target Audience & ICP',
     status: 'Active',
     description: 'Ideal customer profiles, buyer personas, pain points, and value propositions.',
@@ -310,17 +314,62 @@ const apps = [
     hideInAppsList: true
   },
   {
+    id: 'competitors',
+    groupId: 4,
+    parentAppId: 'company-profile',
+    title: 'Competitors',
+    status: 'Active',
+    description: 'Track competitors with Gemini enrichment, threat scores (0–100), country, positioning, and SWOT.',
+    illustration: illustrations.competitors,
+    actionType: 'open',
+    hideInAppsList: true
+  },
+
+  // === MARKETING ===
+  {
+    id: 'calendar',
+    groupId: 1,
+    title: 'Marketing Plan',
+    status: 'Active',
+    description: 'Unified marketing calendar, timeline roadmap, and events tracker across campaigns and content.',
+    illustration: illustrations.calendar,
+    actionType: 'open'
+  },
+  {
+    id: 'timeline',
+    groupId: 1,
+    parentAppId: 'calendar',
+    title: 'Timeline',
+    status: 'Active',
+    description: 'Interactive marketing timeline across campaigns, events, content, and milestones by year, quarter, or month.',
+    illustration: illustrations.timeline,
+    actionType: 'open',
+    hideInAppsList: true
+  },
+  {
+    id: 'events',
+    groupId: 1,
+    parentAppId: 'calendar',
+    title: 'Events',
+    status: 'Active',
+    description: 'Interactive event tracker with contacts, locations, times, statuses, and custom columns.',
+    illustration: illustrations.events,
+    actionType: 'open',
+    hideInAppsList: true
+  },
+  {
     id: 'channels',
     groupId: 1,
     title: 'Channels & Budget',
     status: 'Active',
-    description: 'Manage marketing channels, reports & KPIs, and budget planning in one workspace.',
+    description: 'Manage marketing channels and plan, filter, and track planned vs. actual budgets.',
     illustration: illustrations.channels,
     actionType: 'open'
   },
   {
     id: 'budget',
     groupId: 1,
+    parentAppId: 'channels',
     title: 'Budget Planner',
     status: 'Active',
     description: 'Set monthly and channel budgets and track planned vs actual spend.',
@@ -329,36 +378,51 @@ const apps = [
     hideInAppsList: true
   },
   {
+    id: 'marketing-analysis',
+    groupId: 1,
+    title: 'Analytics & Reports',
+    status: 'Active',
+    description: 'Paid ads exports, social profile analytics, and connected channel KPI reports in one place.',
+    illustration: illustrations.marketingAnalysis,
+    actionType: 'open'
+  },
+  {
+    id: 'social',
+    groupId: 1,
+    parentAppId: 'marketing-analysis',
+    title: 'Social Analytics',
+    status: 'Active',
+    description: 'Visual analytics for LinkedIn & social profiles — upload .xls/.xlsx/.csv exports to inspect reach, clicks, and engagement.',
+    illustration: illustrations.social,
+    actionType: 'open',
+    hideInAppsList: true
+  },
+  {
     id: 'marketing-reports',
     groupId: 1,
-    title: 'Marketing Reports',
+    parentAppId: 'marketing-analysis',
+    title: 'Channel KPIs & Reports',
     status: 'Active',
     description: 'Connected KPIs, conversion metrics, and channel-level performance reports.',
     illustration: illustrations.channels,
     actionType: 'open',
     hideInAppsList: true
   },
-  {
-    id: 'contacts',
-    groupId: 2,
-    title: 'Contacts',
-    status: 'Active',
-    description: 'Organize contact groups, partners, working countries, and contact persons.',
-    illustration: illustrations.contacts,
-    actionType: 'open'
-  },
+
+  // === CRM & WEB ===
   {
     id: 'leads',
     groupId: 2,
-    title: 'Pipeline (Leads & Intent)',
+    title: 'CRM & Pipeline',
     status: 'Active',
-    description: 'Kanban leads pipeline and buyer intent scoring to push warm accounts straight to Leads.',
+    description: 'Leads board, buyer intent scoring, contacts directory, and ERP/TA integrations in one workspace.',
     illustration: illustrations.leads,
     actionType: 'open'
   },
   {
     id: 'intent',
     groupId: 2,
+    parentAppId: 'leads',
     title: 'Buyer Intent',
     status: 'Active',
     description: 'Identify high-intent companies, score page visits, and push warm accounts straight to Leads.',
@@ -367,54 +431,40 @@ const apps = [
     hideInAppsList: true
   },
   {
+    id: 'contacts',
+    groupId: 2,
+    parentAppId: 'leads',
+    title: 'Contacts',
+    status: 'Active',
+    description: 'Organize contact groups, partners, working countries, and contact persons.',
+    illustration: illustrations.contacts,
+    actionType: 'open',
+    hideInAppsList: true
+  },
+  {
     id: 'integrations',
     groupId: 2,
+    parentAppId: 'leads',
     title: 'Integrations',
     status: 'Active',
     description: 'Manage ERP, TA, and other integrations and track their distribution across leads.',
     illustration: illustrations.integrations,
-    actionType: 'open'
-  },
-  {
-    id: 'seo-audit',
-    groupId: 3,
-    title: 'Search (SEO & AEO)',
-    status: 'Active',
-    description: 'Technical SEO readiness, Dictionary & FAQ gap analysis, and AI Answer Engine visibility.',
-    illustration: illustrations.traffic,
-    actionType: 'open'
-  },
-  {
-    id: 'aeo-seo',
-    groupId: 3,
-    title: 'AEO & AI Visibility',
-    status: 'Active',
-    description: 'AI Answer Engine optimization, prompt tracking, and citation visibility.',
-    illustration: illustrations.traffic,
     actionType: 'open',
     hideInAppsList: true
   },
   {
     id: 'traffic',
-    groupId: 3,
-    title: 'Web & UX',
+    groupId: 2,
+    title: 'Website & Search',
     status: 'Active',
-    description: 'Website traffic analytics, Clarity heatmaps & scroll depth, and UX & UI improvements.',
+    description: 'Website traffic, Clarity heatmaps, UX improvements, technical SEO audits, and AEO AI visibility.',
     illustration: illustrations.traffic,
     actionType: 'open'
   },
   {
-    id: 'competitors',
-    groupId: 1,
-    title: 'Competitors',
-    status: 'Active',
-    description: 'Track competitors with Gemini enrichment, threat scores (0–100), country, positioning, and SWOT.',
-    illustration: illustrations.competitors,
-    actionType: 'open'
-  },
-  {
     id: 'clarity',
-    groupId: 3,
+    groupId: 2,
+    parentAppId: 'traffic',
     title: 'Clarity & Heatmaps',
     status: 'Active',
     description: 'Click heatmaps, scroll depth funnels, rage/dead clicks, and page friction insights.',
@@ -423,49 +473,37 @@ const apps = [
     hideInAppsList: true
   },
   {
-    id: 'calendar',
-    groupId: 1,
-    title: 'Calendar',
+    id: 'ux-improvements',
+    groupId: 2,
+    parentAppId: 'traffic',
+    title: 'UX Improvements',
     status: 'Active',
-    description: 'Interactive marketing calendar across Year, Month, Week, and Day views for Campaigns, Events, and Content.',
-    illustration: illustrations.calendar,
-    actionType: 'open'
+    description: 'Log UX & UI improvements with existing user flow, proposed improvement, origin, status, and image/video uploads.',
+    illustration: illustrations.channels,
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
-    id: 'timeline',
-    groupId: 1,
-    title: 'Timeline',
+    id: 'seo-audit',
+    groupId: 2,
+    parentAppId: 'traffic',
+    title: 'SEO Audit & Keywords',
     status: 'Active',
-    description: 'Interactive marketing timeline across campaigns, events, content, and milestones by year, quarter, or month.',
-    illustration: illustrations.timeline,
-    actionType: 'open'
+    description: 'Technical SEO readiness, Dictionary & FAQ gap analysis, and keyword tracking.',
+    illustration: illustrations.traffic,
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
-    id: 'events',
-    groupId: 1,
-    title: 'Events',
+    id: 'aeo-seo',
+    groupId: 2,
+    parentAppId: 'traffic',
+    title: 'AEO & AI Visibility',
     status: 'Active',
-    description: 'Interactive event tracker with contacts, locations, times, statuses, and custom columns.',
-    illustration: illustrations.events,
-    actionType: 'open'
-  },
-  {
-    id: 'social',
-    groupId: 1,
-    title: 'Social',
-    status: 'Active',
-    description: 'Visual analytics for LinkedIn & social profiles — upload .xls/.xlsx/.csv exports to inspect reach, clicks, and engagement.',
-    illustration: illustrations.social,
-    actionType: 'open'
-  },
-  {
-    id: 'marketing-analysis',
-    groupId: 1,
-    title: 'Marketing Analysis',
-    status: 'Active',
-    description: 'Visual analytics for paid ads — upload .xls/.xlsx/.csv exports from Google Ads, Meta Ads, LinkedIn Ads, or TikTok Ads.',
-    illustration: illustrations.marketingAnalysis,
-    actionType: 'open'
+    description: 'AI Answer Engine optimization, prompt tracking, and citation visibility.',
+    illustration: illustrations.traffic,
+    actionType: 'open',
+    hideInAppsList: true
   },
   {
     id: 'notes',
@@ -476,18 +514,14 @@ const apps = [
     illustration: illustrations.channels,
     actionType: 'open',
     hideInAppsList: true
-  },
-  {
-    id: 'ux-improvements',
-    groupId: 3,
-    title: 'UX & Interface Improvements',
-    status: 'Active',
-    description: 'Log UX & UI improvements with existing user flow, proposed improvement, origin, status, and image/video uploads.',
-    illustration: illustrations.channels,
-    actionType: 'open',
-    hideInAppsList: true
   }
 ];
+
+function resolveParentWorkspaceId(appId) {
+  if (!appId) return appId;
+  const entry = apps.find(a => a.id === appId);
+  return entry?.parentAppId || appId;
+}
 
 let statusFilter = 'All';
 let totalBudget = 0;
@@ -559,18 +593,18 @@ function toggleSidebar() {
 }
 
 let appGroups = [
-  { id: 4, name: 'Company', collapsed: false },
   { id: 1, name: 'Marketing', collapsed: false },
-  { id: 2, name: 'Pipeline & CRM', collapsed: false },
-  { id: 3, name: 'Web & Behavior', collapsed: false }
+  { id: 2, name: 'CRM & Web', collapsed: false },
+  { id: 4, name: 'Company', collapsed: false }
 ];
-let appGroupsMigratedV2 = false;
+let appGroupsMigratedV2 = true;
+let appGroupsMigratedV3 = true;
 let selectedAppGroupAppsTemp = [];
 
 function renderAppGroupAppsPicker() {
   const wrap = document.getElementById('ag-apps-picker');
   if (!wrap) return;
-  wrap.innerHTML = apps.map(app => {
+  wrap.innerHTML = apps.filter(a => !a.hideInAppsList).map(app => {
     const active = selectedAppGroupAppsTemp.includes(app.id);
     return `
       <button
@@ -1016,7 +1050,7 @@ function setActiveNavHighlight(activeId) {
 
 function hideAllViews() {
   if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-marketing-analysis', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'channels-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-marketing-analysis', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'plan-hub-bar', 'channels-hub-bar', 'analytics-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -4072,37 +4106,51 @@ function syncHubBarTabs(barId, prefix, tabs, activeTab) {
 }
 
 function syncCompanyHubBar(activeTab) {
-  syncHubBarTabs('company-hub-bar', 'co-hub-tab-', ['company-profile', 'company-pricing', 'company-brand', 'company-icp'], activeTab);
+  syncHubBarTabs('company-hub-bar', 'co-hub-tab-', ['company-profile', 'company-pricing', 'company-brand', 'company-icp', 'competitors'], activeTab);
 }
 function switchCompanyHubTab(tab = 'company-profile') {
   return openApp(tab);
 }
 
+function syncPlanHubBar(activeTab) {
+  syncHubBarTabs('plan-hub-bar', 'mp-hub-tab-', ['calendar', 'timeline', 'events'], activeTab);
+}
+function switchPlanHubTab(tab = 'calendar') {
+  return openApp(tab);
+}
+
 function syncChannelsHubBar(activeTab) {
-  syncHubBarTabs('channels-hub-bar', 'ch-hub-tab-', ['channels', 'reports', 'budget'], activeTab);
+  syncHubBarTabs('channels-hub-bar', 'ch-hub-tab-', ['channels', 'budget'], activeTab);
+}
+
+function syncAnalyticsHubBar(activeTab) {
+  syncHubBarTabs('analytics-hub-bar', 'an-hub-tab-', ['marketing-analysis', 'social', 'marketing-reports'], activeTab);
+}
+function switchAnalyticsHubTab(tab = 'marketing-analysis') {
+  return openApp(tab);
 }
 
 function syncPipelineHubBar(activeTab) {
-  syncHubBarTabs('pipeline-hub-bar', 'pl-hub-tab-', ['leads', 'intent'], activeTab);
+  syncHubBarTabs('pipeline-hub-bar', 'pl-hub-tab-', ['leads', 'intent', 'contacts', 'integrations'], activeTab);
 }
 function switchPipelineHubTab(tab = 'leads') {
   return openApp(tab);
 }
 
+function syncWebHubBar(activeTab) {
+  syncHubBarTabs('web-hub-bar', 'wb-hub-tab-', ['traffic', 'clarity', 'ux-improvements', 'seo-audit', 'aeo-seo'], activeTab);
+}
+function switchWebHubTab(tab = 'traffic') {
+  return openApp(tab);
+}
+
 function syncSearchHubBar(activeTab) {
-  syncHubBarTabs('search-hub-bar', 'sh-hub-tab-', ['seo-audit', 'aeo-seo'], activeTab);
+  syncWebHubBar(activeTab);
 }
 function switchSearchHubTab(tab = 'seo-audit') {
   activeSearchHubTab = tab;
   if (tab === 'aeo-seo') return openApp('aeo-seo');
   return openApp('seo-audit');
-}
-
-function syncWebHubBar(activeTab) {
-  syncHubBarTabs('web-hub-bar', 'wb-hub-tab-', ['traffic', 'clarity', 'ux-improvements'], activeTab);
-}
-function switchWebHubTab(tab = 'traffic') {
-  return openApp(tab);
 }
 
 function syncDynamicBreadcrumbs(appId) {
@@ -4119,8 +4167,8 @@ function syncDynamicBreadcrumbs(appId) {
 }
 
 function openApp(appId) {
-  const permId = (appId === 'aeo-seo' || appId === 'seo-audit') ? 'seo-audit' : appId;
-  if (typeof canAccessApp === 'function' && !canAccessApp(permId)) {
+  const permId = typeof resolveParentWorkspaceId === 'function' ? resolveParentWorkspaceId(appId) : appId;
+  if (typeof canAccessApp === 'function' && !canAccessApp(appId) && !canAccessApp(permId)) {
     if (typeof showToast === 'function') showToast('You do not have access to this app', 'error');
     if (typeof openHub === 'function') openHub();
     return;
@@ -4153,32 +4201,32 @@ function openApp(appId) {
   if (appId === 'marketing-reports') {
     hideAllViews();
     document.getElementById('global-year-bar')?.classList.remove('hidden');
-    syncChannelsHubBar('reports');
+    syncAnalyticsHubBar('marketing-reports');
     syncAllYearSelects(budgetYear);
     activeReportChannel = null;
     document.getElementById('view-marketing-reports')?.classList.remove('hidden');
     renderMarketingReportsView();
     syncDynamicBreadcrumbs('marketing-reports');
-    setActiveNavHighlight('side-app-channels');
+    setActiveNavHighlight('side-app-marketing-analysis');
     syncRouteUrl('/marketing-reports');
     return;
   }
 
   if (appId === 'aeo-seo') {
     hideAllViews();
-    syncSearchHubBar('aeo-seo');
+    syncWebHubBar('aeo-seo');
     document.getElementById('view-aeo-seo')?.classList.remove('hidden');
     if (typeof prefillAeoCompetitors === 'function') prefillAeoCompetitors();
     renderAeoSeoView();
     switchAeoTab(activeAeoTab || 'dashboard');
     syncDynamicBreadcrumbs('aeo-seo');
-    setActiveNavHighlight('side-app-seo-audit');
+    setActiveNavHighlight('side-app-traffic');
     syncRouteUrl('/aeo');
     return;
   }
   if (appId === 'seo-audit') {
     hideAllViews();
-    syncSearchHubBar('seo-audit');
+    syncWebHubBar('seo-audit');
     document.getElementById('view-seo-audit')?.classList.remove('hidden');
     if (typeof prefillAuditCompetitors === 'function') prefillAuditCompetitors();
     const latestSnap = typeof getLatestSearchSnapshot === 'function' ? getLatestSearchSnapshot() : null;
@@ -4189,7 +4237,7 @@ function openApp(appId) {
     }
     switchSeoTab(activeSeoTab || 'overview');
     syncDynamicBreadcrumbs('seo-audit');
-    setActiveNavHighlight('side-app-seo-audit');
+    setActiveNavHighlight('side-app-traffic');
     syncRouteUrl('/seo');
     return;
   }
@@ -4209,7 +4257,7 @@ function openApp(appId) {
   hideAllViews();
   syncAllYearSelects(budgetYear);
 
-  let navHighlightId = `side-app-${app.id}`;
+  let navHighlightId = `side-app-${app.parentAppId || app.id}`;
 
   if (appId === 'company-profile') {
     syncCompanyHubBar('company-profile');
@@ -4234,59 +4282,75 @@ function openApp(appId) {
     document.getElementById('view-company-icp')?.classList.remove('hidden');
     if (typeof renderCompanyIcpView === 'function') renderCompanyIcpView();
     syncRouteUrl('/company-icp');
+  } else if (appId === 'competitors') {
+    syncCompanyHubBar('competitors');
+    navHighlightId = 'side-app-company-profile';
+    document.getElementById('view-competitors').classList.remove('hidden');
+    if (typeof closeCompetitorDetail === 'function') closeCompetitorDetail(true);
+    renderCompetitorsView();
+    syncRouteUrl('/competitors');
   } else if (appId === 'contacts') {
+    syncPipelineHubBar('contacts');
+    navHighlightId = 'side-app-leads';
     document.getElementById('view-contacts').classList.remove('hidden');
     renderContactsView();
     syncRouteUrl('/contacts');
   } else if (appId === 'leads') {
     syncPipelineHubBar('leads');
+    navHighlightId = 'side-app-leads';
     document.getElementById('view-leads').classList.remove('hidden');
     renderLeadsView();
     syncRouteUrl('/leads');
   } else if (appId === 'integrations') {
+    syncPipelineHubBar('integrations');
+    navHighlightId = 'side-app-leads';
     document.getElementById('view-integrations').classList.remove('hidden');
     renderIntegrationsView();
     syncRouteUrl('/integrations');
-  } else if (appId === 'competitors') {
-    document.getElementById('view-competitors').classList.remove('hidden');
-    if (typeof closeCompetitorDetail === 'function') closeCompetitorDetail(true);
-    renderCompetitorsView();
-    syncRouteUrl('/competitors');
-  } else if (appId === 'clarity') {
-    syncWebHubBar('clarity');
-    navHighlightId = 'side-app-traffic';
-    document.getElementById('view-clarity')?.classList.remove('hidden');
-    if (typeof renderClarityView === 'function') renderClarityView();
-    syncRouteUrl('/clarity');
   } else if (appId === 'intent') {
     syncPipelineHubBar('intent');
     navHighlightId = 'side-app-leads';
     document.getElementById('view-intent')?.classList.remove('hidden');
     if (typeof renderIntentView === 'function') renderIntentView();
     syncRouteUrl('/intent');
+  } else if (appId === 'clarity') {
+    syncWebHubBar('clarity');
+    navHighlightId = 'side-app-traffic';
+    document.getElementById('view-clarity')?.classList.remove('hidden');
+    if (typeof renderClarityView === 'function') renderClarityView();
+    syncRouteUrl('/clarity');
   } else if (appId === 'calendar' || appId === 'campaigns') {
     document.getElementById('global-year-bar')?.classList.remove('hidden');
+    syncPlanHubBar('calendar');
     navHighlightId = 'side-app-calendar';
     document.getElementById('view-calendar')?.classList.remove('hidden');
     if (typeof renderCalendarView === 'function') renderCalendarView();
     syncRouteUrl('/calendar');
   } else if (appId === 'timeline') {
     document.getElementById('global-year-bar')?.classList.remove('hidden');
+    syncPlanHubBar('timeline');
+    navHighlightId = 'side-app-calendar';
     document.getElementById('view-timeline')?.classList.remove('hidden');
     if (typeof renderTimelineView === 'function') renderTimelineView();
     syncRouteUrl('/timeline');
   } else if (appId === 'events') {
     document.getElementById('global-year-bar')?.classList.remove('hidden');
+    syncPlanHubBar('events');
+    navHighlightId = 'side-app-calendar';
     document.getElementById('view-events')?.classList.remove('hidden');
     if (typeof renderEventsView === 'function') renderEventsView();
     syncRouteUrl('/events');
   } else if (appId === 'social') {
     document.getElementById('global-year-bar')?.classList.remove('hidden');
+    syncAnalyticsHubBar('social');
+    navHighlightId = 'side-app-marketing-analysis';
     document.getElementById('view-social')?.classList.remove('hidden');
     if (typeof renderSocialView === 'function') renderSocialView();
     syncRouteUrl('/social');
   } else if (appId === 'marketing-analysis') {
     document.getElementById('global-year-bar')?.classList.remove('hidden');
+    syncAnalyticsHubBar('marketing-analysis');
+    navHighlightId = 'side-app-marketing-analysis';
     document.getElementById('view-marketing-analysis')?.classList.remove('hidden');
     if (typeof renderMarketingAnalysisView === 'function') renderMarketingAnalysisView();
     syncRouteUrl('/marketing-analysis');
@@ -20335,6 +20399,7 @@ function getWorkspaceSnapshot() {
     companyData: typeof companyData !== 'undefined' ? companyData : null,
     workspaceTeamState: typeof workspaceTeamState !== 'undefined' ? workspaceTeamState : null,
     appGroupsMigratedV2,
+    appGroupsMigratedV3,
     buyerIntentAccounts,
     buyerIntentConfig,
     buyerIntentLiveV1,
@@ -20387,40 +20452,34 @@ function applyWorkspaceSnapshot(snap) {
     buyerIntentBizV2 = true;
     if (snap.buyerIntentConfig && typeof snap.buyerIntentConfig === 'object') buyerIntentConfig = { ...buyerIntentConfig, ...snap.buyerIntentConfig };
 
-    appGroupsMigratedV2 = Boolean(snap.appGroupsMigratedV2);
-    const snapGrpNames = Array.isArray(snap.appGroups) ? snap.appGroups.map(g => String(g.name || '').trim()) : [];
-    const isLegacyDefault = !appGroupsMigratedV2 && (
-      snapGrpNames.length === 0 ||
-      (snapGrpNames.length === 2 && snapGrpNames.includes('Reports') && snapGrpNames.includes('Analysis'))
-    );
-    if (isLegacyDefault) {
+    appGroupsMigratedV2 = true;
+    appGroupsMigratedV3 = Boolean(snap.appGroupsMigratedV3);
+    const v3DefaultMap = {
+      'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, competitors: 4, notes: 4,
+      calendar: 1, timeline: 1, events: 1, channels: 1, budget: 1, 'marketing-analysis': 1, social: 1, 'marketing-reports': 1,
+      leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 2, clarity: 2, 'ux-improvements': 2, 'seo-audit': 2, 'aeo-seo': 2
+    };
+    if (!appGroupsMigratedV3) {
+      const customGroups = Array.isArray(snap.appGroups)
+        ? snap.appGroups.filter(g => g && ![1, 2, 3, 4].includes(g.id))
+        : [];
       appGroups = [
-        { id: 4, name: 'Company', collapsed: false },
         { id: 1, name: 'Marketing', collapsed: false },
-        { id: 2, name: 'Pipeline & CRM', collapsed: false },
-        { id: 3, name: 'Web & Behavior', collapsed: false }
+        { id: 2, name: 'CRM & Web', collapsed: false },
+        { id: 4, name: 'Company', collapsed: false },
+        ...customGroups
       ];
-      const v2Map = { 'company-profile': 4, 'company-pricing': 4, 'company-brand': 4, 'company-icp': 4, channels: 1, budget: 1, 'marketing-reports': 1, campaigns: 1, calendar: 1, timeline: 1, events: 1, social: 1, 'marketing-analysis': 1, competitors: 1, leads: 2, intent: 2, contacts: 2, integrations: 2, traffic: 3, clarity: 3 };
-      apps.forEach(a => { a.groupId = v2Map[a.id] || null; });
-      appGroupsMigratedV2 = true;
+      apps.forEach(a => {
+        if (v3DefaultMap[a.id] !== undefined) a.groupId = v3DefaultMap[a.id];
+      });
+      appGroupsMigratedV3 = true;
     } else {
       if (Array.isArray(snap.appGroups)) {
-        appGroups = snap.appGroups.map(g => (g && g.id === 1 && g.name === 'Growth & Budget') ? { ...g, name: 'Marketing' } : g);
-      }
-      if (!appGroups.some(g => g && g.id === 4)) {
-        appGroups.unshift({ id: 4, name: 'Company', collapsed: false });
+        appGroups = snap.appGroups;
       }
       if (snap.appGroupMap && typeof snap.appGroupMap === 'object') {
         apps.forEach(a => {
-          if (a.id === 'intent' && snap.appGroupMap[a.id] === undefined) {
-            a.groupId = 2;
-          } else if (['budget', 'marketing-reports', 'campaigns', 'calendar', 'timeline', 'events', 'social', 'marketing-analysis'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
-            a.groupId = 1;
-          } else if (['company-profile', 'company-pricing', 'company-brand', 'company-icp'].includes(a.id) && snap.appGroupMap[a.id] === undefined) {
-            a.groupId = 4;
-          } else {
-            a.groupId = snap.appGroupMap[a.id] || null;
-          }
+          a.groupId = snap.appGroupMap[a.id] !== undefined ? (snap.appGroupMap[a.id] || null) : (v3DefaultMap[a.id] || a.groupId || null);
         });
       }
     }
@@ -21957,11 +22016,14 @@ function renderQuickJumpResults(query = '') {
     { label: 'Export Marketing Plan PDF', sub: 'Share · Calendar & Timeline', action: () => { if (typeof exportMarketingPlanPdf === 'function') exportMarketingPlanPdf(); } },
     { label: 'Export Social Report PDF', sub: 'Share · Social Analytics', action: () => { if (typeof exportSocialPdfReport === 'function') exportSocialPdfReport(); } },
     { label: 'Export Marketing Analysis PDF', sub: 'Share · Marketing Analysis', action: () => { if (typeof exportMarketingAnalysisPdf === 'function') exportMarketingAnalysisPdf(); } },
-    ...apps.filter(a => a.status === 'Active').map(a => ({
-      label: a.title,
-      sub: 'App',
-      action: () => openApp(a.id)
-    })),
+    ...apps.filter(a => a.status === 'Active').map(a => {
+      const parent = a.parentAppId ? apps.find(p => p.id === a.parentAppId) : null;
+      return {
+        label: a.title,
+        sub: parent ? `${parent.title} · Tab` : 'Workspace',
+        action: () => openApp(a.id)
+      };
+    }),
     ...(trafficDomains || []).map(d => ({
       label: d,
       sub: 'Traffic domain',
@@ -27313,7 +27375,9 @@ function canAccessApp(appId) {
   const m = getCurrentTeamMember();
   const allowed = Array.isArray(m?.allowedApps) ? m.allowedApps : [];
   if (allowed.includes('*')) return true;
-  return allowed.includes(appId);
+  if (allowed.includes(appId)) return true;
+  const parentId = typeof resolveParentWorkspaceId === 'function' ? resolveParentWorkspaceId(appId) : appId;
+  return Boolean(parentId && allowed.includes(parentId));
 }
 
 function syncMemberPreviewBanner() {
@@ -27469,11 +27533,12 @@ function removeWorkspaceMember(memberId) {
 }
 
 function buildGroupedAppsPickerHtml(selectedArr, onClickBuilder) {
+  const pickable = apps.filter(a => !a.hideInAppsList || a.id === 'notes');
   const groups = appGroups.map(g => ({
     name: g.name,
-    items: apps.filter(a => a.groupId === g.id)
+    items: pickable.filter(a => a.groupId === g.id)
   })).filter(g => g.items.length);
-  const ungrouped = apps.filter(a => !a.groupId || !appGroups.some(g => g.id === a.groupId));
+  const ungrouped = pickable.filter(a => !a.groupId || !appGroups.some(g => g.id === a.groupId));
   if (ungrouped.length) groups.push({ name: 'Other', items: ungrouped });
 
   return groups.map(g => `

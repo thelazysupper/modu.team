@@ -234,32 +234,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               </svg>
               <span class="sidebar-label">Apps</span>
             </span>
-            <span id="sidebar-app-count" class="sidebar-label text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-600">8</span>
-          </button>
-          <button onclick="openAppGroup(4)" id="nav-company" title="Company" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-            <span class="flex items-center gap-2.5">
-              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-              </svg>
-              <span class="sidebar-label">Company</span>
-            </span>
-          </button>
-          <button onclick="openAppGroup(1)" id="nav-marketing" title="Marketing" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-            <span class="flex items-center gap-2.5">
-              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
-              </svg>
-              <span class="sidebar-label">Marketing</span>
-            </span>
-          </button>
-          <button onclick="openAppGroup(2)" id="nav-crm" title="CRM" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
-            <span class="flex items-center gap-2.5">
-              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-              </svg>
-              <span class="sidebar-label">CRM</span>
-            </span>
+            <span id="sidebar-app-count" class="sidebar-label text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-600">6</span>
           </button>
           <button onclick="openApp('notes')" id="nav-notes" title="Notes" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
             <span class="flex items-center gap-2.5">
@@ -532,47 +507,61 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         <div id="group-apps-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
       </section>
 
-      <!-- UNIFIED COMPANY HUB BAR -->
+      <!-- UNIFIED COMPANY & STRATEGY HUB BAR -->
       <div id="company-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
         <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
           <button type="button" id="co-hub-tab-company-profile" onclick="switchCompanyHubTab('company-profile')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Profile</button>
           <button type="button" id="co-hub-tab-company-pricing" onclick="switchCompanyHubTab('company-pricing')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Pricing &amp; Packages</button>
           <button type="button" id="co-hub-tab-company-brand" onclick="switchCompanyHubTab('company-brand')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Brand Guide</button>
           <button type="button" id="co-hub-tab-company-icp" onclick="switchCompanyHubTab('company-icp')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">ICP</button>
+          <button type="button" id="co-hub-tab-competitors" onclick="switchCompanyHubTab('competitors')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Competitors</button>
         </div>
       </div>
 
-      <!-- UNIFIED CHANNELS & PERFORMANCE HUB BAR -->
+      <!-- UNIFIED MARKETING PLAN HUB BAR -->
+      <div id="plan-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="mp-hub-tab-calendar" onclick="switchPlanHubTab('calendar')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Calendar</button>
+          <button type="button" id="mp-hub-tab-timeline" onclick="switchPlanHubTab('timeline')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Timeline</button>
+          <button type="button" id="mp-hub-tab-events" onclick="switchPlanHubTab('events')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Events</button>
+        </div>
+      </div>
+
+      <!-- UNIFIED CHANNELS & BUDGET HUB BAR -->
       <div id="channels-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="flex-1 sm:flex-initial whitespace-nowrap shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Channels</button>
-          <button type="button" id="ch-hub-tab-reports" onclick="switchChannelsHubTab('reports')" class="flex-1 sm:flex-initial whitespace-nowrap shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Reports &amp; KPIs</button>
-          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="flex-1 sm:flex-initial whitespace-nowrap shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget Planner</button>
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Channels</button>
+          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget</button>
         </div>
       </div>
 
-      <!-- UNIFIED PIPELINE HUB BAR -->
+      <!-- UNIFIED ANALYTICS & REPORTS HUB BAR -->
+      <div id="analytics-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
+          <button type="button" id="an-hub-tab-marketing-analysis" onclick="switchAnalyticsHubTab('marketing-analysis')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Paid Ads</button>
+          <button type="button" id="an-hub-tab-social" onclick="switchAnalyticsHubTab('social')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Social</button>
+          <button type="button" id="an-hub-tab-marketing-reports" onclick="switchAnalyticsHubTab('marketing-reports')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Channel KPIs</button>
+        </div>
+      </div>
+
+      <!-- UNIFIED CRM & PIPELINE HUB BAR -->
       <div id="pipeline-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
         <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="pl-hub-tab-leads" onclick="switchPipelineHubTab('leads')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Leads Board</button>
+          <button type="button" id="pl-hub-tab-leads" onclick="switchPipelineHubTab('leads')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Leads</button>
           <button type="button" id="pl-hub-tab-intent" onclick="switchPipelineHubTab('intent')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Buyer Intent</button>
+          <button type="button" id="pl-hub-tab-contacts" onclick="switchPipelineHubTab('contacts')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Contacts</button>
+          <button type="button" id="pl-hub-tab-integrations" onclick="switchPipelineHubTab('integrations')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Integrations</button>
         </div>
       </div>
 
-      <!-- UNIFIED SEARCH & GROWTH HUB BAR -->
-      <div id="search-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="sh-hub-tab-seo-audit" onclick="switchSearchHubTab('seo-audit')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">SEO</button>
-          <button type="button" id="sh-hub-tab-aeo-seo" onclick="switchSearchHubTab('aeo-seo')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">AEO</button>
-        </div>
-      </div>
-
-      <!-- UNIFIED WEB & UX HUB BAR -->
+      <!-- UNIFIED WEBSITE & SEARCH HUB BAR -->
       <div id="web-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
         <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
           <button type="button" id="wb-hub-tab-traffic" onclick="switchWebHubTab('traffic')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Traffic</button>
           <button type="button" id="wb-hub-tab-clarity" onclick="switchWebHubTab('clarity')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Clarity</button>
-          <button type="button" id="wb-hub-tab-ux-improvements" onclick="switchWebHubTab('ux-improvements')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">UX Improvements</button>
+          <button type="button" id="wb-hub-tab-ux-improvements" onclick="switchWebHubTab('ux-improvements')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">UX</button>
+          <button type="button" id="wb-hub-tab-seo-audit" onclick="switchWebHubTab('seo-audit')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">SEO</button>
+          <button type="button" id="wb-hub-tab-aeo-seo" onclick="switchWebHubTab('aeo-seo')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">AEO</button>
         </div>
       </div>
 
@@ -3641,9 +3630,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openApp('timeline')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
-              Timeline
-            </button>
             <button type="button" onclick="exportCalendarIcs()" title="Download .ics calendar file" class="h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
               <span>.ics</span>
             </button>
@@ -3679,9 +3665,6 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openApp('calendar')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
-              Calendar
-            </button>
             <button type="button" onclick="exportMarketingPlanPdf()" title="Export clean printable roadmap PDF" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
               <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
