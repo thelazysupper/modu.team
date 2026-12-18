@@ -2654,11 +2654,13 @@ function renderHomeOverview() {
   if (typeof calendarEventsState !== 'undefined' && Array.isArray(calendarEventsState?.items)) {
     calendarEventsState.items.forEach(ev => {
       if (!ev || !ev.startDate) return;
+      const chs = typeof getCalendarItemChannels === 'function' ? getCalendarItemChannels(ev) : (ev.channel ? [ev.channel] : []);
       planItems.push({
         id: ev.id,
         title: ev.title || 'Untitled',
         category: ev.category || 'Campaign',
-        channel: ev.channel || '',
+        channels: chs,
+        channel: chs.join(', '),
         status: ev.status || 'Planned',
         date: ev.startDate,
         endDate: ev.endDate || ev.startDate,
@@ -2873,7 +2875,10 @@ function renderHomeOverview() {
         </div>
         ${upcomingPlan.length ? `
           <div class="divide-y divide-slate-100 text-xs">
-            ${upcomingPlan.map(item => `
+            ${upcomingPlan.map(item => {
+              const pSt = typeof getPlanStatusStyle === 'function' ? getPlanStatusStyle(item.status) : { badge: 'bg-slate-100 text-slate-600 border-slate-200' };
+              const chList = Array.isArray(item.channels) && item.channels.length ? item.channels : (item.channel ? [item.channel] : []);
+              return `
               <button type="button" onclick="${item.onclick}" class="w-full px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 text-left transition-colors">
                 <div class="flex items-center gap-3 min-w-0">
                   <span class="w-2 h-2 rounded-full shrink-0 ${planDotCls(item.category)}"></span>
@@ -2881,16 +2886,17 @@ function renderHomeOverview() {
                     <div class="font-medium text-slate-900 truncate">${escHomeHtml(item.title)}</div>
                     <div class="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap mt-0.5">
                       <span class="tabular-nums">${escHomeHtml(item.date)}${item.endDate && item.endDate !== item.date ? ` → ${escHomeHtml(item.endDate)}` : ''}</span>
-                      ${item.channel ? `<span>·</span><span class="text-slate-500">${escHomeHtml(item.channel)}</span>` : ''}
+                      ${chList.length && typeof renderPlanChannelPills === 'function' ? renderPlanChannelPills(chList, 3) : (item.channel ? `<span>·</span><span class="text-slate-500">${escHomeHtml(item.channel)}</span>` : '')}
                     </div>
                   </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-1.5 shrink-0">
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${planBadgeCls(item.category)}">${escHomeHtml(item.category)}</span>
-                  <span class="hidden sm:inline text-[11px] text-slate-400">${escHomeHtml(item.status)}</span>
+                  <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-medium ${pSt.badge}">${escHomeHtml(item.status)}</span>
                 </div>
               </button>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         ` : `
           <div class="p-8 text-center space-y-2">
@@ -24377,6 +24383,8 @@ let timelineState = {
   quarter: Math.floor(new Date().getMonth() / 3) + 1,
   month: new Date().getMonth(),
   filter: 'all',
+  statusFilter: 'all',
+  channelFilter: 'all',
   selectedId: null,
   milestones: (() => {
     try {
@@ -24418,6 +24426,18 @@ function setTimelineViewMode(mode, rerenderCampaign = false) {
 
 function setTimelineSort(sortBy, rerenderCampaign = false) {
   timelineState.sortBy = sortBy === 'title' ? 'title' : 'date';
+  if (rerenderCampaign) renderCampaignDetailView();
+  else renderTimelineView();
+}
+
+function setTimelineStatusFilter(st, rerenderCampaign = false) {
+  timelineState.statusFilter = st || 'all';
+  if (rerenderCampaign) renderCampaignDetailView();
+  else renderTimelineView();
+}
+
+function setTimelineChannelFilter(ch, rerenderCampaign = false) {
+  timelineState.channelFilter = ch || 'all';
   if (rerenderCampaign) renderCampaignDetailView();
   else renderTimelineView();
 }
@@ -24545,20 +24565,22 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
     const endD = eInfo && String(eInfo.year) === String(yr) ? eInfo.day : startD;
     const cat = ce.category || 'Event';
     const kind = cat === 'Campaign' ? 'campaigns' : (cat === 'Content' ? 'content' : 'events');
+    const ceChannels = typeof getCalendarItemChannels === 'function' ? getCalendarItemChannels(ce) : [];
     allEntries.push({
       id: `tl_cal_${ce.id}`,
       kind,
       kindLabel: cat,
       title: ce.title || 'Untitled',
       status: ce.status || 'Planned',
+      channels: ceChannels,
       startMonth: startM,
       startDay: startD,
       endMonth: endM,
       endDay: endD,
       dateLabel: ce.endDate && ce.endDate !== ce.startDate ? `${ce.startDate} → ${ce.endDate}` : ce.startDate,
-      meta: ce.notes || `${cat} · Calendar`,
-      actionLabel: 'Open in Calendar →',
-      actionOnclick: `openApp('calendar')`
+      meta: ce.notes || (ceChannels.length ? ceChannels.join(', ') : `${cat} · Marketing Plan`),
+      actionLabel: 'Edit Plan Item',
+      actionOnclick: `openCalendarEventModal('${escHomeHtml(ce.id)}')`
     });
   });
 
@@ -24700,9 +24722,17 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
   }
 
   const activeColIndex = colHeaders.findIndex(c => c.active);
+  const tlStatusFilter = timelineState.statusFilter || 'all';
+  const tlChannelFilter = timelineState.channelFilter || 'all';
+  const tlAvailableChannels = typeof getCalendarAvailableChannels === 'function' ? getCalendarAvailableChannels() : [];
   const mappedEntries = [];
   allEntries.forEach(item => {
     if (timelineState.filter !== 'all' && item.kind !== timelineState.filter) return;
+    if (tlStatusFilter !== 'all' && String(item.status || 'Planned') !== tlStatusFilter) return;
+    if (tlChannelFilter !== 'all') {
+      const chs = Array.isArray(item.channels) ? item.channels : [];
+      if (!chs.some(c => c.toLowerCase() === tlChannelFilter.toLowerCase())) return;
+    }
     if (gran === 'year') {
       mappedEntries.push({ ...item, startCol: item.startMonth + 1, spanCols: Math.max(1, item.endMonth - item.startMonth + 1) });
     } else if (gran === 'quarter') {
@@ -24809,7 +24839,8 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
                       const isSelected = selectedEntry && selectedEntry.id === item.id;
                       const cls = barColors[item.kind] || barColors.campaigns;
                       const isNarrow = item.spanCols <= 1 && gridColsCount >= 10;
-                      const tooltipText = `${item.title} (${item.dateLabel} · ${item.status})`;
+                      const itemChs = Array.isArray(item.channels) ? item.channels : [];
+                      const tooltipText = [item.title, item.dateLabel, item.status, itemChs.length ? itemChs.join(', ') : ''].filter(Boolean).join(' · ');
                       return `
                         <div class="relative z-10 grid items-center px-1" style="grid-template-columns: repeat(${gridColsCount}, minmax(0, 1fr));">
                           <div style="grid-column: ${item.startCol} / span ${item.spanCols};" class="px-1 min-w-0">
@@ -24821,9 +24852,9 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
                             >
                               <div class="min-w-0 flex-1">
                                 <div class="font-semibold truncate leading-tight">${item.done ? '✓ ' : ''}${escHomeHtml(item.title)}</div>
-                                <div class="text-[10px] opacity-75 truncate leading-tight mt-0.5">${escHomeHtml(item.dateLabel)}</div>
+                                <div class="text-[10px] opacity-75 truncate leading-tight mt-0.5">${escHomeHtml(item.dateLabel)}${!isNarrow && itemChs.length ? ` · ${escHomeHtml(itemChs.join(', '))}` : ''}</div>
                               </div>
-                              ${isNarrow ? '' : `<span class="text-[10px] font-medium opacity-80 shrink-0">${escHomeHtml(item.status)}</span>`}
+                              ${isNarrow ? '' : `<span class="text-[10px] font-medium opacity-85 shrink-0">${escHomeHtml(item.status)}</span>`}
                             </button>
                           </div>
                         </div>
@@ -24834,7 +24865,7 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
               `;
             }).join('') : `
               <div class="p-10 text-center text-xs text-slate-400">
-                No items scheduled in ${escHomeHtml(periodTitle)}. Switch to Year or add a milestone/campaign date.
+                No items matching the current filters in ${escHomeHtml(periodTitle)}.
               </div>
             `}
           </div>
@@ -24868,16 +24899,24 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
                 <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold inline-flex items-center justify-center tabular-nums">${colItems.length}</span>
               </div>
               <div class="space-y-1.5">
-                ${colItems.length ? colItems.map(item => `
-                  <button type="button" onclick="timelineState.selectedId='${escHomeHtml(item.id)}';${rerenderCall}" class="w-full text-left rounded-lg border border-slate-200/80 bg-white hover:border-slate-300 p-2.5 space-y-1 transition-colors">
-                    <div class="flex items-center gap-1.5">
-                      <span class="w-2 h-2 rounded-full ${dotColors[item.kind]} shrink-0"></span>
-                      <span class="text-[10px] font-medium text-slate-500 truncate">${escHomeHtml(item.kindLabel)}</span>
+                ${colItems.length ? colItems.map(item => {
+                  const pSt = typeof getPlanStatusStyle === 'function' ? getPlanStatusStyle(item.status) : { badge: 'bg-slate-100 text-slate-700 border-slate-200' };
+                  const itemChs = Array.isArray(item.channels) ? item.channels : [];
+                  return `
+                  <button type="button" onclick="timelineState.selectedId='${escHomeHtml(item.id)}';${rerenderCall}" class="w-full text-left rounded-lg border border-slate-200/80 bg-white hover:border-slate-300 p-2.5 space-y-1.5 transition-colors">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <span class="inline-flex items-center gap-1.5 min-w-0">
+                        <span class="w-2 h-2 rounded-full ${dotColors[item.kind]} shrink-0"></span>
+                        <span class="text-[10px] font-medium text-slate-500 truncate">${escHomeHtml(item.kindLabel)}</span>
+                      </span>
+                      <span class="px-1.5 py-0.5 rounded-full border text-[9px] font-medium shrink-0 ${pSt.badge}">${escHomeHtml(item.status || 'Planned')}</span>
                     </div>
                     <div class="text-xs font-semibold text-slate-900 line-clamp-1">${escHomeHtml(item.title)}</div>
+                    ${itemChs.length && typeof renderPlanChannelPills === 'function' ? `<div>${renderPlanChannelPills(itemChs, 2)}</div>` : ''}
                     <div class="text-[10px] text-slate-400">${escHomeHtml(item.dateLabel)}</div>
                   </button>
-                `).join('') : `<div class="rounded-lg border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400">No items</div>`}
+                `;
+                }).join('') : `<div class="rounded-lg border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400">No items</div>`}
               </div>
             </div>
           `;
@@ -24887,6 +24926,8 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
   `;
 
   const msOpen = !!timelineState.milestoneFormOpen;
+  const tlStatusOptions = typeof CALENDAR_PLAN_STATUSES !== 'undefined' ? CALENDAR_PLAN_STATUSES : ['Idea', 'Planned', 'Scheduled', 'In Progress', 'Active', 'Completed'];
+  const selStatusStyle = selectedEntry && typeof getPlanStatusStyle === 'function' ? getPlanStatusStyle(selectedEntry.status) : { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 
   return `
     <div class="space-y-4">
@@ -24943,7 +24984,16 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
               <button type="button" onclick="timelineState.filter='${id}';${rerenderCall}" class="h-7 px-2.5 rounded-full text-[11px] font-medium transition-colors border ${timelineState.filter === id ? 'bg-[#0f172a] text-white border-[#0f172a]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">${lbl}</button>
             `).join('')}
           </div>
-          <span class="text-[11px] text-slate-400">Click any bar to inspect or edit</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="tl-status-filter" onchange="setTimelineStatusFilter(this.value, ${isCampBool})" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-slate-400">
+              <option value="all" ${tlStatusFilter === 'all' ? 'selected' : ''}>Status: All</option>
+              ${tlStatusOptions.map(s => `<option value="${escHomeHtml(s)}" ${tlStatusFilter === s ? 'selected' : ''}>${escHomeHtml(s)}</option>`).join('')}
+            </select>
+            <select id="tl-channel-filter" onchange="setTimelineChannelFilter(this.value, ${isCampBool})" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-slate-400 max-w-[160px]">
+              <option value="all" ${tlChannelFilter === 'all' ? 'selected' : ''}>Channel: All</option>
+              ${tlAvailableChannels.map(ch => `<option value="${escHomeHtml(ch)}" ${String(tlChannelFilter).toLowerCase() === ch.toLowerCase() ? 'selected' : ''}>${escHomeHtml(ch)}</option>`).join('')}
+            </select>
+          </div>
         </div>
 
         ${msOpen ? `
@@ -24975,12 +25025,13 @@ function buildTimelineGanttHtml({ scope = 'global', activeCamp = null, yr = '202
 
       ${selectedEntry ? `
         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1 min-w-0">
+          <div class="space-y-1.5 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold uppercase tracking-wide">${escHomeHtml(selectedEntry.kindLabel)}</span>
               <span class="text-sm font-bold text-slate-900">${escHomeHtml(selectedEntry.title)}</span>
-              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-medium">${escHomeHtml(selectedEntry.status)}</span>
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-medium ${selStatusStyle.badge}">${escHomeHtml(selectedEntry.status)}</span>
             </div>
+            ${Array.isArray(selectedEntry.channels) && selectedEntry.channels.length && typeof renderPlanChannelPills === 'function' ? `<div>${renderPlanChannelPills(selectedEntry.channels, 8)}</div>` : ''}
             <div class="text-xs text-slate-500">${escHomeHtml(selectedEntry.dateLabel)} · ${escHomeHtml(selectedEntry.meta)}</div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -25013,6 +25064,86 @@ function renderTimelineView() {
 // === MARKETING CALENDAR APP ===
 const CALENDAR_EVENTS_STORAGE_KEY = 'modu_calendar_events_v1';
 const CALENDAR_CATEGORIES = ['Campaign', 'Event', 'Content'];
+const CALENDAR_PLAN_STATUSES = ['Idea', 'Planned', 'Scheduled', 'In Progress', 'Active', 'Completed'];
+const CALENDAR_DEFAULT_CHANNELS = [
+  'LinkedIn',
+  'Blog / SEO',
+  'Newsletter',
+  'Video / YouTube',
+  'Meta / Paid Ads',
+  'Google Ads',
+  'Webinar / Trade Show',
+  'Press / PR'
+];
+
+function getPlanStatusStyle(status) {
+  const s = String(status || 'Planned').trim();
+  if (s === 'Idea') return { badge: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400', pdfBg: '#f1f5f9', pdfColor: '#475569' };
+  if (s === 'Planned') return { badge: 'bg-sky-50 text-sky-700 border-sky-200', dot: 'bg-sky-500', pdfBg: '#f0f9ff', pdfColor: '#0369a1' };
+  if (s === 'Scheduled') return { badge: 'bg-violet-50 text-violet-700 border-violet-200', dot: 'bg-violet-500', pdfBg: '#f5f3ff', pdfColor: '#6d28d9' };
+  if (s === 'In Progress') return { badge: 'bg-amber-50 text-amber-800 border-amber-200', dot: 'bg-amber-500', pdfBg: '#fffbeb', pdfColor: '#b45309' };
+  if (s === 'Active') return { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500', pdfBg: '#eef2ff', pdfColor: '#4338ca' };
+  if (s === 'Completed' || s === 'Done' || s === 'Published' || s === 'Confirmed') return { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', pdfBg: '#ecfdf5', pdfColor: '#047857' };
+  if (s === 'Cancelled') return { badge: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500', pdfBg: '#fff1f2', pdfColor: '#be123c' };
+  return { badge: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-400', pdfBg: '#f1f5f9', pdfColor: '#475569' };
+}
+
+function getCalendarItemChannels(ev) {
+  if (!ev) return [];
+  const rawList = Array.isArray(ev.channels)
+    ? ev.channels
+    : (typeof ev.channel === 'string' && ev.channel.trim() ? ev.channel.split(',') : []);
+  const seen = new Set();
+  const out = [];
+  rawList.forEach(c => {
+    const clean = String(c || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  });
+  return out;
+}
+
+function getCalendarAvailableChannels(extraSelected = []) {
+  const seen = new Set();
+  const out = [];
+  const push = (val) => {
+    const clean = String(val || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  };
+  CALENDAR_DEFAULT_CHANNELS.forEach(push);
+  try {
+    if (typeof channelsList !== 'undefined' && Array.isArray(channelsList)) {
+      channelsList.forEach(c => push(c?.name));
+    }
+  } catch {}
+  if (typeof calendarEventsState !== 'undefined' && Array.isArray(calendarEventsState?.items)) {
+    calendarEventsState.items.forEach(ev => getCalendarItemChannels(ev).forEach(push));
+  }
+  (Array.isArray(extraSelected) ? extraSelected : []).forEach(push);
+  return out;
+}
+
+function renderPlanChannelPills(channels, maxShow = 3) {
+  const list = Array.isArray(channels) ? channels.filter(Boolean) : [];
+  if (!list.length) return '';
+  const visible = list.slice(0, maxShow);
+  const extra = list.length - visible.length;
+  return `
+    <span class="inline-flex flex-wrap items-center gap-1">
+      ${visible.map(ch => `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/70 text-[10px] font-medium leading-tight">${escHomeHtml(ch)}</span>`).join('')}
+      ${extra > 0 ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold leading-tight" title="${escHomeHtml(list.slice(maxShow).join(', '))}">+${extra}</span>` : ''}
+    </span>
+  `;
+}
 
 function calFormatDateIso(d) {
   const yr = d.getFullYear();
@@ -25037,9 +25168,9 @@ let calendarEventsState = (() => {
   const d4 = `${y}-${m}-18`;
   const defaults = {
     items: [
-      { id: 'cal_1', title: 'Q4 Warehouse Automation Push', category: 'Campaign', startDate: d1, endDate: d2, allDay: true, startTime: '09:00', endTime: '17:00', status: 'Active', notes: 'Paid LinkedIn + Meta lead gen campaign.' },
-      { id: 'cal_2', title: 'Nordic Logistics Summit', category: 'Event', startDate: d3, endDate: d3, allDay: false, startTime: '09:00', endTime: '16:00', status: 'Planned', notes: 'Booth & customer roundtable.' },
-      { id: 'cal_3', title: 'Customer Case Study Video', category: 'Content', startDate: d4, endDate: d4, allDay: false, startTime: '11:00', endTime: '12:30', status: 'Planned', notes: 'Publish across LinkedIn & YouTube.' }
+      { id: 'cal_1', title: 'Q4 Warehouse Automation Push', category: 'Campaign', channels: ['LinkedIn', 'Meta / Paid Ads'], channel: 'LinkedIn, Meta / Paid Ads', startDate: d1, endDate: d2, allDay: true, startTime: '09:00', endTime: '17:00', status: 'In Progress', notes: 'Paid LinkedIn + Meta lead gen campaign.' },
+      { id: 'cal_2', title: 'Nordic Logistics Summit', category: 'Event', channels: ['Webinar / Trade Show'], channel: 'Webinar / Trade Show', startDate: d3, endDate: d3, allDay: false, startTime: '09:00', endTime: '16:00', status: 'Scheduled', notes: 'Booth & customer roundtable.' },
+      { id: 'cal_3', title: 'Customer Case Study Video', category: 'Content', channels: ['LinkedIn', 'Video / YouTube'], channel: 'LinkedIn, Video / YouTube', startDate: d4, endDate: d4, allDay: false, startTime: '11:00', endTime: '12:30', status: 'Planned', notes: 'Publish across LinkedIn & YouTube.' }
     ]
   };
   try {
@@ -25056,8 +25187,12 @@ let calendarViewState = {
   mode: 'month',
   anchorDate: calFormatDateIso(new Date()),
   categoryFilter: 'All',
+  statusFilter: 'All',
+  channelFilter: 'All',
   searchQuery: ''
 };
+
+let calModalSelectedChannels = [];
 
 function persistCalendarEventsLocal() {
   try {
@@ -25098,6 +25233,24 @@ function setCalendarViewMode(mode) {
 
 function setCalendarCategoryFilter(cat) {
   calendarViewState.categoryFilter = cat || 'All';
+  renderCalendarView();
+}
+
+function setCalendarStatusFilter(st) {
+  calendarViewState.statusFilter = st || 'All';
+  renderCalendarView();
+}
+
+function setCalendarChannelFilter(ch) {
+  calendarViewState.channelFilter = ch || 'All';
+  renderCalendarView();
+}
+
+function resetCalendarFilters() {
+  calendarViewState.categoryFilter = 'All';
+  calendarViewState.statusFilter = 'All';
+  calendarViewState.channelFilter = 'All';
+  calendarViewState.searchQuery = '';
   renderCalendarView();
 }
 
@@ -25147,6 +25300,78 @@ function toggleCalendarTimeInputs() {
   wrap.classList.toggle('pointer-events-none', cb.checked);
 }
 
+function renderCalendarChannelPicker() {
+  const picker = document.getElementById('cal-channel-picker');
+  const summary = document.getElementById('cal-channel-selected-summary');
+  if (!picker) return;
+  const available = getCalendarAvailableChannels(calModalSelectedChannels);
+  const selectedKeys = new Set(calModalSelectedChannels.map(c => c.toLowerCase()));
+
+  picker.innerHTML = available.map(ch => {
+    const isSel = selectedKeys.has(ch.toLowerCase());
+    return `
+      <button
+        type="button"
+        data-channel="${escHomeHtml(ch)}"
+        aria-pressed="${isSel ? 'true' : 'false'}"
+        onclick="toggleCalendarModalChannel(this.dataset.channel)"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all ${isSel ? 'bg-[#0f172a] text-white border-[#0f172a] shadow-2xs' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'}"
+      >
+        ${isSel ? '<svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M5 13l4 4L19 7"/></svg>' : '<span class="text-slate-400 leading-none">+</span>'}
+        <span>${escHomeHtml(ch)}</span>
+      </button>
+    `;
+  }).join('');
+
+  if (summary) {
+    if (calModalSelectedChannels.length) {
+      summary.innerHTML = `
+        <span class="font-semibold text-slate-700 tabular-nums">${calModalSelectedChannels.length} selected</span>
+        <button type="button" onclick="clearCalendarModalChannels()" class="text-[11px] text-slate-400 hover:text-slate-700 underline underline-offset-2">Clear</button>
+      `;
+    } else {
+      summary.innerHTML = '<span>Optional</span>';
+    }
+  }
+}
+
+function toggleCalendarModalChannel(channelName) {
+  const clean = String(channelName || '').trim();
+  if (!clean) return;
+  const idx = calModalSelectedChannels.findIndex(c => c.toLowerCase() === clean.toLowerCase());
+  if (idx >= 0) {
+    calModalSelectedChannels.splice(idx, 1);
+  } else {
+    calModalSelectedChannels.push(clean);
+  }
+  renderCalendarChannelPicker();
+}
+
+function clearCalendarModalChannels() {
+  calModalSelectedChannels = [];
+  renderCalendarChannelPicker();
+}
+
+function addCustomCalendarModalChannel() {
+  const input = document.getElementById('cal-channel-custom-input');
+  if (!input) return;
+  const raw = String(input.value || '').trim();
+  if (!raw) {
+    input.focus();
+    return;
+  }
+  raw.split(',').forEach(part => {
+    const clean = part.trim();
+    if (!clean) return;
+    if (!calModalSelectedChannels.some(c => c.toLowerCase() === clean.toLowerCase())) {
+      calModalSelectedChannels.push(clean);
+    }
+  });
+  input.value = '';
+  renderCalendarChannelPicker();
+  input.focus();
+}
+
 function openCalendarEventModal(editId = null, presetDate = null, presetHour = null) {
   const modal = document.getElementById('calendar-event-modal');
   if (!modal) return;
@@ -25157,9 +25382,17 @@ function openCalendarEventModal(editId = null, presetDate = null, presetHour = n
   document.getElementById('cal-edit-id').value = item ? item.id : '';
   document.getElementById('cal-input-title').value = item ? (item.title || '') : '';
   document.getElementById('cal-input-category').value = item ? (item.category || 'Campaign') : 'Campaign';
-  document.getElementById('cal-input-status').value = item ? (item.status || 'Planned') : 'Planned';
-  const chEl = document.getElementById('cal-input-channel');
-  if (chEl) chEl.value = item ? (item.channel || '') : '';
+  const statusEl = document.getElementById('cal-input-status');
+  if (statusEl) {
+    const targetStatus = item ? (item.status || 'Planned') : 'Planned';
+    statusEl.value = CALENDAR_PLAN_STATUSES.includes(targetStatus) ? targetStatus : 'Planned';
+  }
+
+  calModalSelectedChannels = item ? getCalendarItemChannels(item) : [];
+  const customChInput = document.getElementById('cal-channel-custom-input');
+  if (customChInput) customChInput.value = '';
+  renderCalendarChannelPicker();
+
   document.getElementById('cal-input-start-date').value = item ? (item.startDate || defaultDate) : defaultDate;
   document.getElementById('cal-input-end-date').value = item ? (item.endDate || item.startDate || defaultDate) : defaultDate;
   const allDay = item ? !!item.allDay : (presetHour === null);
@@ -25189,7 +25422,20 @@ function saveCalendarEventFromModal() {
   }
   const category = document.getElementById('cal-input-category')?.value || 'Campaign';
   const status = document.getElementById('cal-input-status')?.value || 'Planned';
-  const channel = (document.getElementById('cal-input-channel')?.value || '').trim();
+
+  // Include any uncommitted custom channel typed into the input
+  const pendingCustom = (document.getElementById('cal-channel-custom-input')?.value || '').trim();
+  if (pendingCustom) {
+    pendingCustom.split(',').forEach(part => {
+      const clean = part.trim();
+      if (clean && !calModalSelectedChannels.some(c => c.toLowerCase() === clean.toLowerCase())) {
+        calModalSelectedChannels.push(clean);
+      }
+    });
+  }
+  const channels = [...calModalSelectedChannels];
+  const channel = channels.join(', ');
+
   const startDate = document.getElementById('cal-input-start-date')?.value || calFormatDateIso(new Date());
   const rawEnd = document.getElementById('cal-input-end-date')?.value || startDate;
   const endDate = rawEnd < startDate ? startDate : rawEnd;
@@ -25202,7 +25448,7 @@ function saveCalendarEventFromModal() {
   if (editId) {
     const existing = calendarEventsState.items.find(ev => String(ev.id) === String(editId));
     if (existing) {
-      Object.assign(existing, { title, category, status, channel, startDate, endDate, allDay, startTime, endTime, notes });
+      Object.assign(existing, { title, category, status, channels, channel, startDate, endDate, allDay, startTime, endTime, notes });
     }
   } else {
     calendarEventsState.items.push({
@@ -25210,6 +25456,7 @@ function saveCalendarEventFromModal() {
       title,
       category,
       status,
+      channels,
       channel,
       startDate,
       endDate,
@@ -25240,13 +25487,20 @@ function deleteCalendarEventFromModal() {
 function getFilteredCalendarEvents() {
   const items = Array.isArray(calendarEventsState?.items) ? calendarEventsState.items : [];
   const cat = calendarViewState.categoryFilter || 'All';
+  const stFilter = calendarViewState.statusFilter || 'All';
+  const chFilter = calendarViewState.channelFilter || 'All';
   const q = (calendarViewState.searchQuery || '').trim().toLowerCase();
   return items.filter(ev => {
     if (cat !== 'All' && ev.category !== cat) return false;
+    const evStatus = String(ev.status || 'Planned');
+    if (stFilter !== 'All' && evStatus !== stFilter) return false;
+    const evChannels = getCalendarItemChannels(ev);
+    if (chFilter !== 'All' && !evChannels.some(c => c.toLowerCase() === chFilter.toLowerCase())) return false;
     if (!q) return true;
     return String(ev.title || '').toLowerCase().includes(q)
       || String(ev.notes || '').toLowerCase().includes(q)
-      || String(ev.channel || '').toLowerCase().includes(q)
+      || evChannels.some(c => c.toLowerCase().includes(q))
+      || evStatus.toLowerCase().includes(q)
       || String(ev.category || '').toLowerCase().includes(q);
   });
 }
@@ -25279,6 +25533,11 @@ function renderCalendarView() {
   const todayIso = calFormatDateIso(new Date());
   const allItems = Array.isArray(calendarEventsState?.items) ? calendarEventsState.items : [];
   const filtered = getFilteredCalendarEvents();
+  const availableChannels = getCalendarAvailableChannels();
+  const hasActiveFilters = (calendarViewState.categoryFilter && calendarViewState.categoryFilter !== 'All')
+    || (calendarViewState.statusFilter && calendarViewState.statusFilter !== 'All')
+    || (calendarViewState.channelFilter && calendarViewState.channelFilter !== 'All')
+    || Boolean((calendarViewState.searchQuery || '').trim());
 
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -25325,7 +25584,7 @@ function renderCalendarView() {
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <div class="relative flex-1 sm:flex-initial">
             <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
-            <input id="cal-search-input" type="text" value="${escHomeHtml(calendarViewState.searchQuery || '')}" oninput="setCalendarSearch(this.value)" placeholder="Filter events..." class="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-full sm:w-48" />
+            <input id="cal-search-input" type="text" value="${escHomeHtml(calendarViewState.searchQuery || '')}" oninput="setCalendarSearch(this.value)" placeholder="Filter plan items..." class="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-full sm:w-44" />
           </div>
           <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium shrink-0">
             ${[
@@ -25359,7 +25618,17 @@ function renderCalendarView() {
             `;
           }).join('')}
         </div>
-        <div class="text-[11px] text-slate-400">Click any day or time slot to add an event</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="cal-status-filter" onchange="setCalendarStatusFilter(this.value)" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-slate-400">
+            <option value="All" ${(calendarViewState.statusFilter || 'All') === 'All' ? 'selected' : ''}>Status: All</option>
+            ${CALENDAR_PLAN_STATUSES.map(s => `<option value="${escHomeHtml(s)}" ${calendarViewState.statusFilter === s ? 'selected' : ''}>${escHomeHtml(s)}</option>`).join('')}
+          </select>
+          <select id="cal-channel-filter" onchange="setCalendarChannelFilter(this.value)" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-slate-400 max-w-[160px]">
+            <option value="All" ${(calendarViewState.channelFilter || 'All') === 'All' ? 'selected' : ''}>Channel: All</option>
+            ${availableChannels.map(ch => `<option value="${escHomeHtml(ch)}" ${String(calendarViewState.channelFilter || '').toLowerCase() === ch.toLowerCase() ? 'selected' : ''}>${escHomeHtml(ch)}</option>`).join('')}
+          </select>
+          ${hasActiveFilters ? `<button type="button" onclick="resetCalendarFilters()" class="h-7 px-2 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors">Reset</button>` : ''}
+        </div>
       </div>
     </div>
   `;
@@ -25430,7 +25699,7 @@ function renderCalendarView() {
       const overflow = dayEvs.length - visibleEvs.length;
 
       cellsHtml.push(`
-        <div onclick="openCalendarEventModal(null, '${iso}')" class="group min-h-[68px] sm:min-h-[112px] p-1 sm:p-2 border-b border-r border-slate-100 transition-colors cursor-pointer min-w-0 ${inMonth ? 'bg-white hover:bg-slate-50/70' : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/50'}">
+        <div onclick="openCalendarEventModal(null, '${iso}')" class="group min-h-[68px] sm:min-h-[116px] p-1 sm:p-2 border-b border-r border-slate-100 transition-colors cursor-pointer min-w-0 ${inMonth ? 'bg-white hover:bg-slate-50/70' : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/50'}">
           <div class="flex items-center justify-center sm:justify-between mb-1 sm:mb-1.5">
             <button type="button" onclick="event.stopPropagation();drillCalendarToDay('${iso}')" class="w-6 h-6 shrink-0 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums transition-colors ${isToday ? 'bg-[#0f172a] text-white' : (inMonth ? 'text-slate-700 hover:bg-slate-200/70' : 'text-slate-400 hover:bg-slate-200/50')}">
               ${cellDate.getDate()}
@@ -25449,10 +25718,17 @@ function renderCalendarView() {
           <div class="hidden sm:block space-y-1">
             ${visibleEvs.map(ev => {
               const st = getCalendarCategoryStyle(ev.category);
+              const chList = getCalendarItemChannels(ev);
+              const evStatus = ev.status || 'Planned';
+              const statusDot = getPlanStatusStyle(evStatus).dot;
+              const tip = [ev.title, evStatus, chList.length ? chList.join(', ') : ''].filter(Boolean).join(' · ');
               return `
-                <button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-2 py-1 rounded-md border text-[11px] font-medium truncate flex items-center gap-1.5 transition-colors ${st.pill}">
-                  <span class="w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}"></span>
-                  <span class="truncate">${!ev.allDay && ev.startTime ? `<span class="opacity-70 mr-1">${escHomeHtml(ev.startTime)}</span>` : ''}${escHomeHtml(ev.title)}</span>
+                <button type="button" title="${escHomeHtml(tip)}" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-2 py-1 rounded-md border text-[11px] font-medium flex items-center justify-between gap-1 transition-colors ${st.pill}">
+                  <span class="inline-flex items-center gap-1.5 min-w-0">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}" title="Status: ${escHomeHtml(evStatus)}"></span>
+                    <span class="truncate">${!ev.allDay && ev.startTime ? `<span class="opacity-70 mr-1">${escHomeHtml(ev.startTime)}</span>` : ''}${escHomeHtml(ev.title)}</span>
+                  </span>
+                  ${chList.length ? `<span class="text-[9px] opacity-75 shrink-0 font-semibold">${chList.length > 1 ? `${chList.length}ch` : escHomeHtml(chList[0].split('/')[0].trim().slice(0, 8))}</span>` : ''}
                 </button>
               `;
             }).join('')}
@@ -25491,16 +25767,22 @@ function renderCalendarView() {
           <div class="divide-y divide-slate-100">
             ${monthAgendaItems.map(ev => {
               const st = getCalendarCategoryStyle(ev.category);
+              const chList = getCalendarItemChannels(ev);
+              const pSt = getPlanStatusStyle(ev.status || 'Planned');
               return `
-                <button type="button" onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 transition-colors">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-2 h-2 rounded-full shrink-0 ${st.dot}"></span>
-                    <div class="min-w-0">
+                <button type="button" onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full px-4 py-3 flex items-start justify-between gap-3 text-left hover:bg-slate-50/80 transition-colors">
+                  <div class="flex items-start gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0 mt-1.5 ${st.dot}"></span>
+                    <div class="min-w-0 space-y-1">
                       <div class="text-xs font-semibold text-slate-900 truncate">${escHomeHtml(ev.title)}</div>
-                      <div class="text-[11px] text-slate-400 tabular-nums">${escHomeHtml(ev.startDate)}${ev.endDate && ev.endDate !== ev.startDate ? ` → ${escHomeHtml(ev.endDate)}` : ''}${ev.channel ? ` · ${escHomeHtml(ev.channel)}` : ''}</div>
+                      <div class="text-[11px] text-slate-400 tabular-nums">${escHomeHtml(ev.startDate)}${ev.endDate && ev.endDate !== ev.startDate ? ` → ${escHomeHtml(ev.endDate)}` : ''}</div>
+                      ${chList.length ? `<div>${renderPlanChannelPills(chList, 3)}</div>` : ''}
                     </div>
                   </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${st.badge}">${escHomeHtml(ev.category)}</span>
+                  <div class="flex flex-col items-end gap-1 shrink-0">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.badge}">${escHomeHtml(ev.category)}</span>
+                    <span class="px-2 py-0.5 rounded-full border text-[10px] font-medium ${pSt.badge}">${escHomeHtml(ev.status || 'Planned')}</span>
+                  </div>
                 </button>
               `;
             }).join('')}
@@ -25539,7 +25821,9 @@ function renderCalendarView() {
                 <div onclick="openCalendarEventModal(null, '${iso}')" class="p-1.5 border-l border-slate-100 min-h-[38px] space-y-1 cursor-pointer hover:bg-slate-100/50">
                   ${allDayEvs.map(ev => {
                     const st = getCalendarCategoryStyle(ev.category);
-                    return `<button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-1.5 py-0.5 rounded border text-[10px] font-medium truncate ${st.pill}">${escHomeHtml(ev.title)}</button>`;
+                    const chList = getCalendarItemChannels(ev);
+                    const tip = [ev.title, ev.status || 'Planned', chList.join(', ')].filter(Boolean).join(' · ');
+                    return `<button type="button" title="${escHomeHtml(tip)}" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-1.5 py-0.5 rounded border text-[10px] font-medium truncate ${st.pill}">${escHomeHtml(ev.title)}</button>`;
                   }).join('')}
                 </div>
               `;
@@ -25559,7 +25843,9 @@ function renderCalendarView() {
                       <div onclick="openCalendarEventModal(null, '${iso}', ${hr})" class="p-1 border-l border-slate-100 hover:bg-slate-50/80 cursor-pointer space-y-1">
                         ${slotEvs.map(ev => {
                           const st = getCalendarCategoryStyle(ev.category);
-                          return `<button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-2 py-1 rounded-md border text-[10px] font-medium truncate ${st.pill}"><span class="opacity-75 mr-1">${escHomeHtml(ev.startTime || '')}</span>${escHomeHtml(ev.title)}</button>`;
+                          const chList = getCalendarItemChannels(ev);
+                          const tip = [ev.title, ev.status || 'Planned', chList.join(', ')].filter(Boolean).join(' · ');
+                          return `<button type="button" title="${escHomeHtml(tip)}" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-2 py-1 rounded-md border text-[10px] font-medium truncate ${st.pill}"><span class="opacity-75 mr-1">${escHomeHtml(ev.startTime || '')}</span>${escHomeHtml(ev.title)}</button>`;
                         }).join('')}
                       </div>
                     `;
@@ -25588,7 +25874,8 @@ function renderCalendarView() {
             <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">All-day:</span>
             ${allDayEvs.length ? allDayEvs.map(ev => {
               const st = getCalendarCategoryStyle(ev.category);
-              return `<button type="button" onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="px-2.5 py-1 rounded-lg border text-xs font-medium ${st.pill}">${escHomeHtml(ev.title)}</button>`;
+              const pSt = getPlanStatusStyle(ev.status || 'Planned');
+              return `<button type="button" onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium ${st.pill}"><span class="w-1.5 h-1.5 rounded-full ${pSt.dot}"></span><span>${escHomeHtml(ev.title)}</span></button>`;
             }).join('') : '<span class="text-[11px] text-slate-400">No all-day events</span>'}
           </div>
           <div class="divide-y divide-slate-100">
@@ -25601,9 +25888,10 @@ function renderCalendarView() {
                   <div class="p-1.5 space-y-1">
                     ${slotEvs.map(ev => {
                       const st = getCalendarCategoryStyle(ev.category);
+                      const pSt = getPlanStatusStyle(ev.status || 'Planned');
                       return `
                         <button type="button" onclick="event.stopPropagation();openCalendarEventModal('${escHomeHtml(ev.id)}')" class="w-full text-left px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center justify-between gap-2 ${st.pill}">
-                          <span class="truncate">${escHomeHtml(ev.title)}</span>
+                          <span class="inline-flex items-center gap-1.5 truncate"><span class="w-1.5 h-1.5 rounded-full shrink-0 ${pSt.dot}"></span><span class="truncate">${escHomeHtml(ev.title)}</span></span>
                           <span class="text-[10px] opacity-75 shrink-0 tabular-nums">${escHomeHtml(ev.startTime || '')} – ${escHomeHtml(ev.endTime || '')}</span>
                         </button>
                       `;
@@ -25624,16 +25912,24 @@ function renderCalendarView() {
             <div class="space-y-2">
               ${dayEvs.map(ev => {
                 const st = getCalendarCategoryStyle(ev.category);
+                const chList = getCalendarItemChannels(ev);
+                const pSt = getPlanStatusStyle(ev.status || 'Planned');
                 return `
                   <div onclick="openCalendarEventModal('${escHomeHtml(ev.id)}')" class="p-3 rounded-xl border border-slate-200/80 hover:border-slate-300 bg-[#fbfcfd] cursor-pointer space-y-1.5 transition-colors">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.badge}">
-                        <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
-                        ${escHomeHtml(ev.category)}
-                      </span>
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.badge}">
+                          <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                          ${escHomeHtml(ev.category)}
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-medium ${pSt.badge}">
+                          ${escHomeHtml(ev.status || 'Planned')}
+                        </span>
+                      </div>
                       <span class="text-[10px] text-slate-400 tabular-nums">${ev.allDay ? 'All day' : `${escHomeHtml(ev.startTime || '')}–${escHomeHtml(ev.endTime || '')}`}</span>
                     </div>
                     <div class="text-xs font-semibold text-slate-900">${escHomeHtml(ev.title)}</div>
+                    ${chList.length ? `<div class="pt-0.5">${renderPlanChannelPills(chList, 5)}</div>` : ''}
                     ${ev.notes ? `<p class="text-[11px] text-slate-500 line-clamp-2">${escHomeHtml(ev.notes)}</p>` : ''}
                   </div>
                 `;
@@ -25642,7 +25938,7 @@ function renderCalendarView() {
           ` : `
             <div class="py-8 text-center space-y-2">
               <div class="text-xs text-slate-500">Nothing scheduled for this day.</div>
-              <button type="button" onclick="openCalendarEventModal(null, '${iso}')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Event</button>
+              <button type="button" onclick="openCalendarEventModal(null, '${iso}')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add to Plan</button>
             </div>
           `}
         </div>
@@ -26938,7 +27234,7 @@ function updateEventsKpisOnly() {
   if (!kpiEl) return;
   const rows = eventsState.rows || [];
   const cols = eventsState.columns || [];
-  const confirmed = rows.filter(r => r.status === 'Confirmed' || r.status === 'In Progress').length;
+  const confirmed = rows.filter(r => r.status === 'Confirmed' || r.status === 'Scheduled' || r.status === 'In Progress').length;
   const planned = rows.filter(r => r.status === 'Planned').length;
   const totalContacts = rows.reduce((s, r) => s + (Array.isArray(r.contacts) ? r.contacts.length : 0), 0);
 
@@ -26949,9 +27245,9 @@ function updateEventsKpisOnly() {
       <div class="text-[11px] text-slate-400 mt-0.5">${planned} planned</div>
     </div>
     <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-      <div class="text-[11px] font-medium text-slate-500">Confirmed / Active</div>
+      <div class="text-[11px] font-medium text-slate-500">Scheduled / Active</div>
       <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${confirmed}</div>
-      <div class="text-[11px] text-slate-400 mt-0.5">Ready or live</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">Scheduled, confirmed or live</div>
     </div>
     <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
       <div class="text-[11px] font-medium text-slate-500">Assigned Contacts</div>
@@ -27002,10 +27298,11 @@ function renderEventDetailView() {
   const cols = eventsState.columns || EVENT_DEFAULT_COLUMNS;
   const knownContacts = getAllKnownContactLabels();
   const statusColors = {
-    'Planned': 'bg-slate-100 text-slate-700 border-slate-200',
+    'Planned': 'bg-sky-50 text-sky-700 border-sky-200',
+    'Scheduled': 'bg-violet-50 text-violet-700 border-violet-200',
     'Confirmed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    'In Progress': 'bg-sky-50 text-sky-700 border-sky-200',
-    'Completed': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'In Progress': 'bg-amber-50 text-amber-800 border-amber-200',
+    'Completed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
     'Cancelled': 'bg-rose-50 text-rose-700 border-rose-200'
   };
   const st = String(row.status || 'Planned');
@@ -27042,7 +27339,7 @@ function renderEventDetailView() {
             onchange="updateEventCell('${escHomeHtml(row.id)}', 'status', this.value);renderEventDetailView()"
             class="h-8 px-3 rounded-lg border text-xs font-medium cursor-pointer focus:outline-none ${stCls}"
           >
-            ${['Planned', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+            ${['Planned', 'Scheduled', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
           </select>
           <button type="button" onclick="deleteEventRow('${escHomeHtml(row.id)}')" class="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition-colors">Delete</button>
         </div>
@@ -27228,10 +27525,11 @@ function renderEventsView() {
   `;
 
   const statusColors = {
-    'Planned': 'bg-slate-100 text-slate-700 border-slate-200',
+    'Planned': 'bg-sky-50 text-sky-700 border-sky-200',
+    'Scheduled': 'bg-violet-50 text-violet-700 border-violet-200',
     'Confirmed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    'In Progress': 'bg-sky-50 text-sky-700 border-sky-200',
-    'Completed': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'In Progress': 'bg-amber-50 text-amber-800 border-amber-200',
+    'Completed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
     'Cancelled': 'bg-rose-50 text-rose-700 border-rose-200'
   };
 
@@ -33320,12 +33618,14 @@ function exportMarketingPlanPdf() {
   if (Array.isArray(calendarEventsState?.items)) {
     calendarEventsState.items.forEach(ev => {
       if (!ev || !ev.startDate) return;
+      const chs = typeof getCalendarItemChannels === 'function' ? getCalendarItemChannels(ev) : (ev.channel ? [ev.channel] : []);
       items.push({
         date: ev.startDate,
         endDate: ev.endDate || ev.startDate,
         title: ev.title || 'Untitled',
         category: ev.category || 'Campaign',
-        channel: ev.channel || '—',
+        channels: chs,
+        channel: chs.length ? chs.join(', ') : '—',
         status: ev.status || 'Planned',
         notes: ev.notes || ''
       });
@@ -33336,13 +33636,13 @@ function exportMarketingPlanPdf() {
       const iso = String(ev.time || '').slice(0, 10);
       if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
       if (items.some(i => i.title.toLowerCase() === String(ev.name || '').toLowerCase() && i.date === iso)) return;
-      items.push({ date: iso, endDate: iso, title: ev.name || 'Event', category: 'Event', channel: ev.location || '—', status: ev.status || 'Planned', notes: '' });
+      items.push({ date: iso, endDate: iso, title: ev.name || 'Event', category: 'Event', channels: ev.location ? [ev.location] : [], channel: ev.location || '—', status: ev.status || 'Planned', notes: '' });
     });
   }
   if (typeof globalTimelineMilestones !== 'undefined' && Array.isArray(globalTimelineMilestones)) {
     globalTimelineMilestones.forEach(ms => {
       if (!ms?.date) return;
-      items.push({ date: ms.date, endDate: ms.date, title: ms.title || 'Milestone', category: 'Milestone', channel: ms.kind || 'Launch', status: ms.done ? 'Completed' : 'Planned', notes: '' });
+      items.push({ date: ms.date, endDate: ms.date, title: ms.title || 'Milestone', category: 'Milestone', channels: ms.kind ? [ms.kind] : [], channel: ms.kind || 'Launch', status: ms.done ? 'Completed' : 'Planned', notes: '' });
     });
   }
 
@@ -33358,6 +33658,10 @@ function exportMarketingPlanPdf() {
   const companyTitle = (workspaceSettings?.companyName || '').trim();
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const badgeColor = (c) => c === 'Campaign' ? '#eef2ff;color:#4338ca' : (c === 'Event' ? '#fffbeb;color:#b45309' : (c === 'Content' ? '#ecfdf5;color:#047857' : '#f0f9ff;color:#0369a1'));
+  const statusPillStyle = (s) => {
+    const pSt = typeof getPlanStatusStyle === 'function' ? getPlanStatusStyle(s) : { pdfBg: '#f1f5f9', pdfColor: '#475569' };
+    return `background:${pSt.pdfBg};color:${pSt.pdfColor}`;
+  };
 
   const html = `<!doctype html>
 <html lang="en">
@@ -33378,14 +33682,15 @@ function exportMarketingPlanPdf() {
   table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
   th, td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
   th { font-size: 9.5px; color: #64748b; font-weight: 600; background: #f8fafc; text-transform: uppercase; letter-spacing: 0.03em; }
-  .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 9.5px; font-weight: 600; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 9.5px; font-weight: 600; white-space: nowrap; }
+  .ch-chip { display: inline-block; padding: 1px 6px; margin: 1px 3px 1px 0; border-radius: 5px; background: #f1f5f9; color: #334155; font-size: 9px; font-weight: 500; }
 </style>
 </head>
 <body>
   <div class="header">
     <div>
       <h1 class="title">${esc(companyTitle ? `${companyTitle} — ` : '')}Marketing &amp; Content Plan (${esc(yr)})</h1>
-      <div class="sub">${list.length} scheduled item${list.length === 1 ? '' : 's'} across campaigns, events, content &amp; milestones</div>
+      <div class="sub">${list.length} item${list.length === 1 ? '' : 's'} across campaigns, events, content &amp; milestones</div>
     </div>
     <div class="sub">Updated ${new Date().toISOString().slice(0, 10)}</div>
   </div>
@@ -33398,9 +33703,9 @@ function exportMarketingPlanPdf() {
   </div>
 
   <table>
-    <thead><tr><th style="width:15%">Dates</th><th style="width:11%">Category</th><th style="width:26%">Activity / Deliverable</th><th style="width:14%">Channel / Location</th><th style="width:10%">Status</th><th>Notes</th></tr></thead>
+    <thead><tr><th style="width:15%">Dates</th><th style="width:10%">Category</th><th style="width:24%">Activity / Deliverable</th><th style="width:18%">Channels / Location</th><th style="width:11%">Status</th><th>Notes</th></tr></thead>
     <tbody>
-      ${list.map(i => `<tr><td style="white-space:nowrap;font-variant-numeric:tabular-nums">${esc(i.date)}${i.endDate && i.endDate !== i.date ? ` → ${esc(i.endDate)}` : ''}</td><td><span class="pill" style="background:${badgeColor(i.category)}">${esc(i.category)}</span></td><td><strong>${esc(i.title)}</strong></td><td>${esc(i.channel || '—')}</td><td>${esc(i.status)}</td><td style="color:#475569">${esc(i.notes || '')}</td></tr>`).join('')}
+      ${list.map(i => `<tr><td style="white-space:nowrap;font-variant-numeric:tabular-nums">${esc(i.date)}${i.endDate && i.endDate !== i.date ? ` → ${esc(i.endDate)}` : ''}</td><td><span class="pill" style="background:${badgeColor(i.category)}">${esc(i.category)}</span></td><td><strong>${esc(i.title)}</strong></td><td>${Array.isArray(i.channels) && i.channels.length ? i.channels.map(ch => `<span class="ch-chip">${esc(ch)}</span>`).join('') : esc(i.channel || '—')}</td><td><span class="pill" style="${statusPillStyle(i.status)}">${esc(i.status)}</span></td><td style="color:#475569">${esc(i.notes || '')}</td></tr>`).join('')}
     </tbody>
   </table>
 </body>
@@ -33449,7 +33754,8 @@ function exportCalendarIcs() {
       lines.push(`DTEND:${toYmd(ev.endDate || ev.startDate)}T${et}`);
     }
     lines.push(`SUMMARY:${escIcs(`[${ev.category || 'Plan'}] ${ev.title || 'Untitled'}`)}`);
-    const descParts = [ev.channel ? `Channel: ${ev.channel}` : '', ev.status ? `Status: ${ev.status}` : '', ev.notes || ''].filter(Boolean);
+    const chs = typeof getCalendarItemChannels === 'function' ? getCalendarItemChannels(ev) : (ev.channel ? [ev.channel] : []);
+    const descParts = [chs.length ? `Channels: ${chs.join(', ')}` : '', ev.status ? `Status: ${ev.status}` : '', ev.notes || ''].filter(Boolean);
     if (descParts.length) lines.push(`DESCRIPTION:${escIcs(descParts.join(' | '))}`);
     lines.push('END:VEVENT');
   });

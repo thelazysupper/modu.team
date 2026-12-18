@@ -5298,23 +5298,22 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <select id="cal-input-status" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
               <option value="Idea">Idea</option>
               <option value="Planned">Planned</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="In Progress">In Progress</option>
               <option value="Active">Active</option>
               <option value="Completed">Completed</option>
             </select>
           </div>
-          <div class="sm:col-span-2">
-            <label class="block text-[11px] font-medium text-slate-600 mb-1">Channel / Format <span class="text-slate-400 font-normal">(optional)</span></label>
-            <select id="cal-input-channel" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
-              <option value="">— None —</option>
-              <option value="LinkedIn">LinkedIn</option>
-              <option value="Blog / SEO">Blog / SEO</option>
-              <option value="Newsletter">Newsletter</option>
-              <option value="Video / YouTube">Video / YouTube</option>
-              <option value="Meta / Paid Ads">Meta / Paid Ads</option>
-              <option value="Google Ads">Google Ads</option>
-              <option value="Webinar / Trade Show">Webinar / Trade Show</option>
-              <option value="Press / PR">Press / PR</option>
-            </select>
+          <div class="sm:col-span-2 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-[11px] font-medium text-slate-600">Channels / Formats <span class="text-slate-400 font-normal">(select one or more)</span></label>
+              <div id="cal-channel-selected-summary" class="flex items-center gap-2 text-[11px] text-slate-400"></div>
+            </div>
+            <div id="cal-channel-picker" class="flex flex-wrap gap-1.5 p-2.5 rounded-xl border border-slate-200/90 bg-slate-50/50"></div>
+            <div class="flex items-center gap-1.5">
+              <input id="cal-channel-custom-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomCalendarModalChannel();}" placeholder="Add custom channel (e.g. TikTok, Podcast, Partner Email)..." class="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+              <button id="cal-channel-add-btn" type="button" onclick="addCustomCalendarModalChannel()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shrink-0 transition-colors">+ Add</button>
+            </div>
           </div>
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Start Date</label>
@@ -5337,14 +5336,14 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Notes</label>
-            <textarea id="cal-input-notes" rows="2" placeholder="Optional details, channels, owner, or links..." class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400"></textarea>
+            <textarea id="cal-input-notes" rows="2" placeholder="Optional details, owner, deliverables, or links..." class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400"></textarea>
           </div>
         </div>
         <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
           <button id="cal-delete-btn" type="button" onclick="deleteCalendarEventFromModal()" class="hidden h-8 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700 transition-colors">Delete</button>
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" onclick="closeCalendarEventModal()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs text-slate-600">Cancel</button>
-            <button type="button" onclick="saveCalendarEventFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Event</button>
+            <button type="button" onclick="saveCalendarEventFromModal()" class="h-8 px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">Save Item</button>
           </div>
         </div>
       </div>

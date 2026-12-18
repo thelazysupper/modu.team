@@ -400,13 +400,18 @@ html.dark .text-slate-400 {
   color: #94a3b8 !important;
 }
 
-html.dark .text-sky-700 { color: #38bdf8 !important; }
+html.dark .text-sky-700,
+html.dark .text-sky-900 { color: #38bdf8 !important; }
 html.dark .text-blue-700 { color: #60a5fa !important; }
 html.dark .text-indigo-700,
 html.dark .text-indigo-900 { color: #a5b4fc !important; }
-html.dark .text-violet-700 { color: #c4b5fd !important; }
-html.dark .text-emerald-700 { color: #34d399 !important; }
-html.dark .text-amber-700 { color: #fbbf24 !important; }
+html.dark .text-violet-700,
+html.dark .text-violet-800 { color: #c4b5fd !important; }
+html.dark .text-emerald-700,
+html.dark .text-emerald-900 { color: #34d399 !important; }
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 { color: #fbbf24 !important; }
 html.dark .text-rose-700,
 html.dark .text-rose-600,
 html.dark .text-red-600 { color: #fb7185 !important; }
