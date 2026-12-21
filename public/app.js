@@ -3910,6 +3910,14 @@ function renderKwcHistoryModal(item) {
   }
 }
 
+function setKwcQuickFilter(statusVal = 'all') {
+  const sel = document.getElementById('kwc-status-filter');
+  if (sel) sel.value = statusVal;
+  kwcActiveCategory = 'All';
+  renderKeywordCatcher();
+  document.getElementById('seo-tab-panel-catcher')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function renderKeywordCatcher() {
   const list = Array.isArray(seoKeywordCatcher) ? seoKeywordCatcher : [];
   const kpiEl = document.getElementById('kwc-kpis');
@@ -3917,14 +3925,30 @@ function renderKeywordCatcher() {
   const tblEl = document.getElementById('kwc-table-wrap');
   if (!tblEl) return;
 
+  const domInput = document.getElementById('kwc-domain-input');
+  const domSub = document.getElementById('kwc-domain-subtitle');
+  if (domSub && domInput) {
+    domSub.textContent = domInput.value.trim() || 'your site';
+  }
+
   const yesCount = list.filter(k => getKwcStatus(k) === 'yes').length;
   const needsUpdateCount = list.filter(k => getKwcStatus(k) === 'needs_update').length;
   const noList = list.filter(k => getKwcStatus(k) === 'no');
+  let ctrImproved = 0;
+  let ctrDeclined = 0;
   const ctrs = list.map(k => {
     const sorted = [...(k.ctrLogs || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    if (sorted[0] && sorted[1]) {
+      const diff = Number(sorted[0].ctr) - Number(sorted[1].ctr);
+      if (diff > 0) ctrImproved += 1;
+      else if (diff < 0) ctrDeclined += 1;
+    }
     return sorted[0] ? Number(sorted[0].ctr) : null;
   }).filter(v => v !== null && !isNaN(v));
   const avgCtr = ctrs.length ? (ctrs.reduce((a, b) => a + b, 0) / ctrs.length).toFixed(2) : '—';
+  const ctrSub = (ctrImproved || ctrDeclined)
+    ? `<span class="text-emerald-600 font-semibold">${ctrImproved} ↑</span> · <span class="text-rose-600 font-semibold">${ctrDeclined} ↓</span> vs prev`
+    : `${ctrs.length} tracked keyword${ctrs.length === 1 ? '' : 's'}`;
 
   const catTotal = new Set(list.map(k => k.category || 'Core Keywords')).size;
   if (kpiEl) {
@@ -3934,12 +3958,12 @@ function renderKeywordCatcher() {
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${list.length}</div>
         <div class="text-[11px] text-slate-400 mt-0.5">${catTotal} ${catTotal === 1 ? 'category' : 'categories'}</div>
       </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div onclick="setKwcQuickFilter('yes')" class="cursor-pointer rounded-2xl border border-slate-200/80 hover:border-emerald-300 bg-white p-4 card-shadow transition-colors">
         <div class="text-[11px] font-medium text-slate-500">Content Exists (Yes)</div>
         <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${yesCount}</div>
         <div class="text-[11px] text-slate-400 mt-0.5">${list.length ? Math.round((yesCount / list.length) * 100) : 0}% coverage · ${needsUpdateCount} needs update</div>
       </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div onclick="setKwcQuickFilter('no')" class="cursor-pointer rounded-2xl border border-slate-200/80 hover:border-amber-300 bg-white p-4 card-shadow transition-colors">
         <div class="text-[11px] font-medium text-slate-500">Needs Content (No)</div>
         <div class="text-2xl font-bold text-amber-600 tabular-nums mt-1">${noList.length}</div>
         <div class="text-[11px] text-slate-400 mt-0.5">${noList.filter(k => k.contentType === 'Ordbok').length} Ordbok · ${noList.filter(k => k.contentType === 'FAQ').length} FAQ · ${noList.filter(k => k.contentType === 'Artikkel').length} Artikkel</div>
@@ -3947,7 +3971,7 @@ function renderKeywordCatcher() {
       <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
         <div class="text-[11px] font-medium text-slate-500">Avg. Latest CTR</div>
         <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${avgCtr === '—' ? '—' : `${avgCtr}%`}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${ctrs.length} tracked keyword${ctrs.length === 1 ? '' : 's'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${ctrSub}</div>
       </div>
     `;
   }
@@ -3978,11 +4002,11 @@ function renderKeywordCatcher() {
             <span class="text-xs font-semibold text-slate-900">Us vs Them</span>
             <span class="text-[11px] text-slate-400">${scanned.length} scanned</span>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium">
-            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Winning: ${winCnt}</span>
-            <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">Contested: ${conCnt}</span>
-            <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Behind: ${behCnt}</span>
-            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Untapped: ${untCnt}</span>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+            <button type="button" onclick="setKwcQuickFilter('Winning')" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:opacity-85">Winning: ${winCnt}</button>
+            <button type="button" onclick="setKwcQuickFilter('Contested')" class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 hover:opacity-85">Contested: ${conCnt}</button>
+            <button type="button" onclick="setKwcQuickFilter('Behind')" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:opacity-85">Behind: ${behCnt}</button>
+            <button type="button" onclick="setKwcQuickFilter('Untapped')" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 hover:opacity-85">Untapped: ${untCnt}</button>
           </div>
         </div>
         <div class="pt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -3992,7 +4016,7 @@ function renderKeywordCatcher() {
                 <div class="font-semibold text-slate-900 truncate">${escHomeHtml(it.keyword)}</div>
                 ${it.usVsThem ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] font-semibold shrink-0 ${vsBadgeCls(it.usVsThem)}">${escHomeHtml(it.usVsThem)}</span>` : ''}
               </div>
-              <div class="text-slate-600 leading-relaxed line-clamp-2">${escHomeHtml(it.nextAction || '')}</div>
+              <div class="text-slate-600 leading-relaxed line-clamp-2">${escHomeHtml(it.nextAction || 'Click to inspect competitor gap and plan content.')}</div>
             </div>
           `).join('')}
         </div>
@@ -4018,8 +4042,16 @@ function renderKeywordCatcher() {
   }
 
   const query = (document.getElementById('kwc-search-input')?.value || '').trim().toLowerCase();
+  const statusFilter = document.getElementById('kwc-status-filter')?.value || 'all';
   const filtered = list.filter(k => {
     if (kwcActiveCategory !== 'All' && k.category !== kwcActiveCategory) return false;
+    if (statusFilter !== 'all') {
+      if (['no', 'yes', 'needs_update'].includes(statusFilter)) {
+        if (getKwcStatus(k) !== statusFilter) return false;
+      } else if (String(k.usVsThem || '') !== statusFilter) {
+        return false;
+      }
+    }
     if (query && !String(k.keyword || '').toLowerCase().includes(query) && !String(k.category || '').toLowerCase().includes(query)) return false;
     return true;
   });
@@ -16076,21 +16108,178 @@ function renderSeoAuditResults(snapshot) {
   const palette = ['#0f172a', '#7c3aed', '#10b981', '#0ea5e9', '#f59e0b', '#f43f5e'];
   const domains = snapshot.seo_comparison || [];
   const primaryDom = domains[0] || null;
+
+  // Compare primary domain against the immediately preceding snapshot run
+  const prevRun = (typeof searchReportRuns !== 'undefined' && Array.isArray(searchReportRuns) && searchReportRuns.length >= 2)
+    ? [...searchReportRuns].reverse().find(r => r && r.created_at !== snapshot.created_at && (r.seo_comparison || []).some(x => x.domain === primaryDom?.domain))
+    : null;
+  const prevPrimary = prevRun ? (prevRun.seo_comparison || []).find(x => x.domain === primaryDom?.domain) : null;
+  const fmtDelta = (curr, prev, suffix = '') => {
+    if (prev === null || prev === undefined || Number.isNaN(prev) || Number.isNaN(curr)) return null;
+    const d = Math.round(curr - prev);
+    if (d === 0) return `<span class="text-slate-400">No change vs prev</span>`;
+    const cls = d > 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold';
+    return `<span class="${cls}">${d > 0 ? '+' : ''}${d}${suffix}</span> <span class="text-slate-400">vs prev</span>`;
+  };
+
   if (primaryDom && !primaryDom.error) {
     const pParts = computeDomainReadinessParts(primaryDom);
     const pOp = primaryDom.onPage || {};
+    const prevParts = prevPrimary ? computeDomainReadinessParts(prevPrimary) : null;
     const kScore = document.getElementById('seo-kpi-score');
+    const kScoreDelta = document.getElementById('seo-kpi-score-delta');
     const kSsr = document.getElementById('seo-kpi-ssr');
     const kSsrSub = document.getElementById('seo-kpi-ssr-sub');
     const kBots = document.getElementById('seo-kpi-bots');
+    const kBotsDelta = document.getElementById('seo-kpi-bots-delta');
     const kSm = document.getElementById('seo-kpi-sitemap');
+    const kSmDelta = document.getElementById('seo-kpi-sitemap-delta');
     if (kScore) kScore.textContent = `${pParts.overall}/100`;
-    if (kSsr) kSsr.textContent = pOp.isLikelyCSR ? 'CSR' : `${(pOp.ssrBodyWords || 0).toLocaleString()}w`;
-    if (kSsrSub) kSsrSub.textContent = `${(pOp.ssrBodyChars || 0).toLocaleString()} chars`;
+    if (kScoreDelta) kScoreDelta.innerHTML = (prevParts ? fmtDelta(pParts.overall, prevParts.overall, ' pts') : null) || 'Primary domain';
+
+    const ssrWords = pOp.ssrBodyWords || 0;
+    const prevSsrWords = prevPrimary?.onPage?.ssrBodyWords;
+    if (kSsr) kSsr.textContent = pOp.isLikelyCSR ? 'CSR' : `${ssrWords.toLocaleString()}w`;
+    if (kSsrSub) {
+      const ssrDelta = prevSsrWords !== undefined ? fmtDelta(ssrWords, prevSsrWords, 'w') : null;
+      kSsrSub.innerHTML = ssrDelta || `${(pOp.ssrBodyChars || 0).toLocaleString()} chars`;
+    }
+
     const botsVals = Object.values(primaryDom.aiBots || {});
     const allowedBots = botsVals.filter(v => v === 'allowed').length;
+    const prevBotsVals = Object.values(prevPrimary?.aiBots || {});
+    const prevAllowedBots = prevBotsVals.length ? prevBotsVals.filter(v => v === 'allowed').length : null;
     if (kBots) kBots.textContent = botsVals.length > 0 ? `${allowedBots}/${botsVals.length}` : '7/7';
-    if (kSm) kSm.textContent = primaryDom.sitemap?.present ? primaryDom.sitemap.locCount.toLocaleString() : '0';
+    if (kBotsDelta) kBotsDelta.innerHTML = (prevAllowedBots !== null ? fmtDelta(allowedBots, prevAllowedBots) : null) || 'robots.txt';
+
+    const smCount = primaryDom.sitemap?.present ? (primaryDom.sitemap.locCount || 0) : 0;
+    const prevSmCount = prevPrimary?.sitemap?.present ? (prevPrimary.sitemap.locCount || 0) : (prevPrimary ? 0 : null);
+    if (kSm) kSm.textContent = smCount.toLocaleString();
+    if (kSmDelta) kSmDelta.innerHTML = (prevSmCount !== null ? fmtDelta(smCount, prevSmCount) : null) || 'sitemap.xml';
+
+    // Prioritized Next Steps Action Plan
+    const planEl = document.getElementById('seo-action-plan');
+    if (planEl) {
+      const steps = [];
+      const blockedBots = Object.entries(primaryDom.aiBots || {}).filter(([, st]) => st === 'disallowed').map(([b]) => b);
+      if (blockedBots.length) {
+        steps.push({
+          priority: 'High',
+          tone: 'bg-rose-50 text-rose-700 border-rose-200',
+          title: `Unblock ${blockedBots.length} AI bot${blockedBots.length === 1 ? '' : 's'} in robots.txt`,
+          detail: `Currently blocked: ${blockedBots.slice(0, 4).join(', ')}${blockedBots.length > 4 ? ` +${blockedBots.length - 4}` : ''}. Allowing them improves AI & search citation reach.`,
+          actionLabel: 'Inspect AEO →',
+          actionOnclick: "openApp('aeo-seo')"
+        });
+      }
+      if (pOp.isLikelyCSR || ssrWords < 300) {
+        steps.push({
+          priority: 'High',
+          tone: 'bg-rose-50 text-rose-700 border-rose-200',
+          title: pOp.isLikelyCSR ? 'Fix Client-Side Rendered (CSR) homepage' : `Expand thin SSR content (${ssrWords} words)`,
+          detail: 'Search crawlers & LLMs read initial HTML first. Aim for ≥ 300–500 server-rendered words explaining your core offer.',
+          actionLabel: 'Open Dictionary →',
+          actionOnclick: "switchSeoTab('dictionary')"
+        });
+      }
+      if (!primaryDom.llmsTxt?.present) {
+        steps.push({
+          priority: 'Medium',
+          tone: 'bg-amber-50 text-amber-800 border-amber-200',
+          title: 'Add /llms.txt for AI crawlers',
+          detail: 'Publish a concise markdown directory of your key product, pricing, FAQ, and glossary pages.',
+          actionLabel: 'Open AEO →',
+          actionOnclick: "openApp('aeo-seo')"
+        });
+      }
+      const missingSchemas = Array.isArray(snapshot.missing_schemas) ? snapshot.missing_schemas : [];
+      if (missingSchemas.length) {
+        steps.push({
+          priority: 'Medium',
+          tone: 'bg-amber-50 text-amber-800 border-amber-200',
+          title: `Add ${missingSchemas.length} Schema.org type${missingSchemas.length === 1 ? '' : 's'} competitors use`,
+          detail: `Missing on ${primaryDom.domain}: ${missingSchemas.slice(0, 4).map(m => m.schema).join(', ')}.`,
+          actionLabel: 'Check Dictionary →',
+          actionOnclick: "switchSeoTab('dictionary')"
+        });
+      }
+      if (!(pOp.titleLength >= 20 && pOp.titleLength <= 65) || (pOp.descriptionLength || 0) < 70) {
+        steps.push({
+          priority: 'Quick Win',
+          tone: 'bg-sky-50 text-sky-700 border-sky-200',
+          title: 'Tighten homepage Title & Meta Description',
+          detail: `Title is ${pOp.titleLength || 0} chars (target 20–65) · Meta description is ${pOp.descriptionLength || 0} chars (target 70–160).`,
+          actionLabel: 'Re-check Audit',
+          actionOnclick: "runTechnicalSeoAudit({ force: true })"
+        });
+      }
+      const kwAll = typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher) ? seoKeywordCatcher : [];
+      const behindCnt = kwAll.filter(k => k.usVsThem === 'Behind').length;
+      const needsContentCnt = kwAll.filter(k => getKwcStatus(k) === 'no').length;
+      if (behindCnt > 0) {
+        steps.push({
+          priority: 'Growth',
+          tone: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+          title: `Reclaim ${behindCnt} keyword${behindCnt === 1 ? '' : 's'} where competitors lead`,
+          detail: 'Prioritize these terms in Keyword Catcher and link them to dedicated Ordbok or FAQ answers.',
+          actionLabel: `View ${behindCnt} Behind`,
+          actionOnclick: "setKwcQuickFilter('Behind')"
+        });
+      } else if (needsContentCnt > 0) {
+        steps.push({
+          priority: 'Growth',
+          tone: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+          title: `Create content for ${needsContentCnt} uncovered keyword${needsContentCnt === 1 ? '' : 's'}`,
+          detail: 'Focus on high-intent keywords marked "Needs Content" to expand organic coverage.',
+          actionLabel: `View ${needsContentCnt} Gaps`,
+          actionOnclick: "setKwcQuickFilter('no')"
+        });
+      }
+
+      if (!steps.length) {
+        planEl.classList.remove('hidden');
+        planEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 inline-flex items-center justify-center text-xs font-bold">✓</span>
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Technical SEO fundamentals look strong</h3>
+                <p class="text-[11px] text-slate-500">Keep expanding keyword coverage and verify your Ordbok &amp; FAQ pages next.</p>
+              </div>
+            </div>
+            <button type="button" onclick="switchSeoTab('dictionary')" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Open Dictionary →</button>
+          </div>
+        `;
+      } else {
+        planEl.classList.remove('hidden');
+        const visibleSteps = steps.slice(0, 4);
+        planEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Recommended Next Steps</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Highest-impact actions to lift your readiness score and close keyword gaps.</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold tabular-nums">${steps.length} action${steps.length === 1 ? '' : 's'}</span>
+          </div>
+          <div class="grid grid-cols-1 ${visibleSteps.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-2.5">
+            ${visibleSteps.map(st => `
+              <div class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] p-3.5 flex flex-col justify-between gap-2.5">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-slate-900">${escHomeHtml(st.title)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full border text-[9px] font-semibold shrink-0 ${st.tone}">${escHomeHtml(st.priority)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-relaxed">${escHomeHtml(st.detail)}</p>
+                </div>
+                <div>
+                  <button type="button" onclick="${st.actionOnclick}" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-800 transition-colors">${escHomeHtml(st.actionLabel)}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
   }
 
   const rankBody = document.getElementById('seo-ranking-tbody');
@@ -30407,6 +30596,7 @@ let seoDictionaryState = (() => {
       connectedKeywords: Array.isArray(parsed.connectedKeywords) ? parsed.connectedKeywords : defaults.connectedKeywords,
       prompts: Array.isArray(parsed.prompts) ? parsed.prompts : defaults.prompts,
       lastScan: parsed.lastScan || null,
+      previousScan: parsed.previousScan || null,
       aiSuggestions: parsed.aiSuggestions || null
     };
   } catch {
@@ -30416,6 +30606,73 @@ let seoDictionaryState = (() => {
 
 let seoDictBusyScan = false;
 let seoDictBusyAi = false;
+let seoDictUi = {
+  kwFilter: 'all',
+  promptFilter: 'all',
+  kwQuery: '',
+  promptQuery: ''
+};
+
+function setSeoDictUi(patch = {}) {
+  Object.assign(seoDictUi, patch);
+  renderSeoDictionaryTab();
+}
+
+function scheduleDictionaryContentInPlan(title, kindLabel = 'Ordbok') {
+  if (typeof openCalendarEventModal !== 'function') return;
+  openCalendarEventModal();
+  setTimeout(() => {
+    const tEl = document.getElementById('cal-input-title');
+    if (tEl) tEl.value = title;
+    const catEl = document.getElementById('cal-input-category');
+    if (catEl) catEl.value = 'Content';
+    const stEl = document.getElementById('cal-input-status');
+    if (stEl) stEl.value = 'Planned';
+    const nEl = document.getElementById('cal-input-notes');
+    if (nEl) nEl.value = `Created from SEO Dictionary (${kindLabel} gap).`;
+    if (typeof calModalSelectedChannels !== 'undefined' && Array.isArray(calModalSelectedChannels)) {
+      if (!calModalSelectedChannels.includes('Blog / SEO')) {
+        calModalSelectedChannels.push('Blog / SEO');
+        if (typeof renderCalendarChannelPicker === 'function') renderCalendarChannelPicker();
+      }
+    }
+  }, 40);
+}
+
+function copyDictionaryGapBrief() {
+  const scan = seoDictionaryState.lastScan || {};
+  const ordbokTextLower = String(scan.ordbokText || '').toLowerCase();
+  const faqTextLower = String(scan.faqText || '').toLowerCase();
+  const kwList = (typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher)) ? seoKeywordCatcher : [];
+  const prompts = Array.isArray(seoDictionaryState.prompts) ? seoDictionaryState.prompts : [];
+  const missingKw = kwList.filter(k => !ordbokTextLower || !ordbokTextLower.includes(String(k.keyword || '').trim().toLowerCase())).map(k => `- [ ] ${k.keyword} (${k.category || 'Ordbok'})`);
+  const missingFaq = prompts.filter(p => {
+    if (!faqTextLower) return true;
+    const q = String(p.text || '').trim().toLowerCase();
+    return !faqTextLower.includes(q);
+  }).map(p => `- [ ] ${p.text}`);
+  const lines = [
+    `# SEO Dictionary & FAQ Action Brief`,
+    `Ordbok: ${seoDictionaryState.ordbokUrl}`,
+    `FAQ: ${seoDictionaryState.faqUrl}`,
+    '',
+    `## Missing Ordbok Keywords (${missingKw.length})`,
+    ...(missingKw.length ? missingKw.slice(0, 15) : ['- All tracked keywords are covered!']),
+    '',
+    `## Missing FAQ Prompts (${missingFaq.length})`,
+    ...(missingFaq.length ? missingFaq.slice(0, 15) : ['- All tracked prompts are covered!'])
+  ];
+  const text = lines.join('\n');
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (typeof showToast === 'function') showToast('Copied action brief to clipboard', 'success');
+    }).catch(() => {
+      if (typeof showToast === 'function') showToast('Could not copy to clipboard', 'error');
+    });
+  } else if (typeof showToast === 'function') {
+    showToast('Clipboard not available in this browser', 'info');
+  }
+}
 
 function persistSeoDictionaryLocal() {
   try {
@@ -30520,6 +30777,15 @@ async function syncSeoDictionaryPages() {
     if (!res.ok || !data?.ok) {
       if (typeof showToast === 'function') showToast(data?.error || 'Could not scan Ordbok & FAQ pages', 'error');
       return;
+    }
+    if (seoDictionaryState.lastScan?.scannedAt) {
+      seoDictionaryState.previousScan = {
+        ordbokCount: Array.isArray(seoDictionaryState.lastScan.ordbokTerms) ? seoDictionaryState.lastScan.ordbokTerms.length : 0,
+        faqCount: Array.isArray(seoDictionaryState.lastScan.faqQuestions) ? seoDictionaryState.lastScan.faqQuestions.length : 0,
+        ordbokWords: seoDictionaryState.lastScan.ordbokSeo?.wordCount || 0,
+        faqWords: seoDictionaryState.lastScan.faqSeo?.wordCount || 0,
+        scannedAt: seoDictionaryState.lastScan.scannedAt
+      };
     }
     seoDictionaryState.lastScan = {
       ordbokTitle: data.ordbokTitle || 'Ordbok',
@@ -30645,6 +30911,8 @@ function renderSeoDictionaryTab() {
   if (!root) return;
 
   const scan = seoDictionaryState.lastScan || {};
+  const prevScan = seoDictionaryState.previousScan || null;
+  const hasScan = Boolean(scan.scannedAt);
   const ordbokTextLower = String(scan.ordbokText || '').toLowerCase();
   const faqTextLower = String(scan.faqText || '').toLowerCase();
   const ordbokTerms = Array.isArray(scan.ordbokTerms) ? scan.ordbokTerms : [];
@@ -30672,7 +30940,19 @@ function renderSeoDictionaryTab() {
     return hits >= Math.ceil(words.length * 0.6);
   };
 
-  // 1. Gap Matrix calculations
+  const kwCoveredCount = hasScan ? kwList.filter(k => isFoundOnOrdbok(k.keyword) === true).length : connectedKwCount;
+  const kwCoveragePct = kwList.length ? Math.round((kwCoveredCount / kwList.length) * 100) : 0;
+  const faqCoveredCount = hasScan ? prompts.filter(p => isFoundOnFaq(p.text) === true).length : connectedPromptCount;
+  const faqCoveragePct = prompts.length ? Math.round((faqCoveredCount / prompts.length) * 100) : 0;
+
+  const fmtScanDelta = (curr, prev, unit = '') => {
+    if (!prevScan || prev === undefined || prev === null) return '';
+    const d = Math.round(curr - prev);
+    if (d === 0) return `<span class="text-slate-400">No change</span>`;
+    return `<span class="font-semibold ${d > 0 ? 'text-emerald-600' : 'text-rose-600'}">${d > 0 ? '+' : ''}${d}${unit}</span> <span class="text-slate-400">vs prev</span>`;
+  };
+
+  // Gap Matrix calculations
   const allPromptTextsLower = [
     ...prompts.map(p => String(p.text || '').toLowerCase()),
     ...faqQuestions.map(q => String(q || '').toLowerCase())
@@ -30706,25 +30986,104 @@ function renderSeoDictionaryTab() {
     })
     .slice(0, 6);
 
-  const trafficInfo = getDictionaryTrafficInsights();
+  // Ordered Next Steps
+  const nextSteps = [];
+  if (!hasScan) {
+    nextSteps.push({
+      badge: 'Step 1',
+      tone: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      title: 'Scan your live /ordbok & /faq pages',
+      detail: 'Pulls existing terms, FAQ questions, word count, and JSON-LD schema so you can measure real coverage.',
+      btnLabel: '↻ Scan Now',
+      onclick: 'syncSeoDictionaryPages()'
+    });
+  }
+  if (hasScan && (!ordbokSeo?.hasDictSchema || !faqSeo?.hasFaqSchema)) {
+    const missList = [!ordbokSeo?.hasDictSchema ? 'DefinedTerm (/ordbok)' : '', !faqSeo?.hasFaqSchema ? 'FAQPage (/faq)' : ''].filter(Boolean).join(' & ');
+    nextSteps.push({
+      badge: 'Schema',
+      tone: 'bg-amber-50 text-amber-800 border-amber-200',
+      title: `Add missing ${missList} schema`,
+      detail: 'Structured data helps Google & AI search engines cite your glossary terms and FAQ answers directly.',
+      btnLabel: 'Copy Brief',
+      onclick: 'copyDictionaryGapBrief()'
+    });
+  }
+  if (missingBothCatcher.length) {
+    nextSteps.push({
+      badge: 'Content Gap',
+      tone: 'bg-rose-50 text-rose-700 border-rose-200',
+      title: `Cover ${missingBothCatcher.length} keyword${missingBothCatcher.length === 1 ? '' : 's'} missing from both`,
+      detail: `Start with: ${missingBothCatcher.slice(0, 3).map(k => k.keyword).join(', ')}.`,
+      btnLabel: '+ Plan Content',
+      onclick: `scheduleDictionaryContentInPlan('Add Ordbok & FAQ: ${escHomeHtml(missingBothCatcher[0].keyword).replace(/'/g, '&#39;')}', 'Ordbok & FAQ')`
+    });
+  } else if (ordbokWithoutFaq.length) {
+    nextSteps.push({
+      badge: 'FAQ Gap',
+      tone: 'bg-amber-50 text-amber-800 border-amber-200',
+      title: `Add FAQ answers for ${ordbokWithoutFaq.length} Ordbok term${ordbokWithoutFaq.length === 1 ? '' : 's'}`,
+      detail: `Pairing definitions with Q&A pairs captures featured snippets and AI prompts.`,
+      btnLabel: '+ Plan FAQ',
+      onclick: `scheduleDictionaryContentInPlan('FAQ: ${escHomeHtml(ordbokWithoutFaq[0].keyword).replace(/'/g, '&#39;')}', 'FAQ')`
+    });
+  }
   const aiSug = seoDictionaryState.aiSuggestions || {};
   const sugKeywords = Array.isArray(aiSug.suggestedKeywords) ? aiSug.suggestedKeywords : [];
   const sugPrompts = Array.isArray(aiSug.suggestedPrompts) ? aiSug.suggestedPrompts : [];
+  if (!sugKeywords.length && !sugPrompts.length) {
+    nextSteps.push({
+      badge: 'AI Ideas',
+      tone: 'bg-violet-50 text-violet-700 border-violet-200',
+      title: 'Generate targeted keyword & prompt ideas',
+      detail: 'Uses Gemini to propose missing glossary terms and high-intent FAQ questions based on your site.',
+      btnLabel: '✦ AI Suggest',
+      onclick: 'generateSeoDictionarySuggestions()'
+    });
+  }
+
+  // Filtered lists for Keywords & Prompts
+  const kwQ = String(seoDictUi.kwQuery || '').trim().toLowerCase();
+  const filteredKws = kwList.filter(k => {
+    const connected = isKeywordConnectedToOrdbok(k.keyword);
+    const found = isFoundOnOrdbok(k.keyword);
+    if (seoDictUi.kwFilter === 'missing' && found === true) return false;
+    if (seoDictUi.kwFilter === 'covered' && found !== true) return false;
+    if (seoDictUi.kwFilter === 'connected' && !connected) return false;
+    if (kwQ && !String(k.keyword || '').toLowerCase().includes(kwQ) && !String(k.category || '').toLowerCase().includes(kwQ)) return false;
+    return true;
+  });
+
+  const prQ = String(seoDictUi.promptQuery || '').trim().toLowerCase();
+  const filteredPrompts = prompts.filter(p => {
+    const found = isFoundOnFaq(p.text);
+    if (seoDictUi.promptFilter === 'missing' && found === true) return false;
+    if (seoDictUi.promptFilter === 'covered' && found !== true) return false;
+    if (seoDictUi.promptFilter === 'connected' && !p.connectedToFaq) return false;
+    if (prQ && !String(p.text || '').toLowerCase().includes(prQ) && !String(p.topic || '').toLowerCase().includes(prQ)) return false;
+    return true;
+  });
+
+  const trafficInfo = getDictionaryTrafficInsights();
+  const lastScanTime = hasScan ? new Date(scan.scannedAt).toLocaleString() : '';
 
   root.innerHTML = `
     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-bold tracking-tight text-slate-900">Dictionary &amp; FAQ Sync</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Connect SEO keywords to Ordbok, compare &amp; connect prompts to FAQ, spot gaps, and get AI suggestions.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Verify live coverage on <span class="font-medium text-slate-700">/ordbok</span> &amp; <span class="font-medium text-slate-700">/faq</span>, track improvements per scan, and turn gaps into planned content.${lastScanTime ? ` <span class="text-slate-400">· Last scan: ${escHomeHtml(lastScanTime)}</span>` : ''}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="copyDictionaryGapBrief()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors">
+            <span>Copy Brief</span>
+          </button>
           <button type="button" onclick="syncSeoDictionaryPages()" ${seoDictBusyScan ? 'disabled' : ''} class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors">
             <span>${seoDictBusyScan ? 'Scanning…' : '↻ Scan Ordbok & FAQ'}</span>
           </button>
           <button type="button" onclick="generateSeoDictionarySuggestions()" ${seoDictBusyAi ? 'disabled' : ''} class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
             <span>✦</span>
-            <span>${seoDictBusyAi ? 'Generating AI Suggestions…' : 'AI Suggest Keywords & Prompts'}</span>
+            <span>${seoDictBusyAi ? 'Generating…' : 'AI Suggest'}</span>
           </button>
         </div>
       </div>
@@ -30732,14 +31091,14 @@ function renderSeoDictionaryTab() {
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <div class="p-3 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
           <div class="flex items-center justify-between">
-            <label for="seo-dict-ordbok-url" class="text-[11px] font-semibold text-slate-700">Ordbok URL (Keywords)</label>
+            <label for="seo-dict-ordbok-url" class="text-[11px] font-semibold text-slate-700">Ordbok URL (Glossary Keywords)</label>
             <a href="${escHomeHtml(seoDictionaryState.ordbokUrl)}" target="_blank" rel="noopener" class="text-[11px] text-indigo-600 hover:underline">Open ↗</a>
           </div>
           <input id="seo-dict-ordbok-url" type="url" value="${escHomeHtml(seoDictionaryState.ordbokUrl)}" onchange="seoDictionaryState.ordbokUrl=this.value;persistSeoDictionaryLocal()" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800" />
         </div>
         <div class="p-3 rounded-xl border border-slate-200/80 bg-[#fbfcfd] space-y-1">
           <div class="flex items-center justify-between">
-            <label for="seo-dict-faq-url" class="text-[11px] font-semibold text-slate-700">FAQ URL (Prompts)</label>
+            <label for="seo-dict-faq-url" class="text-[11px] font-semibold text-slate-700">FAQ URL (Prompts &amp; Answers)</label>
             <a href="${escHomeHtml(seoDictionaryState.faqUrl)}" target="_blank" rel="noopener" class="text-[11px] text-indigo-600 hover:underline">Open ↗</a>
           </div>
           <input id="seo-dict-faq-url" type="url" value="${escHomeHtml(seoDictionaryState.faqUrl)}" onchange="seoDictionaryState.faqUrl=this.value;persistSeoDictionaryLocal()" class="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800" />
@@ -30747,42 +31106,77 @@ function renderSeoDictionaryTab() {
       </div>
     </div>
 
+    <!-- KPI CARDS WITH COVERAGE & SCAN DELTAS -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">Connected Keywords</div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${connectedKwCount}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">of ${kwList.length} tracked keywords</div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-500">Ordbok Coverage</span>
+          <span class="text-[11px] font-bold text-slate-900 tabular-nums">${kwCoveragePct}%</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums">${kwCoveredCount}<span class="text-sm font-medium text-slate-400">/${kwList.length}</span></div>
+        <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-indigo-500 transition-all" style="width:${kwCoveragePct}%"></div></div>
+        <div class="text-[10px] text-slate-400">${hasScan ? 'Matched live on /ordbok' : 'Connected · scan to verify live'}</div>
       </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-1">
         <div class="text-[11px] font-medium text-slate-500">Ordbok Terms Found</div>
-        <div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${ordbokTerms.length || '—'}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${scan.scannedAt ? 'Live scan' : 'Click Scan Ordbok & FAQ'}</div>
+        <div class="text-2xl font-bold text-indigo-600 tabular-nums">${ordbokTerms.length || '—'}</div>
+        <div class="text-[11px] text-slate-400">${fmtScanDelta(ordbokTerms.length, prevScan?.ordbokCount, ' terms') || (hasScan ? 'Live scan complete' : 'Not scanned yet')}</div>
       </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
-        <div class="text-[11px] font-medium text-slate-500">FAQ Prompts</div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">${connectedPromptCount}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${prompts.length} total prompts</div>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-500">FAQ Coverage</span>
+          <span class="text-[11px] font-bold text-slate-900 tabular-nums">${faqCoveragePct}%</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums">${faqCoveredCount}<span class="text-sm font-medium text-slate-400">/${prompts.length}</span></div>
+        <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${faqCoveragePct}%"></div></div>
+        <div class="text-[10px] text-slate-400">${hasScan ? 'Matched live on /faq' : 'Connected · scan to verify live'}</div>
       </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-1">
         <div class="text-[11px] font-medium text-slate-500">FAQ Questions Found</div>
-        <div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">${faqQuestions.length || '—'}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${scan.scannedAt ? 'Live scan' : 'Click Scan Ordbok & FAQ'}</div>
+        <div class="text-2xl font-bold text-emerald-600 tabular-nums">${faqQuestions.length || '—'}</div>
+        <div class="text-[11px] text-slate-400">${fmtScanDelta(faqQuestions.length, prevScan?.faqCount, ' Qs') || (hasScan ? 'Live scan complete' : 'Not scanned yet')}</div>
       </div>
     </div>
 
-    <!-- 1. GAP MATRIX (MANGLER & KRYSS-SJEKK) -->
+    <!-- RECOMMENDED NEXT STEPS -->
+    ${nextSteps.length ? `
+      <div id="seo-dict-next-steps" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Recommended Next Steps</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Clear actions to improve search visibility and close glossary/FAQ gaps.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          ${nextSteps.slice(0, 3).map(ns => `
+            <div class="rounded-xl border border-slate-200/75 bg-[#fbfcfd] p-3.5 flex flex-col justify-between gap-2.5">
+              <div class="space-y-1">
+                <span class="inline-block px-1.5 py-0.5 rounded-full border text-[9px] font-semibold ${ns.tone}">${escHomeHtml(ns.badge)}</span>
+                <div class="text-xs font-semibold text-slate-900 pt-0.5">${escHomeHtml(ns.title)}</div>
+                <p class="text-[11px] text-slate-500 leading-relaxed">${escHomeHtml(ns.detail)}</p>
+              </div>
+              <div>
+                <button type="button" onclick="${ns.onclick}" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-800 transition-colors">${escHomeHtml(ns.btnLabel)}</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
+
+    <!-- GAP MATRIX (CROSS-CHECK) -->
     <div id="seo-dict-gap-matrix" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
         <div>
-          <h3 class="text-sm font-bold text-slate-900">Mangler &amp; Kryss-sjekk (Gap Matrix)</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">Content gaps between Ordbok, FAQ, and your Keyword Catcher list.</p>
+          <h3 class="text-sm font-bold text-slate-900">Gap Matrix &amp; Cross-Check</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Spot uncovered topics between Ordbok, FAQ, and your Keyword Catcher list.</p>
         </div>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
         <div class="rounded-xl border border-slate-200/70 bg-[#fbfcfd] p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="font-semibold text-slate-800">Ord i Ordbok uten FAQ</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${ordbokWithoutFaq.length}</span>
+            <span class="font-semibold text-slate-800">In Ordbok, Missing FAQ</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-semibold tabular-nums">${ordbokWithoutFaq.length}</span>
           </div>
           <div class="space-y-1.5">
             ${ordbokWithoutFaq.length ? ordbokWithoutFaq.map(k => `
@@ -30790,29 +31184,29 @@ function renderSeoDictionaryTab() {
                 <span class="truncate font-medium text-slate-800">${escHomeHtml(k.keyword)}</span>
                 <button type="button" onclick="addDictionaryPrompt('Hva er ${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}?', '${escHomeHtml(k.category || 'Ordbok').replace(/'/g, '&#39;')}')" class="text-[10px] font-semibold text-indigo-600 hover:underline shrink-0">+ FAQ</button>
               </div>
-            `).join('') : `<div class="text-[11px] text-slate-400 py-2">All Ordbok terms have matching FAQ prompts.</div>`}
+            `).join('') : `<div class="text-[11px] text-emerald-600 py-2">All Ordbok terms have matching FAQ prompts.</div>`}
           </div>
         </div>
 
         <div class="rounded-xl border border-slate-200/70 bg-[#fbfcfd] p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="font-semibold text-slate-800">FAQ uten Ordbok-begrep</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${faqWithoutOrdbok.length}</span>
+            <span class="font-semibold text-slate-800">In FAQ, Missing Ordbok</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-semibold tabular-nums">${faqWithoutOrdbok.length}</span>
           </div>
           <div class="space-y-1.5">
             ${faqWithoutOrdbok.length ? faqWithoutOrdbok.map(p => `
               <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-100">
                 <span class="truncate text-slate-700">${escHomeHtml(p.text)}</span>
-                <button type="button" onclick="addDictionaryKeyword('${escHomeHtml(p.topic || 'WMS').replace(/'/g, '&#39;')}', 'Ordbok')" class="text-[10px] font-semibold text-indigo-600 hover:underline shrink-0">+ Ordbok</button>
+                <button type="button" onclick="scheduleDictionaryContentInPlan('Ordbok term for: ${escHomeHtml(p.text).replace(/'/g, '&#39;')}', 'Ordbok')" class="text-[10px] font-semibold text-indigo-600 hover:underline shrink-0">+ Plan</button>
               </div>
-            `).join('') : `<div class="text-[11px] text-slate-400 py-2">All FAQ prompts map to Ordbok terms.</div>`}
+            `).join('') : `<div class="text-[11px] text-emerald-600 py-2">All FAQ prompts map to Ordbok terms.</div>`}
           </div>
         </div>
 
         <div class="rounded-xl border border-slate-200/70 bg-[#fbfcfd] p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="font-semibold text-slate-800">Søkeord som mangler begge</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold">${missingBothCatcher.length}</span>
+            <span class="font-semibold text-slate-800">Missing From Both</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold tabular-nums">${missingBothCatcher.length}</span>
           </div>
           <div class="space-y-1.5">
             ${missingBothCatcher.length ? missingBothCatcher.map(k => `
@@ -30823,13 +31217,13 @@ function renderSeoDictionaryTab() {
                   <button type="button" onclick="addDictionaryPrompt('Hva er ${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}?', '${escHomeHtml(k.category || 'FAQ').replace(/'/g, '&#39;')}')" class="text-[10px] font-semibold text-indigo-600 hover:underline">+ FAQ</button>
                 </div>
               </div>
-            `).join('') : `<div class="text-[11px] text-slate-400 py-2">No unaddressed keywords in Keyword Catcher.</div>`}
+            `).join('') : `<div class="text-[11px] text-emerald-600 py-2">No unaddressed keywords in Keyword Catcher.</div>`}
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 2. ON-PAGE SEO & SCHEMA CHECK + 3. ANONYMOUS TRAFFIC & LANGUAGE INSIGHTS -->
+    <!-- ON-PAGE SEO & SCHEMA CHECK + TRAFFIC & LANGUAGE -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <div id="seo-dict-quality-card" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
         <div class="flex items-center justify-between pb-2 border-b border-slate-100">
@@ -30850,6 +31244,7 @@ function renderSeoDictionaryTab() {
                 <span class="text-slate-500">Word Count</span>
                 <span class="font-semibold text-slate-800 tabular-nums">${(ordbokSeo?.wordCount || 0).toLocaleString('en-US')}</span>
               </div>
+              ${prevScan ? `<div class="text-[10px] text-right">${fmtScanDelta(ordbokSeo?.wordCount || 0, prevScan.ordbokWords, 'w')}</div>` : ''}
               <div class="flex items-center justify-between text-[11px]">
                 <span class="text-slate-500">Internal Links</span>
                 <span class="font-semibold text-slate-800 tabular-nums">${ordbokSeo?.internalLinksCount || 0}</span>
@@ -30865,6 +31260,7 @@ function renderSeoDictionaryTab() {
                 <span class="text-slate-500">Word Count</span>
                 <span class="font-semibold text-slate-800 tabular-nums">${(faqSeo?.wordCount || 0).toLocaleString('en-US')}</span>
               </div>
+              ${prevScan ? `<div class="text-[10px] text-right">${fmtScanDelta(faqSeo?.wordCount || 0, prevScan.faqWords, 'w')}</div>` : ''}
               <div class="flex items-center justify-between text-[11px]">
                 <span class="text-slate-500">Internal Links</span>
                 <span class="font-semibold text-slate-800 tabular-nums">${faqSeo?.internalLinksCount || 0}</span>
@@ -30877,8 +31273,8 @@ function renderSeoDictionaryTab() {
       <div id="seo-dict-traffic-card" class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3">
         <div class="flex items-center justify-between pb-2 border-b border-slate-100">
           <div>
-            <h3 class="text-sm font-semibold text-slate-900">Anonymous Traffic &amp; Language</h3>
-            <p class="text-[11px] text-slate-400">Cookieless traffic &amp; visitor language signals for /ordbok and /faq.</p>
+            <h3 class="text-sm font-semibold text-slate-900">Traffic &amp; Visitor Language</h3>
+            <p class="text-[11px] text-slate-400">Cookieless pageviews &amp; read time for /ordbok and /faq.</p>
           </div>
           <button type="button" onclick="openApp('traffic')" class="text-[11px] font-medium text-indigo-600 hover:underline">Open Traffic →</button>
         </div>
@@ -30905,11 +31301,12 @@ function renderSeoDictionaryTab() {
 
     ${(sugKeywords.length || sugPrompts.length) ? `
       <div class="rounded-2xl border border-indigo-200/80 bg-indigo-50/30 p-5 card-shadow space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-slate-900">✦ AI Suggestions (Keywords &amp; Prompts to Add)</h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">Recommended additions based on your Ordbok and FAQ comparison.</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Recommended additions based on your live Ordbok and FAQ comparison.</p>
           </div>
+          <button type="button" onclick="copyDictionaryGapBrief()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">Copy Brief</button>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="rounded-xl border border-slate-200/80 bg-white p-4 space-y-2.5">
@@ -30946,11 +31343,16 @@ function renderSeoDictionaryTab() {
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <!-- LEFT: KEYWORDS -> ORDBOK -->
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
           <div>
             <h3 class="text-sm font-semibold text-slate-900">Keywords → Ordbok</h3>
-            <p class="text-[11px] text-slate-400">Connect keywords to <span class="font-medium text-slate-600">/ordbok</span> and verify coverage.</p>
+            <p class="text-[11px] text-slate-400">Connect keywords to <span class="font-medium text-slate-600">/ordbok</span> and verify live coverage.</p>
+          </div>
+          <div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 text-[10px] font-medium">
+            ${[['all', 'All'], ['missing', 'Missing'], ['covered', 'Covered'], ['connected', 'Connected']].map(([id, lbl]) => `
+              <button type="button" onclick="setSeoDictUi({ kwFilter: '${id}' })" class="px-2 py-1 rounded-md transition-colors ${seoDictUi.kwFilter === id ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-900'}">${lbl}</button>
+            `).join('')}
           </div>
         </div>
 
@@ -30959,8 +31361,10 @@ function renderSeoDictionaryTab() {
           <button type="button" onclick="const el=document.getElementById('seo-dict-new-kw');addDictionaryKeyword(el?.value);if(el)el.value='';" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add</button>
         </div>
 
+        <input type="text" value="${escHomeHtml(seoDictUi.kwQuery || '')}" oninput="setSeoDictUi({ kwQuery: this.value })" placeholder="Filter keywords..." class="w-full h-8 px-3 rounded-lg border border-slate-200/80 bg-[#fbfcfd] text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+
         <div class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
-          ${kwList.length ? kwList.map(k => {
+          ${filteredKws.length ? filteredKws.map(k => {
             const connected = isKeywordConnectedToOrdbok(k.keyword);
             const found = isFoundOnOrdbok(k.keyword);
             return `
@@ -30969,24 +31373,32 @@ function renderSeoDictionaryTab() {
                   <div class="font-medium text-slate-900 truncate">${escHomeHtml(k.keyword)}</div>
                   <div class="flex items-center gap-2 mt-0.5 text-[10px]">
                     <span class="text-slate-400">${escHomeHtml(k.category || 'General')}</span>
-                    ${found === true ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">Found on Ordbok ✓</span>' : found === false ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">Missing on Ordbok</span>' : ''}
+                    ${found === true ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">Live ✓</span>' : found === false ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-medium">Missing on /ordbok</span>' : ''}
                   </div>
                 </div>
-                <button type="button" onclick="toggleDictionaryKeywordConnection('${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}')" class="h-7 px-2.5 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${connected ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">
-                  ${connected ? '✓ Connected' : 'Connect'}
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${found === false ? `<button type="button" title="Schedule in Marketing Plan" onclick="scheduleDictionaryContentInPlan('Ordbok: ${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}', 'Ordbok')" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[10px] font-medium text-slate-600">+ Plan</button>` : ''}
+                  <button type="button" onclick="toggleDictionaryKeywordConnection('${escHomeHtml(k.keyword).replace(/'/g, '&#39;')}')" class="h-7 px-2.5 rounded-lg border text-[11px] font-medium transition-colors ${connected ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">
+                    ${connected ? '✓ Connected' : 'Connect'}
+                  </button>
+                </div>
               </div>
             `;
-          }).join('') : `<div class="py-8 text-center text-xs text-slate-400">No keywords yet. Add one above or in Keyword Catcher.</div>`}
+          }).join('') : `<div class="py-8 text-center text-xs text-slate-400">${kwList.length ? 'No keywords match this filter.' : 'No keywords yet. Add one above or in Keyword Catcher.'}</div>`}
         </div>
       </div>
 
       <!-- RIGHT: PROMPTS -> FAQ -->
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-4">
-        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
           <div>
             <h3 class="text-sm font-semibold text-slate-900">Prompts → FAQ Comparison</h3>
             <p class="text-[11px] text-slate-400">Connect buyer &amp; AI prompts to <span class="font-medium text-slate-600">/faq</span> and spot gaps.</p>
+          </div>
+          <div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 text-[10px] font-medium">
+            ${[['all', 'All'], ['missing', 'Missing'], ['covered', 'Covered'], ['connected', 'Connected']].map(([id, lbl]) => `
+              <button type="button" onclick="setSeoDictUi({ promptFilter: '${id}' })" class="px-2 py-1 rounded-md transition-colors ${seoDictUi.promptFilter === id ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-900'}">${lbl}</button>
+            `).join('')}
           </div>
         </div>
 
@@ -30995,8 +31407,10 @@ function renderSeoDictionaryTab() {
           <button type="button" onclick="const el=document.getElementById('seo-dict-new-prompt');addDictionaryPrompt(el?.value);if(el)el.value='';" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add</button>
         </div>
 
+        <input type="text" value="${escHomeHtml(seoDictUi.promptQuery || '')}" oninput="setSeoDictUi({ promptQuery: this.value })" placeholder="Filter prompts..." class="w-full h-8 px-3 rounded-lg border border-slate-200/80 bg-[#fbfcfd] text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400" />
+
         <div class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
-          ${prompts.length ? prompts.map(p => {
+          ${filteredPrompts.length ? filteredPrompts.map(p => {
             const found = isFoundOnFaq(p.text);
             return `
               <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
@@ -31004,10 +31418,11 @@ function renderSeoDictionaryTab() {
                   <div class="font-medium text-slate-900">${escHomeHtml(p.text)}</div>
                   <div class="flex items-center gap-2 mt-0.5 text-[10px]">
                     <span class="text-slate-400">${escHomeHtml(p.topic || 'FAQ')}</span>
-                    ${found === true ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">Covered on FAQ ✓</span>' : found === false ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">Missing on FAQ</span>' : ''}
+                    ${found === true ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">Live ✓</span>' : found === false ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-medium">Missing on /faq</span>' : ''}
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
+                  ${found === false ? `<button type="button" title="Schedule in Marketing Plan" onclick="scheduleDictionaryContentInPlan('FAQ: ${escHomeHtml(p.text).replace(/'/g, '&#39;')}', 'FAQ')" class="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[10px] font-medium text-slate-600">+ Plan</button>` : ''}
                   <button type="button" onclick="toggleDictionaryPromptConnection('${escHomeHtml(p.id)}')" class="h-7 px-2.5 rounded-lg border text-[11px] font-medium transition-colors ${p.connectedToFaq ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}">
                     ${p.connectedToFaq ? '✓ Connected' : 'Connect'}
                   </button>
@@ -31015,7 +31430,7 @@ function renderSeoDictionaryTab() {
                 </div>
               </div>
             `;
-          }).join('') : `<div class="py-8 text-center text-xs text-slate-400">No FAQ prompts yet. Add one above or generate AI suggestions.</div>`}
+          }).join('') : `<div class="py-8 text-center text-xs text-slate-400">${prompts.length ? 'No prompts match this filter.' : 'No FAQ prompts yet. Add one above or generate AI suggestions.'}</div>`}
         </div>
       </div>
     </div>
