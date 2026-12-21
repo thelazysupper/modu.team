@@ -31544,93 +31544,188 @@ function extractSocialPostsFromMatrix(matrix) {
   return posts;
 }
 
-async function ingestSocialFile(file) {
-  if (!file) return;
+function getAnalyticsImportedFiles(entity) {
+  if (!entity) return [];
+  if (Array.isArray(entity.importedFiles) && entity.importedFiles.length) {
+    return entity.importedFiles.filter(f => f && f.name);
+  }
+  if (entity.lastFileName) {
+    return [{
+      name: entity.lastFileName,
+      importedAt: entity.lastImportedAt || '',
+      dailyCount: Array.isArray(entity.daily) ? entity.daily.length : 0,
+      secondaryCount: Array.isArray(entity.posts)
+        ? entity.posts.length
+        : (Array.isArray(entity.campaigns) ? entity.campaigns.length : 0),
+      secondaryLabel: Array.isArray(entity.posts) ? 'posts' : 'campaigns'
+    }];
+  }
+  return [];
+}
+
+function recordAnalyticsImportedFile(entity, entry) {
+  if (!entity || !entry?.name) return;
+  const list = getAnalyticsImportedFiles(entity).slice();
+  const key = String(entry.name).toLowerCase();
+  const idx = list.findIndex(f => String(f.name || '').toLowerCase() === key);
+  if (idx >= 0) list[idx] = entry;
+  else list.push(entry);
+  entity.importedFiles = list;
+  entity.lastFileName = entry.name;
+  entity.lastImportedAt = entry.importedAt || new Date().toISOString();
+}
+
+function renderAnalyticsImportedFilesBar(entity, triggerFn, isCombined = false) {
+  if (isCombined) return '';
+  const files = getAnalyticsImportedFiles(entity);
+  if (!files.length) return '';
+  return `
+    <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">${files.length} file${files.length === 1 ? '' : 's'}</span>
+        ${files.map(f => {
+          const metaParts = [];
+          if (f.dailyCount) metaParts.push(`${f.dailyCount}d`);
+          if (f.secondaryCount) metaParts.push(`${f.secondaryCount} ${f.secondaryLabel || 'items'}`);
+          const tip = [f.name, metaParts.join(' · '), f.importedAt ? String(f.importedAt).slice(0, 10) : ''].filter(Boolean).join(' — ');
+          return `
+            <span title="${escHomeHtml(tip)}" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/70 text-[10px] font-medium max-w-[220px]">
+              <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <span class="truncate">${escHomeHtml(f.name)}</span>
+              ${metaParts.length ? `<span class="text-slate-400 tabular-nums shrink-0">${escHomeHtml(metaParts.join(' · '))}</span>` : ''}
+            </span>
+          `;
+        }).join('')}
+      </div>
+      <button type="button" onclick="${triggerFn}()" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap shrink-0 transition-colors">+ Add Files</button>
+    </div>
+  `;
+}
+
+async function ingestSocialFiles(fileList) {
+  const files = Array.from(fileList || []).filter(Boolean);
+  if (!files.length) return;
   const profile = getActiveSocialProfile();
   if (!profile) return;
 
-  const fileName = file.name || 'social-export';
-  const ext = fileName.split('.').pop()?.toLowerCase() || '';
-  let parsedDaily = [];
-  let parsedPosts = [];
+  let totalDailyAdded = 0;
+  let totalPostsAdded = 0;
+  let importedCount = 0;
+  const failedFiles = [];
 
-  try {
-    if ((ext === 'xls' || ext === 'xlsx' || ext === 'xlsm' || ext === 'ods') && typeof window.XLSX !== 'undefined') {
-      const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
-      for (const sheetName of wb.SheetNames) {
-        const ws = wb.Sheets[sheetName];
-        const matrix = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+  for (const file of files) {
+    const fileName = file.name || 'social-export';
+    const ext = fileName.split('.').pop()?.toLowerCase() || '';
+    let parsedDaily = [];
+    let parsedPosts = [];
+
+    try {
+      if ((ext === 'xls' || ext === 'xlsx' || ext === 'xlsm' || ext === 'ods') && typeof window.XLSX !== 'undefined') {
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+        for (const sheetName of wb.SheetNames) {
+          const ws = wb.Sheets[sheetName];
+          const matrix = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+          if (!parsedDaily.length) {
+            const d = extractSocialDailyFromMatrix(matrix);
+            if (d.length) parsedDaily = d;
+          }
+          if (!parsedPosts.length) {
+            const p = extractSocialPostsFromMatrix(matrix);
+            if (p.length) parsedPosts = p;
+          }
+        }
+      } else {
+        const text = await file.text();
+        const matrix = parseDelimitedTextRows(text);
+        parsedDaily = extractSocialDailyFromMatrix(matrix);
         if (!parsedDaily.length) {
-          const d = extractSocialDailyFromMatrix(matrix);
-          if (d.length) parsedDaily = d;
-        }
-        if (!parsedPosts.length) {
-          const p = extractSocialPostsFromMatrix(matrix);
-          if (p.length) parsedPosts = p;
+          parsedPosts = extractSocialPostsFromMatrix(matrix);
         }
       }
-    } else {
-      const text = await file.text();
-      const matrix = parseDelimitedTextRows(text);
-      parsedDaily = extractSocialDailyFromMatrix(matrix);
-      if (!parsedDaily.length) {
-        parsedPosts = extractSocialPostsFromMatrix(matrix);
-      }
+    } catch (err) {
+      console.error('Social file parse failed:', fileName, err);
+      failedFiles.push(fileName);
+      continue;
     }
-  } catch (err) {
-    console.error('Social file parse failed:', err);
-    if (typeof showToast === 'function') showToast('Could not read file. Try exporting as .xls, .xlsx, or .csv from LinkedIn.', 'error');
+
+    if (!parsedDaily.length && !parsedPosts.length) {
+      failedFiles.push(fileName);
+      continue;
+    }
+
+    // Merge daily rows by date (newer upload updates overlapping dates)
+    if (parsedDaily.length) {
+      const byDate = new Map();
+      (profile.daily || []).forEach(d => { if (d?.date) byDate.set(d.date, d); });
+      parsedDaily.forEach(d => byDate.set(d.date, d));
+      profile.daily = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+      totalDailyAdded += parsedDaily.length;
+    }
+    if (parsedPosts.length) {
+      const byKey = new Map();
+      (profile.posts || []).forEach(p => byKey.set(`${p.distribution || 'Organic'}|${p.link || `${p.date}|${p.title}`}`, p));
+      parsedPosts.forEach(p => byKey.set(`${p.distribution || 'Organic'}|${p.link || `${p.date}|${p.title}`}`, p));
+      profile.posts = Array.from(byKey.values()).sort((a, b) => (b.impressions || 0) - (a.impressions || 0));
+      totalPostsAdded += parsedPosts.length;
+    }
+
+    recordAnalyticsImportedFile(profile, {
+      name: fileName,
+      importedAt: new Date().toISOString(),
+      dailyCount: parsedDaily.length,
+      secondaryCount: parsedPosts.length,
+      secondaryLabel: 'posts'
+    });
+    importedCount += 1;
+  }
+
+  if (!importedCount) {
+    if (typeof showToast === 'function') {
+      showToast(
+        files.length === 1
+          ? 'No recognizable date or metric columns found in that file.'
+          : `Could not import ${failedFiles.length} file${failedFiles.length === 1 ? '' : 's'}. Try .xls, .xlsx, or .csv exports.`,
+        'error'
+      );
+    }
     return;
   }
 
-  if (!parsedDaily.length && !parsedPosts.length) {
-    if (typeof showToast === 'function') showToast('No recognizable date or metric columns found in that file.', 'error');
-    return;
-  }
-
-  // Merge daily rows by date (newer upload updates overlapping dates)
-  if (parsedDaily.length) {
-    const byDate = new Map();
-    (profile.daily || []).forEach(d => { if (d?.date) byDate.set(d.date, d); });
-    parsedDaily.forEach(d => byDate.set(d.date, d));
-    profile.daily = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
-  }
-  if (parsedPosts.length) {
-    const byKey = new Map();
-    (profile.posts || []).forEach(p => byKey.set(`${p.distribution || 'Organic'}|${p.link || `${p.date}|${p.title}`}`, p));
-    parsedPosts.forEach(p => byKey.set(`${p.distribution || 'Organic'}|${p.link || `${p.date}|${p.title}`}`, p));
-    profile.posts = Array.from(byKey.values()).sort((a, b) => (b.impressions || 0) - (a.impressions || 0));
-  }
-
-  profile.lastFileName = fileName;
-  profile.lastImportedAt = new Date().toISOString();
   profile.aiFindings = [];
-
   // Auto-select sensible granularity & range for uploaded dataset
   socialViewUi.range = 'all';
   socialViewUi.granularity = (profile.daily || []).length > 95 ? 'weekly' : 'daily';
-  if (parsedPosts.length) socialViewUi.tableTab = 'posts';
+  if (totalPostsAdded > 0) socialViewUi.tableTab = 'posts';
 
   persistSocialProfilesLocal();
   renderSocialView();
 
   const summaryParts = [];
-  if (parsedDaily.length) summaryParts.push(`${parsedDaily.length} daily rows`);
-  if (parsedPosts.length) summaryParts.push(`${parsedPosts.length} posts`);
-  if (typeof showToast === 'function') showToast(`Imported ${summaryParts.join(' & ')} into ${profile.name}`, 'success');
+  if (totalDailyAdded) summaryParts.push(`${totalDailyAdded} daily rows`);
+  if (totalPostsAdded) summaryParts.push(`${totalPostsAdded} posts`);
+  const fileLabel = importedCount === 1 ? '1 file' : `${importedCount} files`;
+  const skipNote = failedFiles.length ? ` (${failedFiles.length} skipped)` : '';
+  if (typeof showToast === 'function') {
+    showToast(`Imported ${fileLabel} · ${summaryParts.join(' & ')} into ${profile.name}${skipNote}`, failedFiles.length ? 'info' : 'success');
+  }
+}
+
+async function ingestSocialFile(file) {
+  if (file) return ingestSocialFiles([file]);
 }
 
 function handleSocialFileUpload(event) {
-  const file = event?.target?.files?.[0];
-  if (file) ingestSocialFile(file);
+  const files = Array.from(event?.target?.files || []);
+  if (event?.target) event.target.value = '';
+  if (files.length) ingestSocialFiles(files);
 }
 
 function handleSocialDrop(event) {
   event.preventDefault();
-  event.currentTarget?.classList.remove('border-slate-900', 'bg-slate-100/70');
-  const file = event.dataTransfer?.files?.[0];
-  if (file) ingestSocialFile(file);
+  event.currentTarget?.classList.remove('border-slate-900', 'bg-slate-100/70', 'ring-2', 'ring-slate-900/20');
+  const files = Array.from(event.dataTransfer?.files || []);
+  if (files.length) ingestSocialFiles(files);
 }
 
 function clearActiveSocialData() {
@@ -31638,6 +31733,7 @@ function clearActiveSocialData() {
   if (!profile) return;
   profile.daily = [];
   profile.posts = [];
+  profile.importedFiles = [];
   profile.aiFindings = [];
   profile.lastFileName = '';
   profile.lastImportedAt = '';
@@ -32038,15 +32134,15 @@ function renderSocialView() {
           ${plat.icon}
         </div>
         <div class="space-y-1.5 max-w-md mx-auto">
-          <h3 class="text-base font-bold text-slate-900">Upload your ${escHomeHtml(profile.name)} analytics export</h3>
+          <h3 class="text-base font-bold text-slate-900">Upload your ${escHomeHtml(profile.name)} analytics exports</h3>
           <p class="text-xs text-slate-500 leading-relaxed">
-            Drag &amp; drop a native <strong>.xls</strong>, <strong>.xlsx</strong>, or <strong>.csv</strong> file directly from LinkedIn Analytics (<em>Analytics → Content → Export</em>) or any social platform.
+            Drag &amp; drop one or multiple <strong>.xls</strong>, <strong>.xlsx</strong>, or <strong>.csv</strong> files directly from LinkedIn Analytics (<em>Analytics → Content → Export</em>) or any social platform.
           </p>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           <button type="button" onclick="triggerSocialFileUpload()" class="h-9 px-4 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-2 transition-colors">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            <span>Choose Export File (.xls / .xlsx / .csv)</span>
+            <span>Choose Export Files (.xls / .xlsx / .csv)</span>
           </button>
           <button type="button" onclick="loadSampleLinkedInSocialData()" class="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors">
             Preview Sample Data
@@ -32338,6 +32434,7 @@ function renderSocialView() {
           <button type="button" onclick="clearActiveSocialData()" title="Clear imported data" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-[11px] font-medium text-slate-500 hover:text-rose-600 transition-colors">Clear</button>
         </div>
       </div>
+      ${renderAnalyticsImportedFilesBar(profile, 'triggerSocialFileUpload')}
     </div>
 
     <!-- 5 KPI Cards -->
@@ -33958,13 +34055,14 @@ function triggerMarketingAnalysisFileUpload() {
 function handleMarketingAnalysisDrop(e) {
   e.preventDefault();
   e.currentTarget?.classList.remove('ring-2', 'ring-slate-900/20', 'border-slate-900', 'bg-slate-50/70');
-  const file = e.dataTransfer?.files?.[0];
-  if (file) ingestMarketingAnalysisFile(file);
+  const files = Array.from(e.dataTransfer?.files || []);
+  if (files.length) ingestMarketingAnalysisFiles(files);
 }
 
 function handleMarketingAnalysisFileUpload(e) {
-  const file = e.target?.files?.[0];
-  if (file) ingestMarketingAnalysisFile(file);
+  const files = Array.from(e.target?.files || []);
+  if (e?.target) e.target.value = '';
+  if (files.length) ingestMarketingAnalysisFiles(files);
 }
 
 function openMaAccountModal(editId = null) {
@@ -34036,6 +34134,7 @@ function clearActiveMaData() {
   if (!acc || acc.isCombined) return;
   acc.daily = [];
   acc.campaigns = [];
+  acc.importedFiles = [];
   acc.lastFileName = '';
   acc.lastImportedAt = '';
   acc.aiFindings = null;
@@ -34302,46 +34401,58 @@ function extractAdExportFromMatrix(matrix) {
   return { daily, campaigns, detectedCurrency };
 }
 
-async function ingestMarketingAnalysisFile(file) {
-  try {
-    let acc = getActiveMaAccount();
-    if (!acc || acc.isCombined) {
-      acc = maAccountsState.accounts[0];
-      if (!acc) return;
-      maAccountsState.activeAccountId = acc.id;
-    }
+async function ingestMarketingAnalysisFiles(fileList) {
+  const files = Array.from(fileList || []).filter(Boolean);
+  if (!files.length) return;
+  let acc = getActiveMaAccount();
+  if (!acc || acc.isCombined) {
+    acc = maAccountsState.accounts[0];
+    if (!acc) return;
+    maAccountsState.activeAccountId = acc.id;
+  }
+
+  let totalDailyAdded = 0;
+  let totalCampsAdded = 0;
+  let importedCount = 0;
+  let detectedCur = '';
+  const failedFiles = [];
+
+  for (const file of files) {
     const fileName = file.name || 'ads-export';
     const ext = fileName.split('.').pop()?.toLowerCase() || '';
-    if (typeof showToast === 'function') showToast(`Reading ${fileName}...`, 'info');
-
     let allDaily = [];
     let allCamps = [];
-    let detectedCur = '';
 
-    if ((ext === 'xls' || ext === 'xlsx' || ext === 'xlsm' || ext === 'ods') && typeof window.XLSX !== 'undefined') {
-      const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
-      for (const sheetName of wb.SheetNames) {
-        const sheet = wb.Sheets[sheetName];
-        const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+    try {
+      if ((ext === 'xls' || ext === 'xlsx' || ext === 'xlsm' || ext === 'ods') && typeof window.XLSX !== 'undefined') {
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+        for (const sheetName of wb.SheetNames) {
+          const sheet = wb.Sheets[sheetName];
+          const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+          const res = extractAdExportFromMatrix(matrix);
+          if (res.daily.length) allDaily = allDaily.concat(res.daily);
+          if (res.campaigns.length) allCamps = allCamps.concat(res.campaigns);
+          if (!detectedCur && res.detectedCurrency) detectedCur = res.detectedCurrency;
+        }
+      } else {
+        const buf = await file.arrayBuffer();
+        const text = decodeTextBufferSmart(buf);
+        const matrix = parseAdDelimitedText(text);
         const res = extractAdExportFromMatrix(matrix);
-        if (res.daily.length) allDaily = allDaily.concat(res.daily);
-        if (res.campaigns.length) allCamps = allCamps.concat(res.campaigns);
+        allDaily = res.daily;
+        allCamps = res.campaigns;
         if (!detectedCur && res.detectedCurrency) detectedCur = res.detectedCurrency;
       }
-    } else {
-      const buf = await file.arrayBuffer();
-      const text = decodeTextBufferSmart(buf);
-      const matrix = parseAdDelimitedText(text);
-      const res = extractAdExportFromMatrix(matrix);
-      allDaily = res.daily;
-      allCamps = res.campaigns;
-      detectedCur = res.detectedCurrency;
+    } catch (err) {
+      console.error('Ads export upload failed:', fileName, err);
+      failedFiles.push(fileName);
+      continue;
     }
 
     if (!allDaily.length && !allCamps.length) {
-      if (typeof showToast === 'function') showToast('Could not detect ad columns (Date/Campaign, Spend/Cost, Impressions, Clicks, Conversions).', 'error');
-      return;
+      failedFiles.push(fileName);
+      continue;
     }
 
     // Smart merge daily by date (replaces overlapping dates from previous imports cleanly)
@@ -34354,26 +34465,50 @@ async function ingestMarketingAnalysisFile(file) {
     allCamps.forEach(c => cMap.set(c.name.toLowerCase(), c));
     acc.campaigns = Array.from(cMap.values());
 
-    if (detectedCur) acc.currency = detectedCur;
-    acc.lastFileName = fileName;
-    acc.lastImportedAt = new Date().toISOString();
-    acc.aiFindings = null;
-    if (acc.campaigns.length) maViewUi.tableTab = 'campaigns';
-    else maViewUi.tableTab = 'topDays';
-
-    persistMaAccountsLocal();
-    renderMarketingAnalysisView();
-    if (typeof showToast === 'function') {
-      const msg = [
-        allDaily.length ? `${allDaily.length} daily rows` : '',
-        allCamps.length ? `${allCamps.length} campaigns` : ''
-      ].filter(Boolean).join(' & ');
-      showToast(`Imported ${msg} into ${acc.name}`, 'success');
-    }
-  } catch (err) {
-    console.error('Ads export upload failed:', err);
-    if (typeof showToast === 'function') showToast(`Failed to parse ad file: ${err?.message || 'Unknown error'}`, 'error');
+    recordAnalyticsImportedFile(acc, {
+      name: fileName,
+      importedAt: new Date().toISOString(),
+      dailyCount: allDaily.length,
+      secondaryCount: allCamps.length,
+      secondaryLabel: 'campaigns'
+    });
+    totalDailyAdded += allDaily.length;
+    totalCampsAdded += allCamps.length;
+    importedCount += 1;
   }
+
+  if (!importedCount) {
+    if (typeof showToast === 'function') {
+      showToast(
+        files.length === 1
+          ? 'Could not detect ad columns (Date/Campaign, Spend/Cost, Impressions, Clicks, Conversions).'
+          : `Could not import ${failedFiles.length} file${failedFiles.length === 1 ? '' : 's'}. Check that they contain ad export columns.`,
+        'error'
+      );
+    }
+    return;
+  }
+
+  if (detectedCur) acc.currency = detectedCur;
+  acc.aiFindings = null;
+  if (acc.campaigns.length) maViewUi.tableTab = 'campaigns';
+  else maViewUi.tableTab = 'topDays';
+
+  persistMaAccountsLocal();
+  renderMarketingAnalysisView();
+  if (typeof showToast === 'function') {
+    const msg = [
+      totalDailyAdded ? `${totalDailyAdded} daily rows` : '',
+      totalCampsAdded ? `${totalCampsAdded} campaigns` : ''
+    ].filter(Boolean).join(' & ');
+    const fileLabel = importedCount === 1 ? '1 file' : `${importedCount} files`;
+    const skipNote = failedFiles.length ? ` (${failedFiles.length} skipped)` : '';
+    showToast(`Imported ${fileLabel} · ${msg} into ${acc.name}${skipNote}`, failedFiles.length ? 'info' : 'success');
+  }
+}
+
+async function ingestMarketingAnalysisFile(file) {
+  if (file) return ingestMarketingAnalysisFiles([file]);
 }
 
 function loadSampleAdsExportData() {
@@ -34593,9 +34728,9 @@ function renderMarketingAnalysisView() {
         </div>
 
         <div class="space-y-1.5 max-w-md mx-auto">
-          <h3 class="text-base font-bold text-slate-900">Upload your ${escHomeHtml(acc.name)} export</h3>
+          <h3 class="text-base font-bold text-slate-900">Upload your ${escHomeHtml(acc.name)} exports</h3>
           <p class="text-xs text-slate-500 leading-relaxed">
-            Drag and drop an exported <strong>.xls, .xlsx, or .csv</strong> report from ${escHomeHtml(plat.label)} (or any ad manager). We automatically strip preamble/total rows and turn spend, clicks, conversions, CPA, and campaigns into a visual report.
+            Drag and drop one or multiple <strong>.xls, .xlsx, or .csv</strong> reports from ${escHomeHtml(plat.label)} (or any ad manager). We automatically strip preamble/total rows and turn spend, clicks, conversions, CPA, and campaigns into a visual report.
           </p>
         </div>
 
@@ -34604,7 +34739,7 @@ function renderMarketingAnalysisView() {
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
             </svg>
-            <span>Upload Ad Export (.xls / .xlsx / .csv)</span>
+            <span>Upload Ad Files (.xls / .xlsx / .csv)</span>
           </button>
           <button type="button" onclick="loadSampleAdsExportData()" class="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
             Load Sample ${escHomeHtml(plat.label)} Data
@@ -34779,7 +34914,7 @@ function renderMarketingAnalysisView() {
       ondragover="event.preventDefault(); this.classList.add('ring-2','ring-slate-900/20')"
       ondragleave="this.classList.remove('ring-2','ring-slate-900/20')"
       ondrop="handleMarketingAnalysisDrop(event)"
-      class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow"
+      class="rounded-2xl border border-slate-200/80 bg-white p-4 card-shadow space-y-3"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -34811,6 +34946,7 @@ function renderMarketingAnalysisView() {
           ${!acc.isCombined ? `<button type="button" onclick="clearActiveMaData()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-[11px] font-medium text-slate-500 hover:text-rose-600 transition-colors">Clear</button>` : ''}
         </div>
       </div>
+      ${renderAnalyticsImportedFilesBar(acc, 'triggerMarketingAnalysisFileUpload', !!acc.isCombined)}
     </div>
 
     <!-- 5 Ads KPI Cards -->
