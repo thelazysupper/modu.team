@@ -244,6 +244,15 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
               <span class="sidebar-label">Notes</span>
             </span>
           </button>
+          <button onclick="openApp('plannar')" id="nav-plannar" title="Plannar" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+              </svg>
+              <span class="sidebar-label">Plannar</span>
+            </span>
+            <span class="sidebar-label text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200/70">AI</span>
+          </button>
         </div>
 
         <div class="space-y-0.5 pt-3 border-t border-slate-200/70">
@@ -3997,6 +4006,19 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
           <div id="note-detail-root" class="space-y-4"></div>
         </div>
+      </section>
+
+      <!-- VIEW: PLANNAR (AI DOCUMENT PLANNER) -->
+      <section id="view-plannar" class="hidden max-w-4xl mx-auto animate-fade">
+        <input
+          id="plannar-file-input"
+          type="file"
+          multiple
+          accept=".pdf,.txt,.md,.csv,.tsv,.json,.html,.xml,text/plain,text/markdown,text/csv,application/pdf,application/json"
+          onchange="handlePlannarFileSelect(event)"
+          class="hidden"
+        />
+        <div id="plannar-root" class="min-h-[calc(100vh-8rem)] flex flex-col"></div>
       </section>
 
       <!-- VIEW: UX & INTERFACE IMPROVEMENTS -->

@@ -514,6 +514,16 @@ const apps = [
     illustration: illustrations.channels,
     actionType: 'open',
     hideInAppsList: true
+  },
+  {
+    id: 'plannar',
+    groupId: 4,
+    title: 'Plannar',
+    status: 'Active',
+    description: 'Upload a document and let Gemini suggest where to add content across your workspace.',
+    illustration: illustrations.channels,
+    actionType: 'open',
+    hideInAppsList: true
   }
 ];
 
@@ -1050,7 +1060,7 @@ function setActiveNavHighlight(activeId) {
 
 function hideAllViews() {
   if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-marketing-analysis', 'view-notes', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'plan-hub-bar', 'channels-hub-bar', 'analytics-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-marketing-analysis', 'view-notes', 'view-plannar', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'plan-hub-bar', 'channels-hub-bar', 'analytics-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -1288,6 +1298,10 @@ function navigateToRoute(rawPath, { push = false } = {}) {
         const note = (notesState?.items || []).find(n => String(n.id) === sub || slugifyRouteSegment(n.title) === sub || String(n.title || '').toLowerCase() === sub.toLowerCase());
         if (note && typeof openNoteDetail === 'function') openNoteDetail(note.id);
       }
+      return;
+    }
+    if (head === 'plannar') {
+      openApp('plannar');
       return;
     }
     if (head === 'ux-improvements') {
@@ -4398,6 +4412,11 @@ function openApp(appId) {
     if (typeof closeNoteDetail === 'function') closeNoteDetail(true);
     else if (typeof renderNotesView === 'function') renderNotesView();
     syncRouteUrl('/notes');
+  } else if (appId === 'plannar') {
+    navHighlightId = 'nav-plannar';
+    document.getElementById('view-plannar')?.classList.remove('hidden');
+    if (typeof renderPlannarView === 'function') renderPlannarView();
+    syncRouteUrl('/plannar');
   } else if (appId === 'ux-improvements') {
     syncWebHubBar('ux-improvements');
     navHighlightId = 'side-app-traffic';
@@ -36519,3 +36538,583 @@ function exportMarketingAnalysisPdf() {
   w.document.close();
   setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 350);
 }
+
+// === PLANNAR APP (SIMPLE AI CHAT & DOCUMENT PLANNER WITH GEMINI) ===
+const PLANNAR_STORAGE_KEY = 'modu_plannar_state_v1';
+
+let plannarState = (() => {
+  try {
+    const raw = window.localStorage.getItem(PLANNAR_STORAGE_KEY);
+    if (!raw) return { messages: [] };
+    const parsed = JSON.parse(raw);
+    return { messages: Array.isArray(parsed?.messages) ? parsed.messages : [] };
+  } catch {
+    return { messages: [] };
+  }
+})();
+
+let plannarDraftText = '';
+let plannarAttachedFiles = []; // [{ name, size, mimeType, textContent, base64 }]
+let plannarBusy = false;
+
+function persistPlannarState() {
+  try {
+    window.localStorage.setItem(PLANNAR_STORAGE_KEY, JSON.stringify({
+      messages: (plannarState.messages || []).slice(-30)
+    }));
+  } catch {}
+}
+
+function resetPlannarChat() {
+  plannarState.messages = [];
+  plannarDraftText = '';
+  plannarAttachedFiles = [];
+  plannarBusy = false;
+  persistPlannarState();
+  renderPlannarView();
+}
+
+function triggerPlannarFilePick() {
+  const inp = document.getElementById('plannar-file-input');
+  if (!inp) return;
+  inp.value = '';
+  inp.click();
+}
+
+function fmtPlannarBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function readPlannarFiles(fileList) {
+  const files = Array.from(fileList || []).filter(Boolean).slice(0, 4);
+  if (!files.length) return;
+  for (const file of files) {
+    const name = file.name || 'document';
+    const ext = name.split('.').pop()?.toLowerCase() || '';
+    const isBinaryDoc = ext === 'pdf' || file.type === 'application/pdf';
+    if (isBinaryDoc) {
+      if (file.size > 6 * 1024 * 1024) {
+        if (typeof showToast === 'function') showToast(`${name} is over 6 MB. Try a smaller PDF.`, 'error');
+        continue;
+      }
+      const buf = await file.arrayBuffer();
+      let binary = '';
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      plannarAttachedFiles.push({
+        name,
+        size: file.size,
+        mimeType: 'application/pdf',
+        textContent: '',
+        base64: btoa(binary)
+      });
+    } else {
+      const text = await file.text();
+      plannarAttachedFiles.push({
+        name,
+        size: file.size,
+        mimeType: file.type || 'text/plain',
+        textContent: text.slice(0, 35000),
+        base64: ''
+      });
+    }
+  }
+  renderPlannarView();
+}
+
+function handlePlannarFileSelect(event) {
+  const files = Array.from(event?.target?.files || []);
+  if (event?.target) event.target.value = '';
+  if (files.length) readPlannarFiles(files);
+}
+
+function handlePlannarDrop(event) {
+  event.preventDefault();
+  event.currentTarget?.classList.remove('ring-2', 'ring-indigo-500/40', 'border-indigo-400');
+  const files = Array.from(event.dataTransfer?.files || []);
+  if (files.length) readPlannarFiles(files);
+}
+
+function removePlannarAttachment(idx) {
+  plannarAttachedFiles.splice(idx, 1);
+  renderPlannarView();
+}
+
+function setPlannarStarterPrompt(text) {
+  plannarDraftText = text;
+  const el = document.getElementById('plannar-composer-input');
+  if (el) {
+    el.value = text;
+    el.focus();
+  } else {
+    renderPlannarView();
+  }
+}
+
+function buildPlannarWorkspaceContext() {
+  const chNames = (() => {
+    try {
+      return typeof channelsList !== 'undefined' && Array.isArray(channelsList)
+        ? channelsList.map(c => c?.name).filter(Boolean)
+        : [];
+    } catch { return []; }
+  })();
+  return {
+    companyName: (typeof workspaceSettings !== 'undefined' && workspaceSettings?.companyName) || '',
+    website: (typeof workspaceSettings !== 'undefined' && workspaceSettings?.website) || '',
+    channels: Array.from(new Set([...chNames, 'LinkedIn', 'Blog / SEO', 'Newsletter', 'Video / YouTube', 'Meta / Paid Ads', 'Google Ads'])),
+    existingPlanTitles: (typeof calendarEventsState !== 'undefined' && Array.isArray(calendarEventsState?.items))
+      ? calendarEventsState.items.map(i => i.title).filter(Boolean).slice(0, 15)
+      : [],
+    existingNoteTitles: (typeof notesState !== 'undefined' && Array.isArray(notesState?.items))
+      ? notesState.items.map(n => n.title).filter(Boolean).slice(0, 15)
+      : [],
+    existingKeywords: (typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher))
+      ? seoKeywordCatcher.map(k => k.keyword).filter(Boolean).slice(0, 20)
+      : [],
+    existingEvents: (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows))
+      ? eventsState.rows.map(r => r.name).filter(Boolean).slice(0, 10)
+      : []
+  };
+}
+
+async function submitPlannarMessage() {
+  if (plannarBusy) return;
+  const inp = document.getElementById('plannar-composer-input');
+  const prompt = String(inp ? inp.value : plannarDraftText).trim();
+  const attachments = [...plannarAttachedFiles];
+  if (!prompt && !attachments.length) {
+    inp?.focus();
+    return;
+  }
+
+  const userMsg = {
+    id: `pl_u_${Date.now()}`,
+    role: 'user',
+    text: prompt || 'Analyze the attached document and suggest where to add content across my workspace.',
+    files: attachments.map(f => ({ name: f.name, size: f.size })),
+    createdAt: new Date().toISOString()
+  };
+
+  plannarState.messages = Array.isArray(plannarState.messages) ? plannarState.messages : [];
+  plannarState.messages.push(userMsg);
+  plannarDraftText = '';
+  plannarAttachedFiles = [];
+  plannarBusy = true;
+  persistPlannarState();
+  renderPlannarView();
+
+  const documentText = attachments
+    .filter(f => f.textContent)
+    .map(f => `### File: ${f.name}\n${f.textContent}`)
+    .join('\n\n');
+  const binaryFiles = attachments
+    .filter(f => f.base64)
+    .map(f => ({ name: f.name, mimeType: f.mimeType, base64: f.base64 }));
+
+  const history = plannarState.messages.slice(-7, -1).map(m => ({ role: m.role, text: m.text }));
+  const geminiApiKey = (typeof getSavedGeminiKeyForAssist === 'function' ? getSavedGeminiKeyForAssist() : '')
+    || (typeof getGeminiChatApiKey === 'function' ? getGeminiChatApiKey() : '');
+
+  try {
+    const res = await fetch('/api/plannar-analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userPrompt: prompt,
+        documentText,
+        files: binaryFiles,
+        history,
+        workspaceContext: buildPlannarWorkspaceContext(),
+        geminiApiKey
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      plannarState.messages.push({
+        id: `pl_e_${Date.now()}`,
+        role: 'assistant',
+        isError: true,
+        text: data?.error || 'Could not reach Gemini. Make sure your Gemini API key is configured in Settings → APIs.',
+        suggestions: [],
+        createdAt: new Date().toISOString()
+      });
+    } else {
+      plannarState.messages.push({
+        id: `pl_a_${Date.now()}`,
+        role: 'assistant',
+        model: data.model || 'Gemini',
+        text: data.reply || 'Here is where I suggest adding this content across your workspace.',
+        suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+        createdAt: new Date().toISOString()
+      });
+    }
+  } catch (err) {
+    plannarState.messages.push({
+      id: `pl_e_${Date.now()}`,
+      role: 'assistant',
+      isError: true,
+      text: 'Network error while contacting Plannar Gemini endpoint.',
+      suggestions: [],
+      createdAt: new Date().toISOString()
+    });
+  } finally {
+    plannarBusy = false;
+    persistPlannarState();
+    renderPlannarView();
+    setTimeout(() => {
+      const endEl = document.getElementById('plannar-thread-end');
+      endEl?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }, 50);
+  }
+}
+
+function getPlannarTargetMeta(target) {
+  switch (target) {
+    case 'calendar': return { label: 'Marketing Plan', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200', openApp: 'calendar' };
+    case 'notes': return { label: 'Notes', cls: 'bg-slate-100 text-slate-700 border-slate-200', openApp: 'notes' };
+    case 'keyword': return { label: 'Keyword Catcher', cls: 'bg-sky-50 text-sky-700 border-sky-200', openApp: 'seo-audit' };
+    case 'dictionary_kw': return { label: 'Dictionary / Ordbok', cls: 'bg-violet-50 text-violet-700 border-violet-200', openApp: 'seo-audit' };
+    case 'dictionary_faq': return { label: 'Dictionary / FAQ', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', openApp: 'seo-audit' };
+    case 'event': return { label: 'Events', cls: 'bg-amber-50 text-amber-800 border-amber-200', openApp: 'events' };
+    case 'ux': return { label: 'UX & Web', cls: 'bg-rose-50 text-rose-700 border-rose-200', openApp: 'ux-improvements' };
+    default: return { label: 'Notes', cls: 'bg-slate-100 text-slate-700 border-slate-200', openApp: 'notes' };
+  }
+}
+
+function openPlannarTarget(target) {
+  if (target === 'dictionary_kw' || target === 'dictionary_faq') {
+    openApp('seo-audit');
+    if (typeof switchSeoTab === 'function') switchSeoTab('dictionary');
+    return;
+  }
+  const meta = getPlannarTargetMeta(target);
+  openApp(meta.openApp);
+}
+
+function applyPlannarSuggestion(msgId, sugId, silent = false) {
+  const msg = (plannarState.messages || []).find(m => m.id === msgId);
+  const sug = msg?.suggestions?.find(s => s.id === sugId);
+  if (!sug || sug.applied) return false;
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (sug.target === 'calendar') {
+    if (typeof calendarEventsState !== 'undefined') {
+      calendarEventsState.items = Array.isArray(calendarEventsState.items) ? calendarEventsState.items : [];
+      const chs = Array.isArray(sug.channels) ? sug.channels : [];
+      calendarEventsState.items.push({
+        id: `cal_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        title: sug.title,
+        category: sug.category || 'Content',
+        status: sug.status || 'Planned',
+        channels: chs,
+        channel: chs.join(', '),
+        startDate: sug.startDate || today,
+        endDate: sug.endDate || sug.startDate || today,
+        allDay: true,
+        startTime: '09:00',
+        endTime: '17:00',
+        notes: sug.body || sug.reason || ''
+      });
+      if (typeof persistCalendarEventsLocal === 'function') persistCalendarEventsLocal();
+    }
+  } else if (sug.target === 'notes') {
+    if (typeof notesState !== 'undefined') {
+      notesState.items = Array.isArray(notesState.items) ? notesState.items : [];
+      const htmlBody = `<p>${escHomeHtml(sug.body || sug.reason || '').replace(/\n+/g, '</p><p>')}</p>`;
+      notesState.items.unshift({
+        id: `note_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        title: sug.title,
+        category: sug.category || 'Strategy',
+        folderId: null,
+        content: sug.body || sug.reason || '',
+        contentHtml: htmlBody,
+        updatedAt: new Date().toISOString()
+      });
+      if (typeof persistNotesLocal === 'function') persistNotesLocal();
+    }
+  } else if (sug.target === 'keyword') {
+    if (typeof seoKeywordCatcher !== 'undefined' && Array.isArray(seoKeywordCatcher)) {
+      const exists = seoKeywordCatcher.some(k => String(k.keyword || '').toLowerCase() === sug.title.toLowerCase());
+      if (!exists) {
+        seoKeywordCatcher.unshift({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          keyword: sug.title,
+          category: sug.keywordCategory || 'Core Keywords',
+          contentExists: 'no',
+          contentType: sug.contentType || 'Artikkel',
+          createdAt: new Date().toISOString()
+        });
+        if (typeof persistKwc === 'function') persistKwc();
+      }
+    }
+  } else if (sug.target === 'dictionary_kw') {
+    if (typeof addDictionaryKeyword === 'function') {
+      addDictionaryKeyword(sug.title, sug.keywordCategory || 'Ordbok');
+    }
+  } else if (sug.target === 'dictionary_faq') {
+    if (typeof addDictionaryPrompt === 'function') {
+      addDictionaryPrompt(sug.title, sug.keywordCategory || 'FAQ');
+    }
+  } else if (sug.target === 'event') {
+    if (typeof eventsState !== 'undefined' && Array.isArray(eventsState?.rows)) {
+      eventsState.rows.push({
+        id: `evt_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        name: sug.title,
+        contacts: [],
+        location: sug.location || '',
+        time: sug.startDate || today,
+        status: 'Planned',
+        notes: sug.body || sug.reason || ''
+      });
+      if (typeof persistEventsLocal === 'function') persistEventsLocal();
+    }
+  } else if (sug.target === 'ux') {
+    if (typeof uxImprovementsState !== 'undefined' && Array.isArray(uxImprovementsState?.items)) {
+      uxImprovementsState.items.unshift({
+        id: `ux_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        title: sug.title,
+        page: '/',
+        priority: sug.priority === 'High' ? 'High' : 'Medium',
+        status: 'Idea',
+        description: sug.body || sug.reason || '',
+        media: [],
+        updatedAt: new Date().toISOString()
+      });
+      if (typeof persistUxImprovementsLocal === 'function') persistUxImprovementsLocal();
+    }
+  }
+
+  sug.applied = true;
+  persistPlannarState();
+  if (!silent) {
+    renderPlannarView();
+    if (typeof showToast === 'function') showToast(`Added "${sug.title}" to ${getPlannarTargetMeta(sug.target).label}`, 'success');
+  }
+  return true;
+}
+
+function applyAllPlannarSuggestions(msgId) {
+  const msg = (plannarState.messages || []).find(m => m.id === msgId);
+  if (!msg || !Array.isArray(msg.suggestions)) return;
+  let count = 0;
+  msg.suggestions.forEach(s => {
+    if (!s.applied && applyPlannarSuggestion(msgId, s.id, true)) count += 1;
+  });
+  renderPlannarView();
+  if (typeof showToast === 'function') {
+    showToast(count ? `Added ${count} item${count === 1 ? '' : 's'} across your workspace` : 'All suggestions already added', count ? 'success' : 'info');
+  }
+}
+
+function renderPlannarComposerHtml(isCentered) {
+  return `
+    <div
+      ondragover="event.preventDefault(); this.classList.add('ring-2','ring-indigo-500/40','border-indigo-400')"
+      ondragleave="this.classList.remove('ring-2','ring-indigo-500/40','border-indigo-400')"
+      ondrop="handlePlannarDrop(event)"
+      class="rounded-2xl border border-slate-200/90 bg-white shadow-sm hover:border-slate-300 focus-within:border-slate-400 transition-all p-3 ${isCentered ? 'w-full' : ''}"
+    >
+      ${plannarAttachedFiles.length ? `
+        <div class="flex flex-wrap gap-1.5 pb-2.5 mb-2 border-b border-slate-100">
+          ${plannarAttachedFiles.map((f, idx) => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/70 text-[11px] font-medium text-slate-700">
+              <svg class="w-3.5 h-3.5 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <span class="truncate max-w-[200px]">${escHomeHtml(f.name)}</span>
+              <span class="text-slate-400 text-[10px]">${fmtPlannarBytes(f.size)}</span>
+              <button type="button" onclick="removePlannarAttachment(${idx})" class="text-slate-400 hover:text-rose-600 ml-0.5">✕</button>
+            </span>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <textarea
+        id="plannar-composer-input"
+        rows="${isCentered ? '3' : '2'}"
+        oninput="plannarDraftText=this.value"
+        onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitPlannarMessage();}"
+        placeholder="${isCentered ? 'Drop a document here or describe what you want to plan...' : 'Ask a follow-up or attach another document...'}"
+        class="w-full resize-none bg-transparent text-sm text-slate-900 placeholder-slate-400 focus:outline-none px-1 py-0.5 leading-relaxed"
+      >${escHomeHtml(plannarDraftText)}</textarea>
+
+      <div class="flex items-center justify-between gap-2 pt-2">
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="triggerPlannarFilePick()"
+            class="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+            <span>Attach doc</span>
+          </button>
+          <span class="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400">
+            <span class="text-indigo-500">✦</span> Gemini
+          </span>
+        </div>
+
+        <button
+          id="plannar-send-btn"
+          type="button"
+          onclick="submitPlannarMessage()"
+          ${plannarBusy ? 'disabled' : ''}
+          aria-label="Send to Plannar"
+          class="h-8 w-8 rounded-xl bg-[#0f172a] hover:bg-slate-800 disabled:opacity-50 text-white inline-flex items-center justify-center transition-colors shrink-0"
+        >
+          ${plannarBusy
+            ? '<span class="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>'
+            : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14M12 5l7 7-7 7"/></svg>'}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderPlannarView() {
+  const root = document.getElementById('plannar-root');
+  if (!root) return;
+
+  const messages = Array.isArray(plannarState.messages) ? plannarState.messages : [];
+
+  // CLEAN CHAT-START SCREEN (like starting a new chat)
+  if (!messages.length) {
+    root.innerHTML = `
+      <div class="flex-1 flex flex-col items-center justify-center px-2 py-12 sm:py-20">
+        <div class="w-full max-w-2xl space-y-6">
+          <div class="text-center space-y-2">
+            <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-200/70 text-indigo-600 mx-auto inline-flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+              </svg>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">What are we planning today?</h1>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">Upload a document or brief, and Gemini will suggest exactly where to add content across your workspace.</p>
+          </div>
+
+          ${renderPlannarComposerHtml(true)}
+
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            ${[
+              'Plan Q1 campaign across LinkedIn, Newsletter & SEO',
+              'Extract FAQ & Ordbok terms from my attached doc',
+              'Turn these meeting notes into tasks & content items'
+            ].map(prompt => `
+              <button
+                type="button"
+                onclick="setPlannarStarterPrompt('${escHomeHtml(prompt).replace(/'/g, '&#39;')}')"
+                class="px-3 py-1.5 rounded-full border border-slate-200/80 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 hover:text-slate-900 transition-colors"
+              >${escHomeHtml(prompt)}</button>
+            `).join('')}
+          </div>
+          <p class="text-center text-[11px] text-slate-400">Supports PDF, TXT, Markdown, CSV, HTML &amp; JSON · Drag &amp; drop directly into the box</p>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // ACTIVE CONVERSATION THREAD
+  root.innerHTML = `
+    <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/80 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-xl bg-indigo-50 border border-indigo-200/70 text-indigo-600 inline-flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-slate-900 leading-tight">Plannar</div>
+          <div class="text-[11px] text-slate-400">Gemini content &amp; workspace planner</div>
+        </div>
+      </div>
+      <button type="button" onclick="resetPlannarChat()" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">+ New Chat</button>
+    </div>
+
+    <div class="flex-1 py-6 space-y-6">
+      ${messages.map(m => {
+        if (m.role === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-xl rounded-2xl bg-[#0f172a] text-white px-4 py-3 text-xs sm:text-sm space-y-2 shadow-2xs">
+                ${Array.isArray(m.files) && m.files.length ? `
+                  <div class="flex flex-wrap gap-1.5">
+                    ${m.files.map(f => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-[10px] font-medium">📎 ${escHomeHtml(f.name)}</span>`).join('')}
+                  </div>
+                ` : ''}
+                <div class="whitespace-pre-wrap leading-relaxed">${escHomeHtml(m.text)}</div>
+              </div>
+            </div>
+          `;
+        }
+        const sugs = Array.isArray(m.suggestions) ? m.suggestions : [];
+        const pendingCnt = sugs.filter(s => !s.applied).length;
+        return `
+          <div class="space-y-3">
+            <div class="flex items-start gap-3">
+              <div class="w-7 h-7 rounded-xl ${m.isError ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-indigo-50 text-indigo-600 border-indigo-200/70'} border inline-flex items-center justify-center shrink-0 mt-0.5">
+                <span class="text-xs">${m.isError ? '!' : '✦'}</span>
+              </div>
+              <div class="flex-1 min-w-0 space-y-3">
+                <div class="text-xs sm:text-sm ${m.isError ? 'text-rose-700' : 'text-slate-800'} leading-relaxed whitespace-pre-wrap">${escHomeHtml(m.text)}</div>
+                ${sugs.length ? `
+                  <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${sugs.length} Suggested Placement${sugs.length === 1 ? '' : 's'}</span>
+                      ${pendingCnt > 1 ? `<button type="button" onclick="applyAllPlannarSuggestions('${escHomeHtml(m.id)}')" class="h-7 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-[11px] font-medium transition-colors">Add All (${pendingCnt})</button>` : ''}
+                    </div>
+                    <div class="grid grid-cols-1 gap-2.5">
+                      ${sugs.map(s => {
+                        const meta = getPlannarTargetMeta(s.target);
+                        return `
+                          <div class="rounded-2xl border ${s.applied ? 'border-emerald-200/80 bg-emerald-50/20' : 'border-slate-200/80 bg-white'} p-4 card-shadow flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div class="min-w-0 space-y-1.5 flex-1">
+                              <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${meta.cls}">${escHomeHtml(meta.label)}</span>
+                                <span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium">${escHomeHtml(s.priority || 'Medium')}</span>
+                                ${s.startDate ? `<span class="text-[10px] text-slate-400 tabular-nums">${escHomeHtml(s.startDate)}${s.endDate && s.endDate !== s.startDate ? ` → ${escHomeHtml(s.endDate)}` : ''}</span>` : ''}
+                              </div>
+                              <div class="text-xs sm:text-sm font-semibold text-slate-900">${escHomeHtml(s.title)}</div>
+                              ${s.reason ? `<div class="text-[11px] text-slate-500">${escHomeHtml(s.reason)}</div>` : ''}
+                              ${s.body ? `<p class="text-[11px] text-slate-600 bg-[#fbfcfd] border border-slate-100 rounded-lg p-2.5 leading-relaxed line-clamp-3">${escHomeHtml(s.body)}</p>` : ''}
+                              ${Array.isArray(s.channels) && s.channels.length && typeof renderPlanChannelPills === 'function' ? `<div class="pt-0.5">${renderPlanChannelPills(s.channels, 5)}</div>` : ''}
+                            </div>
+                            <div class="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0">
+                              ${s.applied
+                                ? `<span class="h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold inline-flex items-center">✓ Added</span>
+                                   <button type="button" onclick="openPlannarTarget('${escHomeHtml(s.target)}')" class="text-[11px] font-medium text-indigo-600 hover:underline">Open →</button>`
+                                : `<button type="button" onclick="applyPlannarSuggestion('${escHomeHtml(m.id)}', '${escHomeHtml(s.id)}')" class="h-8 px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium whitespace-nowrap transition-colors">Add →</button>`}
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+
+      ${plannarBusy ? `
+        <div class="flex items-center gap-3 text-xs text-slate-500">
+          <div class="w-7 h-7 rounded-xl bg-indigo-50 border border-indigo-200/70 text-indigo-600 inline-flex items-center justify-center shrink-0">
+            <span class="w-3.5 h-3.5 border-2 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></span>
+          </div>
+          <span>Gemini is reading your document and mapping placements…</span>
+        </div>
+      ` : ''}
+      <div id="plannar-thread-end"></div>
+    </div>
+
+    <div class="sticky bottom-0 pt-3 pb-2 bg-[#f8f9fb]/95 backdrop-blur-xs">
+      ${renderPlannarComposerHtml(false)}
+    </div>
+  `;
+}
+
