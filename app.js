@@ -1039,7 +1039,7 @@ function cycleStatusFilter() {
 function setActiveNavHighlight(activeId) {
   currentNavId = activeId;
   const navAlign = sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5';
-  ['nav-home', 'nav-hub', 'nav-company', 'nav-marketing', 'nav-crm', 'nav-notes', 'nav-wishlist', 'nav-settings'].forEach(id => {
+  ['nav-home', 'nav-hub', 'nav-notes', 'nav-plannar', 'nav-wishlist', 'nav-settings'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     const isHidden = el.style.display === 'none';
@@ -1060,7 +1060,8 @@ function setActiveNavHighlight(activeId) {
 
 function hideAllViews() {
   if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
-  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-marketing-analysis', 'view-notes', 'view-plannar', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'plan-hub-bar', 'channels-hub-bar', 'analytics-hub-bar', 'pipeline-hub-bar', 'search-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
+  document.getElementById('gemini-fab-btn')?.classList.remove('opacity-0', 'pointer-events-none');
+  ['view-home', 'view-hub', 'view-app-group', 'view-company-profile', 'view-company-pricing', 'view-company-brand', 'view-company-icp', 'view-channels', 'view-budget', 'view-contacts', 'view-leads', 'view-intent', 'view-integrations', 'view-competitors', 'view-aeo-seo', 'view-seo-audit', 'view-traffic', 'view-clarity', 'view-calendar', 'view-timeline', 'view-events', 'view-social', 'view-marketing-analysis', 'view-notes', 'view-plannar', 'view-ux-improvements', 'view-marketing-reports', 'view-app-detail', 'view-wishlist', 'view-settings', 'view-generic-section', 'company-hub-bar', 'plan-hub-bar', 'channels-hub-bar', 'analytics-hub-bar', 'pipeline-hub-bar', 'web-hub-bar', 'global-year-bar'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
 }
@@ -4415,6 +4416,8 @@ function openApp(appId) {
     syncRouteUrl('/notes');
   } else if (appId === 'plannar') {
     navHighlightId = 'nav-plannar';
+    const fab = document.getElementById('gemini-fab-btn');
+    if (fab) { fab.classList.add('opacity-0', 'pointer-events-none'); }
     document.getElementById('view-plannar')?.classList.remove('hidden');
     if (typeof renderPlannarView === 'function') renderPlannarView();
     syncRouteUrl('/plannar');
@@ -32095,24 +32098,21 @@ function renderAnalyticsImportedFilesBar(entity, triggerFn, isCombined = false) 
   const files = getAnalyticsImportedFiles(entity);
   if (!files.length) return '';
   return `
-    <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">${files.length} file${files.length === 1 ? '' : 's'}</span>
-        ${files.map(f => {
-          const metaParts = [];
-          if (f.dailyCount) metaParts.push(`${f.dailyCount}d`);
-          if (f.secondaryCount) metaParts.push(`${f.secondaryCount} ${f.secondaryLabel || 'items'}`);
-          const tip = [f.name, metaParts.join(' · '), f.importedAt ? String(f.importedAt).slice(0, 10) : ''].filter(Boolean).join(' — ');
-          return `
-            <span title="${escHomeHtml(tip)}" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/70 text-[10px] font-medium max-w-[220px]">
-              <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-              <span class="truncate">${escHomeHtml(f.name)}</span>
-              ${metaParts.length ? `<span class="text-slate-400 tabular-nums shrink-0">${escHomeHtml(metaParts.join(' · '))}</span>` : ''}
-            </span>
-          `;
-        }).join('')}
-      </div>
-      <button type="button" onclick="${triggerFn}()" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap shrink-0 transition-colors">+ Add Files</button>
+    <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5 min-w-0">
+      <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">${files.length} file${files.length === 1 ? '' : 's'}</span>
+      ${files.map(f => {
+        const metaParts = [];
+        if (f.dailyCount) metaParts.push(`${f.dailyCount}d`);
+        if (f.secondaryCount) metaParts.push(`${f.secondaryCount} ${f.secondaryLabel || 'items'}`);
+        const tip = [f.name, metaParts.join(' · '), f.importedAt ? String(f.importedAt).slice(0, 10) : ''].filter(Boolean).join(' — ');
+        return `
+          <span title="${escHomeHtml(tip)}" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/70 text-[10px] font-medium max-w-[220px]">
+            <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span class="truncate">${escHomeHtml(f.name)}</span>
+            ${metaParts.length ? `<span class="text-slate-400 tabular-nums shrink-0">${escHomeHtml(metaParts.join(' · '))}</span>` : ''}
+          </span>
+        `;
+      }).join('')}
     </div>
   `;
 }
