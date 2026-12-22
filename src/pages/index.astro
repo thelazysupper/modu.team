@@ -521,79 +521,70 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       </section>
 
       <!-- UNIFIED COMPANY & STRATEGY HUB BAR -->
-      <div id="company-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="co-hub-tab-company-profile" onclick="switchCompanyHubTab('company-profile')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Profile</button>
-          <button type="button" id="co-hub-tab-company-pricing" onclick="switchCompanyHubTab('company-pricing')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Pricing &amp; Packages</button>
-          <button type="button" id="co-hub-tab-company-brand" onclick="switchCompanyHubTab('company-brand')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Brand Guide</button>
-          <button type="button" id="co-hub-tab-company-icp" onclick="switchCompanyHubTab('company-icp')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">ICP</button>
-          <button type="button" id="co-hub-tab-competitors" onclick="switchCompanyHubTab('competitors')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Competitors</button>
+      <div id="company-hub-bar" class="hidden max-w-6xl mx-auto mb-6 border-b border-slate-200/70">
+        <div class="flex max-w-full overflow-x-auto no-scrollbar items-center gap-5">
+          <button type="button" id="co-hub-tab-company-profile" onclick="switchCompanyHubTab('company-profile')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-slate-900 text-slate-900">Profile</button>
+          <button type="button" id="co-hub-tab-company-pricing" onclick="switchCompanyHubTab('company-pricing')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Pricing &amp; Packages</button>
+          <button type="button" id="co-hub-tab-company-brand" onclick="switchCompanyHubTab('company-brand')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Brand Guide</button>
+          <button type="button" id="co-hub-tab-company-icp" onclick="switchCompanyHubTab('company-icp')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">ICP</button>
+          <button type="button" id="co-hub-tab-competitors" onclick="switchCompanyHubTab('competitors')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Competitors</button>
         </div>
       </div>
 
       <!-- UNIFIED MARKETING PLAN HUB BAR -->
-      <div id="plan-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="mp-hub-tab-calendar" onclick="switchPlanHubTab('calendar')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Calendar</button>
-          <button type="button" id="mp-hub-tab-timeline" onclick="switchPlanHubTab('timeline')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Timeline</button>
-          <button type="button" id="mp-hub-tab-events" onclick="switchPlanHubTab('events')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Events</button>
+      <div id="plan-hub-bar" class="hidden max-w-6xl mx-auto mb-6 border-b border-slate-200/70">
+        <div class="flex max-w-full overflow-x-auto no-scrollbar items-center gap-5">
+          <button type="button" id="mp-hub-tab-calendar" onclick="switchPlanHubTab('calendar')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-slate-900 text-slate-900">Calendar</button>
+          <button type="button" id="mp-hub-tab-timeline" onclick="switchPlanHubTab('timeline')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Timeline</button>
+          <button type="button" id="mp-hub-tab-events" onclick="switchPlanHubTab('events')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Events</button>
         </div>
       </div>
 
       <!-- UNIFIED CHANNELS & BUDGET HUB BAR -->
-      <div id="channels-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Channels</button>
-          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Budget</button>
+      <div id="channels-hub-bar" class="hidden max-w-6xl mx-auto mb-6 border-b border-slate-200/70">
+        <div class="flex max-w-full overflow-x-auto no-scrollbar items-center gap-5">
+          <button type="button" id="ch-hub-tab-channels" onclick="switchChannelsHubTab('channels')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-slate-900 text-slate-900">Channels</button>
+          <button type="button" id="ch-hub-tab-budget" onclick="switchChannelsHubTab('budget')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Budget</button>
         </div>
       </div>
 
       <!-- UNIFIED ANALYTICS & REPORTS HUB BAR -->
-      <div id="analytics-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="an-hub-tab-marketing-analysis" onclick="switchAnalyticsHubTab('marketing-analysis')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Paid Ads</button>
-          <button type="button" id="an-hub-tab-social" onclick="switchAnalyticsHubTab('social')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Social</button>
-          <button type="button" id="an-hub-tab-marketing-reports" onclick="switchAnalyticsHubTab('marketing-reports')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Channel KPIs</button>
+      <div id="analytics-hub-bar" class="hidden max-w-6xl mx-auto mb-6 border-b border-slate-200/70">
+        <div class="flex max-w-full overflow-x-auto no-scrollbar items-center gap-5">
+          <button type="button" id="an-hub-tab-marketing-analysis" onclick="switchAnalyticsHubTab('marketing-analysis')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-slate-900 text-slate-900">Paid Ads</button>
+          <button type="button" id="an-hub-tab-social" onclick="switchAnalyticsHubTab('social')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Social</button>
+          <button type="button" id="an-hub-tab-marketing-reports" onclick="switchAnalyticsHubTab('marketing-reports')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Channel KPIs</button>
         </div>
       </div>
 
       <!-- UNIFIED CRM & PIPELINE HUB BAR -->
-      <div id="pipeline-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="pl-hub-tab-leads" onclick="switchPipelineHubTab('leads')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Leads</button>
-          <button type="button" id="pl-hub-tab-intent" onclick="switchPipelineHubTab('intent')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Buyer Intent</button>
-          <button type="button" id="pl-hub-tab-contacts" onclick="switchPipelineHubTab('contacts')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Contacts</button>
-          <button type="button" id="pl-hub-tab-integrations" onclick="switchPipelineHubTab('integrations')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Integrations</button>
+      <div id="pipeline-hub-bar" class="hidden max-w-6xl mx-auto mb-6 border-b border-slate-200/70">
+        <div class="flex max-w-full overflow-x-auto no-scrollbar items-center gap-5">
+          <button type="button" id="pl-hub-tab-leads" onclick="switchPipelineHubTab('leads')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-slate-900 text-slate-900">Leads</button>
+          <button type="button" id="pl-hub-tab-intent" onclick="switchPipelineHubTab('intent')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Buyer Intent</button>
+          <button type="button" id="pl-hub-tab-contacts" onclick="switchPipelineHubTab('contacts')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Contacts</button>
+          <button type="button" id="pl-hub-tab-integrations" onclick="switchPipelineHubTab('integrations')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Integrations</button>
         </div>
       </div>
 
       <!-- UNIFIED WEBSITE & SEARCH HUB BAR -->
-      <div id="web-hub-bar" class="hidden max-w-6xl mx-auto mb-5 flex items-center justify-between gap-3">
-        <div class="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-200/60 border border-slate-200/70">
-          <button type="button" id="wb-hub-tab-traffic" onclick="switchWebHubTab('traffic')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs">Traffic</button>
-          <button type="button" id="wb-hub-tab-clarity" onclick="switchWebHubTab('clarity')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">Clarity</button>
-          <button type="button" id="wb-hub-tab-ux-improvements" onclick="switchWebHubTab('ux-improvements')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">UX</button>
-          <button type="button" id="wb-hub-tab-seo-audit" onclick="switchWebHubTab('seo-audit')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">SEO</button>
-          <button type="button" id="wb-hub-tab-aeo-seo" onclick="switchWebHubTab('aeo-seo')" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900">AEO</button>
+      <div id="web-hub-bar" class="hidden max-w-6xl mx-auto mb-6 border-b border-slate-200/70">
+        <div class="flex max-w-full overflow-x-auto no-scrollbar items-center gap-5">
+          <button type="button" id="wb-hub-tab-traffic" onclick="switchWebHubTab('traffic')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-slate-900 text-slate-900">Traffic</button>
+          <button type="button" id="wb-hub-tab-clarity" onclick="switchWebHubTab('clarity')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">Clarity</button>
+          <button type="button" id="wb-hub-tab-ux-improvements" onclick="switchWebHubTab('ux-improvements')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">UX</button>
+          <button type="button" id="wb-hub-tab-seo-audit" onclick="switchWebHubTab('seo-audit')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">SEO</button>
+          <button type="button" id="wb-hub-tab-aeo-seo" onclick="switchWebHubTab('aeo-seo')" class="whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900">AEO</button>
         </div>
       </div>
 
       <!-- VIEW 2: CHANNELS APP -->
       <section id="view-channels" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-            <span class="text-slate-300">/</span>
-            <button onclick="closeChannelDetail()" class="font-semibold text-slate-900 hover:underline underline-offset-2">Channels</button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Channels</h1>
             <span id="ch-crumb-sep" class="hidden text-slate-300">/</span>
-            <span id="ch-crumb-name" class="hidden font-semibold text-slate-900"></span>
+            <span id="ch-crumb-name" class="hidden text-sm font-medium text-slate-500"></span>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -1560,18 +1551,11 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW 2C: CONTACTS APP -->
       <section id="view-contacts" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="selectContactGroup(null)" class="font-semibold text-slate-900 hover:underline underline-offset-2">Contacts</button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Contacts</h1>
             <span id="contacts-crumb-sep" class="hidden text-slate-300">/</span>
-            <span id="contacts-crumb-group" class="hidden font-semibold text-slate-900"></span>
+            <span id="contacts-crumb-group" class="hidden text-sm font-medium text-slate-500"></span>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -1802,17 +1786,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW 2D: LEADS APP -->
       <section id="view-leads" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Leads</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Leads</h1>
 
           <div class="flex flex-wrap items-center gap-2">
             <button
@@ -1845,7 +1820,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-xl font-bold tracking-tight text-slate-900">Leads</h2>
+          <h2 class="hidden">Leads</h2>
           <div class="flex items-center gap-2">
             <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
               <button type="button" id="leads-view-board-btn" onclick="setLeadsViewMode('board')" title="Kanban Board" class="h-7 px-2.5 rounded-md text-xs font-medium bg-[#0f172a] text-white inline-flex items-center gap-1.5 transition-colors">
@@ -2097,19 +2072,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       <!-- VIEW 5: COMPETITORS APP -->
       <section id="view-competitors" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div id="competitors-overview-wrap" class="space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Competitors</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Competitors</h1>
 
           <div class="flex flex-wrap items-center gap-2">
             <button
@@ -2665,17 +2629,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW 7: AEO APP -->
       <section id="view-aeo-seo" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">AEO</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">AEO</h1>
 
           <div class="flex flex-wrap items-center gap-2">
             <button
@@ -3014,7 +2969,7 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: TRAFFIC -->
       <section id="view-traffic" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="flex items-center gap-3 flex-wrap">
             <div>
               <div class="flex items-center gap-2.5">
@@ -3318,15 +3273,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW 2I2: BUYER INTENT APP -->
       <section id="view-intent" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Buyer Intent</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Buyer Intent</h1>
           <div id="intent-header-actions" class="flex flex-wrap items-center gap-2"></div>
         </div>
         <div id="intent-body" class="space-y-6"></div>
@@ -3334,15 +3282,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW 2J: CLARITY & HEATMAPS APP -->
       <section id="view-clarity" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Clarity &amp; Heatmaps</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Clarity</h1>
 
           <div class="flex flex-wrap items-center gap-2">
             <select id="clarity-domain-select" onchange="setClarityDomain(this.value)" class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800"></select>
@@ -3720,19 +3661,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: SOCIAL (MARKETING) -->
       <section id="view-social" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Social</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Social</h1>
 
           <div class="flex flex-wrap items-center gap-2">
             <input
@@ -3779,19 +3709,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: MARKETING ANALYSIS (MARKETING) -->
       <section id="view-marketing-analysis" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Paid Ads</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Paid Ads</h1>
 
           <div class="flex flex-wrap items-center gap-2">
             <input
@@ -3839,17 +3758,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       <!-- VIEW: NOTES -->
       <section id="view-notes" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div id="notes-overview-wrap" class="space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-            <div class="flex items-center gap-2 text-xs">
-              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                </svg>
-                <span>Apps</span>
-              </button>
-              <span class="text-slate-300">/</span>
-              <span class="font-semibold text-slate-900">Notes</span>
-            </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Notes</h1>
 
             <div class="flex flex-wrap items-center gap-2">
               <div class="relative">
@@ -3942,19 +3852,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
       <!-- VIEW: UX & INTERFACE IMPROVEMENTS -->
       <section id="view-ux-improvements" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
         <div id="ux-overview-wrap" class="space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-            <div class="flex items-center gap-2 text-xs">
-              <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                </svg>
-                <span>Apps</span>
-              </button>
-              <span class="text-slate-300">/</span>
-              <button onclick="openAppGroup(3)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Web &amp; Behavior</button>
-              <span class="text-slate-300">/</span>
-              <span class="font-semibold text-slate-900">UX &amp; Interface Improvements</span>
-            </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">UX</h1>
 
             <div class="flex flex-wrap items-center gap-2">
               <div class="relative">
@@ -4017,17 +3916,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: COMPANY PROFILE -->
       <section id="view-company-profile" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Company Profile</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Profile</h1>
           <div class="flex items-center gap-2">
             <button type="button" onclick="openCompanyEditModal('profile')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
@@ -4040,17 +3930,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: COMPANY PRICING & PACKAGES -->
       <section id="view-company-pricing" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Pricing &amp; Packages</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Pricing &amp; Packages</h1>
           <div class="flex items-center gap-2">
             <button type="button" onclick="openPackageModal('company')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium">+ Add Package</button>
           </div>
@@ -4060,17 +3941,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: COMPANY BRAND GUIDE -->
       <section id="view-company-brand" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Brand Guide</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Brand Guide</h1>
           <div class="flex items-center gap-2">
             <button type="button" onclick="openCompanyEditModal('brand')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
@@ -4083,17 +3955,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: COMPANY ICP & AUDIENCE -->
       <section id="view-company-icp" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(4)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Company</button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Target Audience &amp; ICP</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">ICP</h1>
           <div class="flex items-center gap-2">
             <button type="button" onclick="openCompanyEditModal('icp')" class="h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
@@ -4106,17 +3969,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: INTEGRATIONS -->
       <section id="view-integrations" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Integrations</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Integrations</h1>
 
           <div class="flex flex-wrap items-center gap-2">
             <button
@@ -4235,20 +4089,11 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW: MARKETING REPORTS -->
       <section id="view-marketing-reports" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <button onclick="openAppGroup(1)" class="text-slate-500 hover:text-slate-900 font-medium transition-colors">Marketing</button>
-            <span class="text-slate-300">/</span>
-            <button onclick="closeReportChannelDetail()" class="font-semibold text-slate-900 hover:underline underline-offset-2">Reports &amp; KPIs</button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Channel KPIs</h1>
             <span id="mr-crumb-sep" class="hidden text-slate-300">/</span>
-            <span id="mr-crumb-channel" class="hidden font-semibold text-slate-900"></span>
+            <span id="mr-crumb-channel" class="hidden text-sm font-medium text-slate-500"></span>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -4465,17 +4310,8 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
 
       <!-- VIEW 3J: WISHLIST -->
       <section id="view-wishlist" class="hidden max-w-6xl mx-auto space-y-6 animate-fade">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="openHub()" class="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-              </svg>
-              <span>Apps</span>
-            </button>
-            <span class="text-slate-300">/</span>
-            <span class="font-semibold text-slate-900">Wishlist</span>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Wishlist</h1>
 
           <button
             onclick="toggleWishlistForm(true)"

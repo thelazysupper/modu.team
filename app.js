@@ -4125,8 +4125,8 @@ function syncHubBarTabs(barId, prefix, tabs, activeTab) {
     const btn = document.getElementById(`${prefix}${t}`);
     if (btn) {
       btn.className = t === activeTab
-        ? 'whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-white text-slate-900 shadow-xs'
-        : 'whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-500 hover:text-slate-900';
+        ? 'whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-slate-900 text-slate-900'
+        : 'whitespace-nowrap shrink-0 pb-2.5 -mb-px border-b-2 text-xs font-medium transition-colors border-transparent text-slate-500 hover:text-slate-900';
     }
   });
 }
