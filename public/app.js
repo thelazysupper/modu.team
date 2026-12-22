@@ -3474,7 +3474,8 @@ function saveKwcKeyword() {
   toggleKwcAddForm(false);
   persistKwcLocal();
   renderKeywordCatcher();
-  if (typeof showToast === 'function') showToast(`Saved "${keyword}" — scanning bxlogistics.no...`, 'success');
+  const activeKwcDom = (document.getElementById('kwc-domain-input')?.value || workspaceSettings?.website || 'your site').trim();
+  if (typeof showToast === 'function') showToast(`Saved "${keyword}" — scanning ${activeKwcDom}...`, 'success');
   scanKwcKeywords([newId]);
 }
 
@@ -3728,7 +3729,7 @@ function openKwcInsightModal(id) {
       <div class="p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4 flex-wrap" style="background:${scoreBg};">
         <div class="flex-1 min-w-[200px]">
           <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Website Presentation Score</div>
-          <div class="text-xs text-slate-600 mt-1">Measures how prominently this keyword is presented on bxlogistics.no (URL, Title, H1, Meta, Body &amp; Rank).</div>
+          <div class="text-xs text-slate-600 mt-1">Measures how prominently this keyword is presented on ${escHomeHtml((document.getElementById('kwc-domain-input')?.value || workspaceSettings?.website || 'your site').trim())} (URL, Title, H1, Meta, Body &amp; Rank).</div>
           <div class="mt-2.5 h-2 bg-slate-200 rounded-full overflow-hidden">
             <div class="h-full rounded-full transition-all" style="width:${score !== null ? Math.max(0, Math.min(100, score)) : 0}%;background:${scoreColor};"></div>
           </div>
@@ -3740,7 +3741,7 @@ function openKwcInsightModal(id) {
       </div>
 
       ${item.usUrl ? `<div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-        <div class="text-[11px] font-bold uppercase text-slate-500">Matched Page on bxlogistics.no ${item.usRank ? `(Rank #${item.usRank})` : ''}</div>
+        <div class="text-[11px] font-bold uppercase text-slate-500">Matched Page on ${escHomeHtml((document.getElementById('kwc-domain-input')?.value || workspaceSettings?.website || 'your site').trim())} ${item.usRank ? `(Rank #${item.usRank})` : ''}</div>
         <a href="${escHomeHtml(item.usUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:underline break-all">${escHomeHtml(item.usUrl)}</a>
         ${sig.pageTitle ? `<div class="text-xs text-slate-800 pt-1"><strong>Title:</strong> ${escHomeHtml(sig.pageTitle)}</div>` : ''}
         ${sig.pageH1 ? `<div class="text-xs text-slate-800"><strong>H1:</strong> ${escHomeHtml(sig.pageH1)}</div>` : ''}
@@ -22227,13 +22228,15 @@ function renderQuickJumpResults(query = '') {
   const q = String(query || '').trim().toLowerCase();
   const items = [
     { label: 'Home', sub: 'Workspace overview', action: () => openHome() },
-    { label: 'Apps Hub', sub: 'All workspace apps', action: () => openHub() },
-    { label: '+ Plan Campaign, Event or Content', sub: 'Quick Action · Calendar', action: () => openCalendarEventModal() },
+    { label: '✦ Plannar — AI Document Planner', sub: 'Quick Action · Upload doc & plan', action: () => openApp('plannar') },
+    { label: '+ Plan Campaign, Event or Content', sub: 'Quick Action · Marketing Plan', action: () => openCalendarEventModal() },
     { label: '+ New Note', sub: 'Quick Action · Notes', action: () => { openApp('notes'); if (typeof createNewNote === 'function') createNewNote(); } },
+    { label: 'SEO Dictionary & FAQ', sub: 'SEO · Ordbok & FAQ sync', action: () => { openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('dictionary'); } },
     { label: 'Export Budget PDF', sub: 'Share · Budget Planner', action: () => { openApp('budget'); if (typeof previewBudgetPdf === 'function') previewBudgetPdf(); } },
     { label: 'Export Marketing Plan PDF', sub: 'Share · Calendar & Timeline', action: () => { if (typeof exportMarketingPlanPdf === 'function') exportMarketingPlanPdf(); } },
     { label: 'Export Social Report PDF', sub: 'Share · Social Analytics', action: () => { if (typeof exportSocialPdfReport === 'function') exportSocialPdfReport(); } },
-    { label: 'Export Marketing Analysis PDF', sub: 'Share · Marketing Analysis', action: () => { if (typeof exportMarketingAnalysisPdf === 'function') exportMarketingAnalysisPdf(); } },
+    { label: 'Export Paid Ads PDF', sub: 'Share · Paid Ads Analytics', action: () => { if (typeof exportMarketingAnalysisPdf === 'function') exportMarketingAnalysisPdf(); } },
+    { label: 'Apps Hub', sub: 'All workspace apps', action: () => openHub() },
     ...apps.filter(a => a.status === 'Active').map(a => {
       const parent = a.parentAppId ? apps.find(p => p.id === a.parentAppId) : null;
       return {
@@ -22257,7 +22260,7 @@ function renderQuickJumpResults(query = '') {
     return;
   }
   window.__quickJumpActions = items;
-  list.innerHTML = items.slice(0, 10).map((it, i) => `
+  list.innerHTML = items.slice(0, 14).map((it, i) => `
     <button type="button" onclick="window.__quickJumpActions[${i}]?.action(); toggleQuickJump(false)" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 transition-colors">
       <span class="text-xs font-medium text-slate-900">${it.label}</span>
       <span class="text-[10px] text-slate-400">${it.sub}</span>
@@ -22271,6 +22274,7 @@ document.addEventListener('keydown', e => {
     toggleQuickJump();
   } else if (e.key === 'Escape') {
     toggleQuickJump(false);
+    if (typeof closeCalendarEventModal === 'function') closeCalendarEventModal();
     if (typeof toggleTrafficInstallPanel === 'function') toggleTrafficInstallPanel(false);
     if (typeof closeExportPdfModal === 'function') closeExportPdfModal();
   }
@@ -35184,7 +35188,7 @@ function renderMarketingAnalysisView() {
   const accountTabsHtml = `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="space-y-1">
-        <h2 class="text-xl font-bold tracking-tight text-slate-900">Marketing Analysis</h2>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900">Paid Ads Analytics</h2>
         <p class="text-xs text-slate-500">Upload ad exports from Google Ads, Meta Ads, LinkedIn Ads, or TikTok Ads to visualize spend, clicks, conversions, and ROI.</p>
       </div>
 
@@ -37191,7 +37195,7 @@ function renderPlannarView() {
       <div id="plannar-thread-end"></div>
     </div>
 
-    <div class="sticky bottom-0 pt-3 pb-2 bg-[#f8f9fb]/95 backdrop-blur-xs">
+    <div class="sticky bottom-0 pt-3 pb-3 border-t border-slate-200/70 bg-[#f8f9fb]/95 backdrop-blur-xs">
       ${renderPlannarComposerHtml(false)}
     </div>
   `;
