@@ -25603,6 +25603,10 @@ function openCalendarEventModal(editId = null, presetDate = null, presetHour = n
 
   document.getElementById('cal-input-start-date').value = item ? (item.startDate || defaultDate) : defaultDate;
   document.getElementById('cal-input-end-date').value = item ? (item.endDate || item.startDate || defaultDate) : defaultDate;
+  const recEl = document.getElementById('cal-input-recurrence');
+  if (recEl) {
+    recEl.value = item ? getEffectiveCalendarRecurrence(item) : 'none';
+  }
   const allDay = item ? !!item.allDay : (presetHour === null);
   document.getElementById('cal-input-all-day').checked = allDay;
   const startHr = presetHour !== null ? `${String(presetHour).padStart(2, '0')}:00` : (item?.startTime || '09:00');
@@ -25647,6 +25651,7 @@ function saveCalendarEventFromModal() {
   const startDate = document.getElementById('cal-input-start-date')?.value || calFormatDateIso(new Date());
   const rawEnd = document.getElementById('cal-input-end-date')?.value || startDate;
   const endDate = rawEnd < startDate ? startDate : rawEnd;
+  const recurrence = document.getElementById('cal-input-recurrence')?.value || 'none';
   const allDay = !!document.getElementById('cal-input-all-day')?.checked;
   const startTime = document.getElementById('cal-input-start-time')?.value || '09:00';
   const endTime = document.getElementById('cal-input-end-time')?.value || '10:00';
@@ -25656,7 +25661,7 @@ function saveCalendarEventFromModal() {
   if (editId) {
     const existing = calendarEventsState.items.find(ev => String(ev.id) === String(editId));
     if (existing) {
-      Object.assign(existing, { title, category, status, channels, channel, startDate, endDate, allDay, startTime, endTime, notes });
+      Object.assign(existing, { title, category, status, channels, channel, startDate, endDate, recurrence, allDay, startTime, endTime, notes });
     }
   } else {
     calendarEventsState.items.push({
@@ -25668,6 +25673,7 @@ function saveCalendarEventFromModal() {
       channel,
       startDate,
       endDate,
+      recurrence,
       allDay,
       startTime,
       endTime,
@@ -25713,12 +25719,83 @@ function getFilteredCalendarEvents() {
   });
 }
 
+function getCalendarRecurrenceLabel(rec) {
+  switch (rec) {
+    case 'weekly': return 'Weekly';
+    case 'biweekly': return 'Every 2 weeks';
+    case 'twice_monthly': return 'Twice a month';
+    case 'monthly': return 'Monthly';
+    case 'quarterly': return 'Quarterly';
+    default: return '';
+  }
+}
+
+function getEffectiveCalendarRecurrence(ev) {
+  if (!ev) return 'none';
+  const explicit = String(ev.recurrence || '').trim();
+  if (['weekly', 'biweekly', 'twice_monthly', 'monthly', 'quarterly'].includes(explicit)) return explicit;
+  if (explicit === 'none') return 'none';
+
+  // Auto-guard legacy/existing wide-span recurring series so they never flood every day
+  const s = ev.startDate || '';
+  const e = ev.endDate || s;
+  if (!s || !e || s === e) return 'none';
+  const sd = new Date(`${s}T00:00:00Z`).getTime();
+  const ed = new Date(`${e}T00:00:00Z`).getTime();
+  const spanDays = Math.round((ed - sd) / 86400000);
+  if (spanDays <= 14) return 'none';
+
+  const txt = `${ev.title || ''} ${ev.notes || ''}`.toLowerCase();
+  if (/(\b2\s*(?:x|ganger|times)\b|to ganger|twice\s*(?:a|per)\s*month|2\/mnd|2\/mo|twice[_ -]monthly)/i.test(txt)) return 'twice_monthly';
+  if (/(annenhver uke|every\s*2\s*weeks?|every other week|bi[- ]?weekly|fortnightly)/i.test(txt)) return 'biweekly';
+  if (/(hver uke|ukentlig|\bweekly\b|1\s*x\/?(?:uke|wk)|once a week)/i.test(txt)) return 'weekly';
+  if (/(hvert kvartal|kvartalsvis|\bquarterly\b)/i.test(txt)) return 'quarterly';
+  if (/(hver m(?:å|a)ned|m(?:å|a)nedlig|\bmonthly\b|1\s*x\/?(?:mnd|mo)|once a month)/i.test(txt)) return 'monthly';
+  if (/(fast serie|recurring series|ongoing series)/i.test(txt)) return 'twice_monthly';
+  return 'none';
+}
+
+function doesCalendarEventOccurOnDate(ev, dateIso) {
+  const s = ev?.startDate || '';
+  if (!s || !dateIso) return false;
+  const e = ev.endDate || s;
+  if (dateIso < s || dateIso > e) return false;
+
+  const rec = getEffectiveCalendarRecurrence(ev);
+  if (rec === 'none') return true;
+
+  const sd = new Date(`${s}T00:00:00Z`);
+  const cd = new Date(`${dateIso}T00:00:00Z`);
+  const diffDays = Math.round((cd.getTime() - sd.getTime()) / 86400000);
+  if (diffDays < 0) return false;
+  if (diffDays === 0) return true;
+
+  if (rec === 'weekly') return diffDays % 7 === 0;
+  if (rec === 'biweekly') return diffDays % 14 === 0;
+
+  const startDay = sd.getUTCDate();
+  const curYear = cd.getUTCFullYear();
+  const curMonth = cd.getUTCMonth();
+  const daysInCurMonth = new Date(Date.UTC(curYear, curMonth + 1, 0)).getUTCDate();
+  const curDay = cd.getUTCDate();
+  const firstSlot = Math.min(startDay, daysInCurMonth);
+
+  if (rec === 'twice_monthly') {
+    const secondSlot = startDay <= 14 ? Math.min(startDay + 14, daysInCurMonth) : Math.max(1, startDay - 14);
+    return curDay === firstSlot || curDay === secondSlot;
+  }
+  if (rec === 'monthly') {
+    return curDay === firstSlot;
+  }
+  if (rec === 'quarterly') {
+    const monthDiff = (curYear - sd.getUTCFullYear()) * 12 + (curMonth - sd.getUTCMonth());
+    return monthDiff >= 0 && monthDiff % 3 === 0 && curDay === firstSlot;
+  }
+  return true;
+}
+
 function getCalendarEventsOnDate(events, dateIso) {
-  return events.filter(ev => {
-    const s = ev.startDate || '';
-    const e = ev.endDate || s;
-    return s && dateIso >= s && dateIso <= e;
-  }).sort((a, b) => {
+  return events.filter(ev => doesCalendarEventOccurOnDate(ev, dateIso)).sort((a, b) => {
     if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
     return String(a.startTime || '').localeCompare(String(b.startTime || ''));
   });
@@ -36817,6 +36894,7 @@ function applyPlannarSuggestion(msgId, sugId, silent = false) {
         channel: chs.join(', '),
         startDate: sug.startDate || today,
         endDate: sug.endDate || sug.startDate || today,
+        recurrence: sug.recurrence || 'none',
         allDay: true,
         startTime: '09:00',
         endTime: '17:00',
@@ -37077,6 +37155,7 @@ function renderPlannarView() {
                                 <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${meta.cls}">${escHomeHtml(meta.label)}</span>
                                 <span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium">${escHomeHtml(s.priority || 'Medium')}</span>
                                 ${s.startDate ? `<span class="text-[10px] text-slate-400 tabular-nums">${escHomeHtml(s.startDate)}${s.endDate && s.endDate !== s.startDate ? ` → ${escHomeHtml(s.endDate)}` : ''}</span>` : ''}
+                                ${s.recurrence && s.recurrence !== 'none' && typeof getCalendarRecurrenceLabel === 'function' ? `<span class="px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200 text-[10px] font-medium">↻ ${escHomeHtml(getCalendarRecurrenceLabel(s.recurrence))}</span>` : ''}
                               </div>
                               <div class="text-xs sm:text-sm font-semibold text-slate-900">${escHomeHtml(s.title)}</div>
                               ${s.reason ? `<div class="text-[11px] text-slate-500">${escHomeHtml(s.reason)}</div>` : ''}

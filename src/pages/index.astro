@@ -5372,6 +5372,17 @@ const supabaseConfigScript = `window.__MODU_SUPABASE__ = ${JSON.stringify({ url:
             <label class="block text-[11px] font-medium text-slate-600 mb-1">End Date</label>
             <input id="cal-input-end-date" type="date" class="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400" />
           </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Repeat <span class="text-slate-400 font-normal">(for recurring series between Start and End Date)</span></label>
+            <select id="cal-input-recurrence" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+              <option value="none">Does not repeat (every day in range)</option>
+              <option value="weekly">Weekly (every 7 days)</option>
+              <option value="biweekly">Every 2 weeks</option>
+              <option value="twice_monthly">Twice a month</option>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+            </select>
+          </div>
           <div class="sm:col-span-2 flex items-center justify-between gap-3 pt-1">
             <label class="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer">
               <input id="cal-input-all-day" type="checkbox" onchange="toggleCalendarTimeInputs()" class="rounded border-slate-300 text-slate-900 focus:ring-0" />

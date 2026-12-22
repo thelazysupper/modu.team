@@ -58,6 +58,33 @@ const TARGET_LABELS = {
   ux: 'UX & Web'
 };
 
+const VALID_RECURRENCES = new Set([
+  'none',
+  'weekly',
+  'biweekly',
+  'twice_monthly',
+  'monthly',
+  'quarterly'
+]);
+
+function detectRecurrenceFromText(text) {
+  const t = String(text || '').toLowerCase();
+  if (/(\b2\s*(?:x|ganger|times)\b|to ganger|twice\s*(?:a|per)\s*month|2\/mnd|2\/mo|twice[_ -]monthly)/i.test(t)) return 'twice_monthly';
+  if (/(annenhver uke|every\s*2\s*weeks?|every other week|bi[- ]?weekly|fortnightly)/i.test(t)) return 'biweekly';
+  if (/(hver uke|ukentlig|\bweekly\b|1\s*x\/?(?:uke|wk)|once a week)/i.test(t)) return 'weekly';
+  if (/(hvert kvartal|kvartalsvis|\bquarterly\b)/i.test(t)) return 'quarterly';
+  if (/(hver m(?:å|a)ned|m(?:å|a)nedlig|\bmonthly\b|1\s*x\/?(?:mnd|mo)|once a month)/i.test(t)) return 'monthly';
+  if (/(fast serie|recurring series|ongoing series)/i.test(t)) return 'twice_monthly';
+  return 'none';
+}
+
+function getDateSpanDays(startIso, endIso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso) || !/^\d{4}-\d{2}-\d{2}$/.test(endIso)) return 0;
+  const s = new Date(`${startIso}T00:00:00Z`).getTime();
+  const e = new Date(`${endIso}T00:00:00Z`).getTime();
+  return Math.round((e - s) / 86400000);
+}
+
 function sanitizeSuggestions(rawList) {
   if (!Array.isArray(rawList)) return [];
   return rawList
@@ -68,18 +95,31 @@ function sanitizeSuggestions(rawList) {
       const channels = Array.isArray(s?.channels)
         ? s.channels.map(c => String(c || '').trim()).filter(Boolean).slice(0, 6)
         : [];
+      const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(s?.startDate || '')) ? String(s.startDate) : '';
+      const endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(s?.endDate || '')) ? String(s.endDate) : '';
+      const body = String(s?.body || s?.content || '').trim();
+      const reason = String(s?.reason || '').trim();
+      let recurrence = VALID_RECURRENCES.has(String(s?.recurrence || '').trim())
+        ? String(s.recurrence).trim()
+        : 'none';
+      const category = ['Campaign', 'Event', 'Content'].includes(s?.category) ? s.category : 'Content';
+      if (target === 'calendar' && recurrence === 'none' && getDateSpanDays(startDate, endDate) > 14) {
+        const inferred = detectRecurrenceFromText(`${title} ${body} ${reason}`);
+        if (inferred !== 'none') recurrence = inferred;
+      }
       return {
         id: `pl_sug_${Date.now()}_${idx}`,
         target,
         targetLabel: TARGET_LABELS[target] || 'Notes',
         title,
-        category: ['Campaign', 'Event', 'Content'].includes(s?.category) ? s.category : 'Content',
+        category,
         channels,
         status: ['Idea', 'Planned', 'Scheduled', 'In Progress'].includes(s?.status) ? s.status : 'Planned',
-        startDate: /^\d{4}-\d{2}-\d{2}$/.test(String(s?.startDate || '')) ? String(s.startDate) : '',
-        endDate: /^\d{4}-\d{2}-\d{2}$/.test(String(s?.endDate || '')) ? String(s.endDate) : '',
-        body: String(s?.body || s?.content || '').trim(),
-        reason: String(s?.reason || '').trim(),
+        startDate,
+        endDate,
+        recurrence,
+        body,
+        reason,
         priority: ['High', 'Medium', 'Quick Win'].includes(s?.priority) ? s.priority : 'Medium',
         location: String(s?.location || '').trim(),
         keywordCategory: String(s?.keywordCategory || s?.topic || 'Content Plan').trim(),
@@ -142,7 +182,8 @@ Today's date is ${todayIso}.
 Your job: Read the user's uploaded document(s) and/or message, understand what matters, and recommend concrete places across the system where content should be added.
 
 Available destination targets (use exact "target" values):
-- "calendar": Marketing Plan (Campaign, Event, or Content item with optional multiple "channels", "status": "Idea"|"Planned"|"Scheduled"|"In Progress", "startDate" & "endDate" as YYYY-MM-DD, and "body" notes).
+- "calendar": Marketing Plan (Campaign, Event, or Content item with optional multiple "channels", "status": "Idea"|"Planned"|"Scheduled"|"In Progress", "startDate" & "endDate" as YYYY-MM-DD, optional "recurrence": "none"|"weekly"|"biweekly"|"twice_monthly"|"monthly"|"quarterly", and "body" notes).
+  IMPORTANT CALENDAR RULE: For recurring series (e.g. "2 times a month", "twice monthly", "fast serie", "weekly", "every 2 weeks", "monthly"), ALWAYS set "recurrence" ("twice_monthly", "biweekly", "weekly", "monthly", or "quarterly") so it appears only on its scheduled cadence — NEVER treat a recurring series as an everyday block. Use "recurrence": "none" with startDate !== endDate only for genuine multi-day campaigns or conferences.
 - "notes": Notes document (meeting brief, strategy memo, content draft, launch checklist — include a well-structured markdown/plain-text "body").
 - "keyword": SEO Keyword Catcher (target keyword phrase as "title", "keywordCategory", "contentType": "Artikkel"|"FAQ"|"Ordbok").
 - "dictionary_kw": SEO Dictionary / Ordbok glossary term ("title" = term, "body" = concise definition idea).
@@ -169,6 +210,7 @@ Respond ONLY with valid JSON (no markdown commentary outside JSON) in this exact
       "status": "Planned",
       "startDate": "YYYY-MM-DD or empty string",
       "endDate": "YYYY-MM-DD or empty string",
+      "recurrence": "none | weekly | biweekly | twice_monthly | monthly | quarterly",
       "body": "Ready-to-use content, brief, definition, or answer",
       "reason": "One short sentence explaining why this fits here",
       "priority": "High | Medium | Quick Win",
