@@ -858,7 +858,6 @@ function renderSidebarApps() {
         <div class="w-full flex items-center justify-between px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 transition-colors">
           <button onclick="openAppGroup(${grp.id})" class="truncate text-left flex-1">${grp.name}</button>
           <button onclick="toggleAppGroupCollapse(${grp.id})" aria-label="Toggle ${grp.name}" class="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0 pl-1">
-            <span class="tabular-nums">${grpApps.length}</span>
             <svg class="w-3 h-3 transition-transform ${grp.collapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
             </svg>
@@ -2735,52 +2734,37 @@ function renderHomeOverview() {
   root.innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div onclick="openApp('traffic')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Traffic (30d)</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${trafficRec?.hasEvents ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${trafficRec?.hasEvents ? 'Live' : 'Tracker'}</span>
-        </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${visitsVal}</div>
-        <div class="text-[11px] text-slate-400 mt-1.5 truncate">${uniqueVal} · ${escHomeHtml(dom)}</div>
+        <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Traffic (30d)</span>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${visitsVal}</div>
+        <div class="text-[11px] text-slate-400 mt-1 truncate">${uniqueVal} · ${escHomeHtml(dom)}</div>
       </div>
 
       <div onclick="openApp('budget')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Spend (${budgetYear})</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-slate-100 text-slate-700 tabular-nums">${utilPct}% used</span>
-        </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${fmtMoney(totalActual)}</div>
-        <div class="text-[11px] text-slate-400 mt-1.5">${fmtMoney(remainingBudget)} remaining</div>
+        <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Spend (${budgetYear})</span>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${fmtMoney(totalActual)}</div>
+        <div class="text-[11px] text-slate-400 mt-1">${fmtMoney(remainingBudget)} remaining · ${utilPct}%</div>
       </div>
 
       <div onclick="openApp('leads')" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Active Leads</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-sky-50 text-sky-700 tabular-nums">${wonLeads.length} won</span>
-        </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${activeLeads.length}</div>
-        <div class="text-[11px] text-slate-400 mt-1.5">${fmtMoney(totalPipelineVal)} pipeline</div>
+        <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Active Leads</span>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${activeLeads.length}</div>
+        <div class="text-[11px] text-slate-400 mt-1">${fmtMoney(totalPipelineVal)} · ${wonLeads.length} won</div>
       </div>
 
       <div onclick="openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('catcher');" class="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 card-shadow hover:border-slate-300 transition-all">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Tracked Keywords</span>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-indigo-50 text-indigo-700 tabular-nums">${kwYes} covered</span>
-        </div>
-        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2.5">${kwList.length}</div>
-        <div class="text-[11px] text-slate-400 mt-1.5">${kwUpdate} needs update · ${kwNo} missing</div>
+        <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800 transition-colors">Tracked Keywords</span>
+        <div class="text-2xl font-bold text-slate-900 tabular-nums mt-2">${kwList.length}</div>
+        <div class="text-[11px] text-slate-400 mt-1">${kwYes} covered · ${kwUpdate} update · ${kwNo} missing</div>
       </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
       <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-          <div>
-            <h2 class="text-sm font-semibold text-slate-900">Channels &amp; Spend (${budgetYear})</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">Planned vs actual spend across active marketing channels</p>
-          </div>
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+          <h2 class="text-sm font-semibold text-slate-900">Channels &amp; Spend (${budgetYear})</h2>
           <div class="flex items-center gap-3">
             <button type="button" onclick="openApp('budget')" class="text-xs font-medium text-slate-500 hover:text-slate-900 whitespace-nowrap transition-colors">Budget</button>
-            <button type="button" onclick="openApp('channels')" class="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">Open Channels →</button>
+            <button type="button" onclick="openApp('channels')" class="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">Channels →</button>
           </div>
         </div>
         ${channelRows.length ? `
@@ -2815,58 +2799,52 @@ function renderHomeOverview() {
             </table>
           </div>
         ` : `
-          <div class="flex-1 p-10 flex flex-col items-center justify-center text-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
-            <div class="text-xs font-semibold text-slate-800">No channel budgets configured for ${budgetYear}</div>
-            <p class="text-[11px] text-slate-500 max-w-xs">Allocate your annual marketing budget across channels to track planned vs actual spend here.</p>
-            <button type="button" onclick="openApp('budget')" class="mt-1 h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Configure Budget →</button>
+          <div class="flex-1 px-6 py-8 flex flex-col items-center justify-center text-center gap-2">
+            <div class="text-xs font-semibold text-slate-800">No channel budgets for ${budgetYear}</div>
+            <p class="text-[11px] text-slate-500 max-w-xs">Allocate your annual budget across channels to track spend here.</p>
+            <button type="button" onclick="openApp('budget')" class="mt-1.5 h-8 px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-medium transition-colors">Configure Budget →</button>
           </div>
         `}
       </div>
 
       <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h2 class="text-sm font-semibold text-slate-900">Workspace Pulse</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">Quick jump across modules</p>
-          </div>
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-900">Workspace Pulse</h2>
           <button type="button" onclick="openHub()" class="text-xs font-medium text-slate-600 hover:text-slate-900">All Apps →</button>
         </div>
         <div class="divide-y divide-slate-100 text-xs flex-1">
-          <button type="button" onclick="openApp('social')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+          <button type="button" onclick="openApp('social')" class="w-full px-5 py-3 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
             <div>
               <div class="font-medium text-slate-900">Social Analytics</div>
-              <div class="text-[11px] text-slate-500">${socialDaily.length ? `${escHomeHtml(activeSocialProf?.name || 'Social')} · ${socialPosts.length} posts` : 'Upload LinkedIn or social export'}</div>
+              <div class="text-[11px] text-slate-500">${socialDaily.length ? `${escHomeHtml(activeSocialProf?.name || 'Social')} · ${socialPosts.length} posts` : 'Upload social export'}</div>
             </div>
             <span class="font-semibold text-slate-900 tabular-nums">${socialTotalImp > 0 ? socialTotalImp.toLocaleString('en-US') : '—'}</span>
           </button>
-          <button type="button" onclick="openApp('traffic')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+          <button type="button" onclick="openApp('traffic')" class="w-full px-5 py-3 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
             <div>
               <div class="font-medium text-slate-900">Website Traffic</div>
               <div class="text-[11px] text-slate-500">${escHomeHtml(dom)}</div>
             </div>
             <span class="font-semibold text-slate-900 tabular-nums">${visitsVal}</span>
           </button>
-          <button type="button" onclick="openApp('leads')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+          <button type="button" onclick="openApp('leads')" class="w-full px-5 py-3 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
             <div>
               <div class="font-medium text-slate-900">Leads &amp; Pipeline</div>
               <div class="text-[11px] text-slate-500">${spamLeadsCount} filtered as spam</div>
             </div>
             <span class="font-semibold text-slate-900 tabular-nums">${activeLeads.length} active</span>
           </button>
-          <button type="button" onclick="openApp('competitors')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+          <button type="button" onclick="openApp('competitors')" class="w-full px-5 py-3 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
             <div>
               <div class="font-medium text-slate-900">Competitors</div>
-              <div class="text-[11px] text-slate-500">Tracked market rivals</div>
+              <div class="text-[11px] text-slate-500">Tracked rivals</div>
             </div>
             <span class="font-semibold text-slate-900 tabular-nums">${compCount}</span>
           </button>
-          <button type="button" onclick="openSection('settings', 'ai-usage')" class="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
+          <button type="button" onclick="openSection('settings', 'ai-usage')" class="w-full px-5 py-3 flex items-center justify-between hover:bg-slate-50/80 text-left transition-colors">
             <div>
               <div class="font-medium text-slate-900">AI Usage</div>
-              <div class="text-[11px] text-slate-500">${aiCalls} recorded request${aiCalls === 1 ? '' : 's'}</div>
+              <div class="text-[11px] text-slate-500">${aiCalls} request${aiCalls === 1 ? '' : 's'}</div>
             </div>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${aiPaused ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${aiPaused ? 'Paused' : 'Active'}</span>
           </button>
@@ -2877,11 +2855,8 @@ function renderHomeOverview() {
     <!-- Row 2: Marketing & Content Plan + Recent Notes -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
       <div class="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
-        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-semibold text-slate-900">Content &amp; Marketing Plan</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">Upcoming campaigns, events, and scheduled content across ${budgetYear}</p>
-          </div>
+        <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-slate-900">Content &amp; Marketing Plan</h2>
           <div class="flex items-center gap-3 text-xs font-medium">
             <button type="button" onclick="openApp('calendar')" class="text-slate-500 hover:text-slate-900 transition-colors">Calendar</button>
             <button type="button" onclick="openApp('timeline')" class="text-slate-500 hover:text-slate-900 transition-colors">Timeline</button>
@@ -2923,11 +2898,8 @@ function renderHomeOverview() {
       </div>
 
       <div class="rounded-2xl border border-slate-200/80 bg-white card-shadow overflow-hidden flex flex-col">
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-semibold text-slate-900">Recent Notes</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">Briefs, drafts &amp; meeting docs</p>
-          </div>
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-slate-900">Recent Notes</h2>
           <button type="button" onclick="openApp('notes')" class="text-xs font-medium text-slate-600 hover:text-slate-900">All Notes →</button>
         </div>
         ${recentNotes.length ? `
@@ -20357,8 +20329,8 @@ function syncAuthState() {
     appShell.classList.remove('hidden');
     appShell.style.display = 'flex';
     if (geminiFab) {
-      geminiFab.classList.remove('hidden');
-      geminiFab.style.display = 'flex';
+      geminiFab.classList.add('hidden');
+      geminiFab.style.display = 'none';
     }
     if (typeof syncMemberPreviewBanner === 'function') syncMemberPreviewBanner();
     if (typeof renderSidebarApps === 'function') renderSidebarApps();
@@ -22232,6 +22204,7 @@ function renderQuickJumpResults(query = '') {
   const items = [
     { label: 'Home', sub: 'Workspace overview', action: () => openHome() },
     { label: '✦ Plannar — AI Document Planner', sub: 'Quick Action · Upload doc & plan', action: () => openApp('plannar') },
+    { label: '✦ Ask Gemini Assistant', sub: 'Quick Action · Open AI chat', action: () => { if (typeof toggleGeminiChat === 'function') toggleGeminiChat(true); } },
     { label: '+ Plan Campaign, Event or Content', sub: 'Quick Action · Marketing Plan', action: () => openCalendarEventModal() },
     { label: '+ New Note', sub: 'Quick Action · Notes', action: () => { openApp('notes'); if (typeof createNewNote === 'function') createNewNote(); } },
     { label: 'SEO Dictionary & FAQ', sub: 'SEO · Ordbok & FAQ sync', action: () => { openApp('seo-audit'); if (typeof switchSeoTab === 'function') switchSeoTab('dictionary'); } },
@@ -22613,7 +22586,8 @@ window.addEventListener('DOMContentLoaded', () => {
   if (savedYear) syncAllYearSelects(savedYear);
   else syncAllYearSelects(budgetYear);
 
-  document.getElementById('sidebar-app-count').textContent = String(apps.length);
+  const _sidebarCnt = document.getElementById('sidebar-app-count');
+  if (_sidebarCnt) _sidebarCnt.textContent = String(apps.length);
   renderSidebarApps();
   renderCards();
   syncAuthState();
